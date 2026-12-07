@@ -1,6 +1,6 @@
 # Module 1 — Sandbox and hosting
 
-**Status** — The deployed Vercel → Render → Supabase path and scheduled cold-start recovery passed. Didit workflows are published and their ineligible states passed through the local API. The hosted operator credential and the remaining provider checks are open.
+**Status** — The deployed Vercel → Render → Supabase path and scheduled cold-start recovery passed. Didit workflows are published and their ineligible states passed through the local API. Brevo delivered the local API test email. The hosted operator credential and the remaining provider checks are open.
 
 Module 1 proves the free sandbox integrations before the product flows depend on them. Use provider fixtures, controlled test inboxes, and simulated money. The [execution plan](../delivery/FULL_STACK_EXECUTION_PLAN.md#module-1--prove-the-sandbox-and-hosting) defines the completion gate.
 
@@ -136,6 +136,8 @@ Complete the separate hosted lookup and liveness steps to verify an approved res
 4. In **Brevo → Settings → SMTP & API → API Keys & MCP**, generate a separate API key with transactional email send access. In the ignored local `.env`, set `BREVO_API_KEY`, `BREVO_SENDER_EMAIL`, and `SANDBOX_TEST_INBOX`. Use an inbox you control that is outside the Supabase project team. The API uses these three values on Render, alongside `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, and `AUTH_PROBE_TOKEN` for the Auth check. [Brevo API keys](https://help.brevo.com/hc/en-us/articles/40159485019794-Create-and-manage-your-API-keys)
 
 The acceptance check is delivery to that inbox, confirmation and sign-in through Vercel, password reset, denial of a reused code, and one separate test notification from the API.
+
+**Local delivery verified · 2026-12-07** — The operator route produced one email with subject **PaySplit sandbox test**. Express returned HTTP 202 and Brevo returned HTTP 201 with a message ID. Brevo logged that same message as delivered to the configured test inbox. The configured Supabase Auth project reports that email confirmation is required. Custom SMTP, a successful signup and reset through the deployed app, and the notification sent from Render remain open. [Brevo delivery events](https://developers.brevo.com/reference/get-email-event-report)
 
 #### Sentry
 
