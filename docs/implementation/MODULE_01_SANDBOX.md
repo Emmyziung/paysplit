@@ -93,6 +93,56 @@ The Render Blueprint passed a local configuration check. Both apps built from a 
 
 Render's first Node 24 build stopped with `Invalid URL` while loading the Prisma migration configuration. The [generation config](../../apps/api/prisma.generate.config.ts) now lets the API build without reading database settings. The API validates the URL at startup, and Prisma still validates it when connecting for migrations. In Render's **Environment** tab, paste only the value of the restricted `DATABASE_URL` from the local `.env`, starting with `postgresql://` or `postgres://`. Leave off the variable name and surrounding quotes. The API built locally with the same kind of malformed setting. Startup and the migration command both rejected that value without printing it. All 16 local tests passed.
 
+### Provider setup for the deployed checks
+
+#### Didit Sandbox
+
+Use **Sandbox → Developers → API keys**. Save the sandbox key locally as `DIDIT_SANDBOX_API_KEY`. The sandbox key passed the scenario catalog and workflow list checks. [Sandbox setup](https://help.didit.me/getting-started/sandbox-and-testing) · [Workflow API](https://docs.didit.me/management-api/workflows/create)
+
+| Check | Workflow requirements |
+| --- | --- |
+| Nigeria | Enable `id_lookup` under `OCR` for `NGA`, with a separate `LIVENESS` step. The hosted lookup lets the tester choose BVN or NIN, enter one 11-digit identifier and the required names, then take a selfie. Run each choice in its own test session. [Nigeria lookup fields](https://docs.didit.me/core-technology/id-verification/non-doc-lookup#nigeria-nga) |
+| International | Use the Didit sample Argentina passport to prove document capture and the separate liveness step. Argentina is a test fixture. Confirm eligible payment markets independently in the payment sandbox. [Didit sample documents](https://docs.didit.me/integration/sandbox-testing#the-sample-documents) |
+| Decision | Read the session decision server-side. The hosted Nigerian lookup returns its evidence in `id_verifications[].id_lookup`. The initial Module 1 provider probe expects the separate `database_validations` feature for BVN and NIN, so the probe needs to verify the hosted lookup result before it can prove approval. Check incomplete, no-match, provider-error, and liveness failure outcomes. [Decision API](https://docs.didit.me/sessions-api/retrieve-session) · [Sandbox scenarios](https://docs.didit.me/integration/sandbox-testing#non-doc-lookup-and-identity-wallets) |
+
+**Verified on 2026-12-07** — Published the two workflows in the owner's Didit Sandbox and read back both ID configurations and their liveness steps. The API rejected the lowercase liveness value from the create example. Its feature reference specifies `PASSIVE`, which passed. Saved the IDs in the ignored `.env`. Both Nigerian test paths use the one Nigeria workflow, and their test sessions are separate. [Liveness configuration](https://docs.didit.me/management-api/workflows/feature-configs#liveness)
+
+| Real sandbox check through local Express | Observed result |
+| --- | --- |
+| Open BVN, NIN, and international sessions | All three returned 201. On readback, Didit reported `Not Started` and PaySplit returned `approved: false`. |
+| Request a declined BVN test result | Didit accepted the sandbox status simulation. PaySplit read `Declined` and returned `approved: false`. |
+| Request an expired NIN test result | Didit accepted the sandbox status simulation. PaySplit read `Expired` and returned `approved: false`. |
+
+Complete the separate hosted lookup and liveness steps to verify an approved result for each path. The status simulations used no identity input and sent no webhooks. [Didit simulation and capture](https://docs.didit.me/integration/sandbox-testing#driving-outcomes-scenarios-magic-values-arming-and-the-simulate-endpoint)
+
+#### Brevo and Supabase Auth
+
+1. In Brevo, verify the email address you want to send from under **Settings → Senders, Domains, IPs → Senders**. A verified free address is the assessment setup. Brevo may substitute its own address for transactional delivery. Free includes 300 email sends per day. [Verify a sender](https://help.brevo.com/hc/en-us/articles/208836149-Create-a-new-sender-From-name-and-From-email) · [Sender replacement](https://help.brevo.com/hc/en-us/articles/14925263522578-Comply-with-Gmail-Yahoo-and-Microsoft-s-requirements-for-email-senders) · [Free limits](https://help.brevo.com/hc/en-us/articles/208580669-FAQs-What-are-the-limits-of-the-Free-plan)
+2. In **Brevo → Settings → SMTP & API → SMTP**, copy the login and generate an SMTP key. In **Supabase → Authentication → Email → SMTP Settings**, enable custom SMTP and use these settings. Save the SMTP key directly in Supabase. [Brevo SMTP](https://help.brevo.com/hc/en-us/articles/7924908994450-Send-transactional-emails-using-Brevo-SMTP) · [Supabase custom SMTP](https://supabase.com/docs/guides/auth/auth-smtp)
+
+   | Supabase field | Value |
+   | --- | --- |
+   | Sender email and name | Your verified Brevo sender address and `PaySplit` |
+   | Host and port | `smtp-relay.brevo.com` and `587` |
+   | Username and password | The Brevo **SMTP login** and **SMTP key** |
+
+3. In Supabase Auth, set **Site URL** to the deployed Vercel base URL, enable **Confirm email**, and use six-digit email codes for the sandbox form. In **Confirm signup** and **Reset password**, use a subject that names the action and the following email body. [Supabase templates](https://supabase.com/docs/guides/auth/auth-email-templates)
+
+   ```html
+   <p>Your PaySplit test code is <strong>{{ .Token }}</strong>.</p>
+   <p><a href="{{ .SiteURL }}/sandbox-auth">Open the PaySplit test form</a></p>
+   ```
+
+4. In **Brevo → Settings → SMTP & API → API Keys & MCP**, generate a separate API key with transactional email send access. In the ignored local `.env`, set `BREVO_API_KEY`, `BREVO_SENDER_EMAIL`, and `SANDBOX_TEST_INBOX`. Use an inbox you control that is outside the Supabase project team. The API uses these three values on Render, alongside `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, and `AUTH_PROBE_TOKEN` for the Auth check. [Brevo API keys](https://help.brevo.com/hc/en-us/articles/40159485019794-Create-and-manage-your-API-keys)
+
+The acceptance check is delivery to that inbox, confirmation and sign-in through Vercel, password reset, denial of a reused code, and one separate test notification from the API.
+
+#### Sentry
+
+1. In your Sentry Developer organization, create a Node.js project named `paysplit-api` and a Next.js project named `paysplit-web`. Open **Settings → Projects → project → Client Keys (DSN)** in each and copy the DSN. The free Developer plan includes one user, unlimited projects, a 5,000-error quota, and 30-day retention. [Find a DSN](https://docs.sentry.io/concepts/key-terms/dsn-explainer/#where-to-find-your-data-source-name-dsn) · [Developer plan](https://sentry.io/pricing/)
+2. Save both DSNs in the ignored `.env`. Add `SENTRY_API_DSN` to Render and `SENTRY_WEB_DSN` to Vercel's Production environment when applying the deployment settings. The existing code sends the checks. [API probe](../../apps/api/src/server.ts) · [Web probe](../../apps/web/app/sandbox-auth/actions.ts)
+3. Run `pnpm probe POST /internal/operator/sentry` from the repo root once the Render operator credential works. In the deployed `/sandbox-auth` form, sign in with the test account and select **Send test web error**. Match both event IDs in Sentry's **Issues** for environment `sandbox`. The event payloads use fixed messages and must contain no request data.
+
 ### First Render deployment · 2026-12-07
 
 - The owner deployed the [Render API](https://paysplit-sandbox-api.onrender.com/healthz). The health check returned 200. The protected hosting route denied an unauthenticated call and accepted the BFF token, then read the existing test marker in Supabase.
