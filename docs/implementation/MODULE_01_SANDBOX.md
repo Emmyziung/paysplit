@@ -1,6 +1,6 @@
 # Module 1 — Sandbox and hosting
 
-**Status:** Sandbox code in progress. Supabase Auth connectivity passed. Hosted provider checks remain open.
+**Status** — Local app checks passed with hosted Supabase. The deployed web-to-API check and provider flows remain open.
 
 Module 1 proves the free sandbox integrations before the product flows depend on them. Use provider fixtures, controlled test inboxes, and simulated money. The [execution plan](../delivery/FULL_STACK_EXECUTION_PLAN.md#module-1--prove-the-sandbox-and-hosting) defines the completion gate.
 
@@ -52,15 +52,19 @@ Module 1 proves the free sandbox integrations before the product flows depend on
 - Added a minimal Express API and a Next.js page that calls it server-to-server. The module has separate local credentials for the web app, cron, and operator. The setup also includes an isolated PostgreSQL schema for test results and session digests.
 - The Node 24 download passed checksum verification, but its binary cannot run on this Mac's macOS 11. Local verification uses the installed Node 22. Render and Vercel use the project’s Node 24 setting.
 - The first dependency install exhausted disk space. The owner freed space and installation resumed using the already downloaded packages.
-- **Paystack verified:** test-key authentication and creation of one synthetic customer passed. Listing dedicated accounts and creating one with `test-bank` both returned HTTP 403, `Dedicated NUBAN is not available for your business`. This account cannot yet prove salary account provisioning, receipt, or FR-32. The beneficiary-payout check is separate.
+- **Paystack account provisioning** — Test-key authentication and creation of one synthetic customer passed. Listing dedicated accounts and creating one with `test-bank` both returned HTTP 403. Paystack reported that Dedicated NUBAN is unavailable for this business. Salary-account provisioning, receipt, and FR-32 remain open.
+- **Paystack payout** — Registering the documented test recipient returned HTTP 201. Initiating a sandbox transfer returned HTTP 400 because third-party payouts are disabled for the Starter Business account. A provider decision is open for both collection and payouts.
 
 ### Local implementation checkpoint · 2026-12-07
 
 - [Express routes](../../apps/api/src/app.ts) separate the public health check, authenticated operator and scheduled jobs, and provider callbacks. The database records each received provider event key once and keeps unfinished cron probes across process restarts.
 - [Next.js hosting check](../../apps/web/app/page.tsx) reads the database check through the server-only API helper. The [auth probe](../../apps/api/src/auth-probe.ts) uses Supabase email codes and gives the browser only an opaque, short-lived cookie via the [web action](../../apps/web/app/sandbox-auth/actions.ts). Password reset and logout invalidate stored probe sessions.
 - [Provider checks](../../apps/api/src/providers.ts) use Paystack Test Mode, an explicit Didit sandbox scenario, and Brevo’s HTTPS API. The payout probe claims a reference before submission and uses it to check an uncertain result. Sentry checks send fixed messages with no request data.
-- **Verified locally:** production builds for both apps and four API tests. The tests prove service-token separation, webhook signature requirements, persistence-call deduplication, and rejection of stale signatures and live keys. They use fixtures. Provider and hosted deployment evidence is tracked separately above.
-- **Open:** verified remote database TLS needs the Supabase CA. The current laptop reached the pooler, but the default trust stores rejected its certificate.
+- **Automated checks** — Both production builds passed. The tests cover service-token separation, persisted webhook keys, stale signatures, live-key rejection, certificate configuration, and revoked or expired sessions.
+- **Database TLS** — The default trust stores rejected the Supabase certificate. With the [provider's public CA](../../apps/api/prisma/supabase-ca.crt), the PostgreSQL driver verified the session pooler's certificate and opened a connection. Its SHA-256 fingerprint is `80:70:25:AD:50:D4:ED:21:9D:2C:9C:7D:29:9C:00:4F:82:4E:B0:0C:F7:F6:5A:FE:F6:07:D0:7B:72:E6:CA:FA`. [Supabase SSL settings](https://supabase.com/docs/guides/platform/ssl-enforcement)
+- **Prisma migration** — Applied `20261207000100_sandbox_checks` to the hosted `sandbox` schema. Prisma’s native TLS path rejected the CA on macOS 11. For this run, Prisma connected through a temporary loopback bridge that verified the CA and hostname before forwarding over TLS to Supabase. The bridge closed after the migration. Created a restricted runtime role and verified that it can use the check tables and is denied schema creation and migration metadata.
+- **End-to-end smoke check** — Local Next.js called local Express, which read and wrote hosted Supabase using the restricted role. A hosting marker and pending cron job survived restarting Express. Two subsequent triggers completed the job once. Anonymous requests were denied. The browser response omitted the BFF token.
+- **Supabase Cron** — Enabled `pg_cron` and `pg_net`. A self-removing Supabase Cron job wrote its check to PostgreSQL, and Supabase recorded the run as `succeeded`. The separate cold-start HTTP test still needs a Render deployment.
 
 Run these from the project root after the database setup. The operator token is read from the ignored `.env`.
 
@@ -70,3 +74,14 @@ pnpm probe POST /internal/operator/jobs '{"reference":"module-1-restart"}'
 pnpm probe POST /internal/cron
 pnpm probe GET /internal/operator/jobs/module-1-restart
 ```
+
+### Hosted verification setup
+
+| Service | Setup |
+| --- | --- |
+| Render | Connect the PaySplit repository as a free Node web service. Keep the repository root as the build root. Build with `pnpm install --frozen-lockfile && pnpm --filter @paysplit/api build`. Start with `pnpm api`. Use `/healthz` as the health check. |
+| Vercel | Import the PaySplit repository as a Next.js project with root directory `apps/web`. Set `PAY_SPLIT_API_URL` to the HTTPS Render URL. Set the same `BFF_TOKEN` on both hosts. |
+| Supabase | Keep the migration account local. Configure Render with a separate runtime account. Set Auth’s Site URL to the Vercel URL. Use the Brevo SMTP sender and include `{{ .Token }}` for the signup and recovery checks. Link to `{{ .SiteURL }}/sandbox-auth` so the test operator can enter the one-time code without putting it in the URL. |
+| Cron | Use the `CRON_TOKEN` in Supabase Vault for the protected Render endpoint. Record the HTTP response and persisted job status, including a trigger after Render is idle. |
+
+Enter values in each service's environment settings. Keep API credentials on Render. The browser-facing app uses its BFF credential and only web-specific settings.

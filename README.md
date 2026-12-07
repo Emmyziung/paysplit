@@ -14,7 +14,7 @@ PaySplit is a full-stack salary-splitting assessment project. The current build 
    pnpm test
    ```
 
-4. After preparing the isolated test database, apply its migration. Start the API and web app in separate terminals.
+4. For Supabase, the API uses the bundled public Supabase CA certificate. Set `DATABASE_CA_FILE` to an absolute CA path if Supabase issues a replacement. Apply the migration from the migration connection, then start the API and web app in separate terminals.
 
    ```sh
    pnpm --filter @paysplit/api db:deploy

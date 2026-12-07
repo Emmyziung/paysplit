@@ -2,6 +2,7 @@ import { createHmac } from "node:crypto";
 import request from "supertest";
 import { describe, expect, it, vi } from "vitest";
 import { createApp } from "./app.ts";
+import { sandboxDatabaseUrl } from "./database-config.ts";
 import { paystackTestKey, verifyPaystackSignature } from "./security.ts";
 
 const sandboxKey = "sk_test_module_one_fixture";
@@ -12,10 +13,12 @@ function harness() {
     updateMany: vi.fn().mockResolvedValue({ count: 0 }),
   };
   const providerEvent = { createMany: vi.fn().mockResolvedValue({ count: 1 }) };
-  const db = { check, providerEvent } as unknown as Parameters<typeof createApp>[0];
-  return { check, providerEvent, app: createApp(db, {
+  const session = { findUnique: vi.fn(), deleteMany: vi.fn().mockResolvedValue({ count: 1 }) };
+  const db = { check, providerEvent, session } as unknown as Parameters<typeof createApp>[0];
+  return { check, providerEvent, session, app: createApp(db, {
     bffToken: "bff-fixture", cronToken: "cron-fixture", operatorToken: "operator-fixture",
     paystackKey: sandboxKey,
+    providerEnv: { BFF_TOKEN: "bff-fixture", AUTH_PROBE_TOKEN: "auth-fixture" },
   }) };
 }
 
@@ -67,5 +70,33 @@ describe("Module 1 sandbox boundaries", () => {
     expect(verifyPaystackSignature(body, headers, { now, signingSecret })).toBe(true);
     expect(verifyPaystackSignature(body, headers, { now: now + 301, signingSecret })).toBe(false);
     expect(paystackTestKey("sk_live_fixture")).toBeUndefined();
+  });
+
+  it("pins Supabase TLS verification and isolates migration metadata", () => {
+    const source = "postgresql://probe@example.pooler.supabase.com:5432/postgres?sslmode=disable";
+    const runtime = new URL(sandboxDatabaseUrl(source, "node-postgres"));
+    expect(runtime.searchParams.get("sslmode")).toBe("verify-full");
+    expect(runtime.searchParams.get("sslrootcert")).toBeTruthy();
+    const migration = new URL(sandboxDatabaseUrl(source, "prisma-cli"));
+    expect(migration.searchParams.get("sslaccept")).toBe("strict");
+    expect(migration.searchParams.get("schema")).toBe("sandbox");
+  });
+
+  it("rejects missing and expired sandbox sessions and revokes the digest on sign-out", async () => {
+    const { app, session } = harness();
+    const token = "a".repeat(64);
+    session.findUnique.mockResolvedValueOnce(null)
+      .mockResolvedValueOnce({ expiresAt: new Date(0) })
+      .mockResolvedValueOnce({ expiresAt: new Date(Date.now() + 60_000) });
+    const send = (method: "get" | "delete") => request(app)[method]("/internal/auth/session")
+      .set("Authorization", "Bearer bff-fixture").set("X-PaySplit-Session", token);
+    await send("get").expect(401);
+    await send("get").expect(401);
+    await send("get").expect(200, { status: "signed in" });
+    await send("delete").expect(204);
+    expect(session.deleteMany).toHaveBeenCalledWith({
+      where: { digest: expect.stringMatching(/^[a-f0-9]{64}$/) },
+    });
+    expect(session.deleteMany.mock.calls[0]?.[0].where.digest).not.toBe(token);
   });
 });

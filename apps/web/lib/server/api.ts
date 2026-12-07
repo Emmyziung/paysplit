@@ -3,9 +3,14 @@ import "server-only";
 export async function sandboxApi(path: string, init?: RequestInit) {
   const { PAY_SPLIT_API_URL: url, BFF_TOKEN: token } = process.env;
   if (!url || !token) return undefined;
+  const target = new URL(path, url);
+  const local = ["127.0.0.1", "localhost"].includes(target.hostname);
+  if (target.protocol !== "https:" && !(local && target.protocol === "http:")) {
+    throw new Error("Use HTTPS for the hosted sandbox API.");
+  }
   const headers = new Headers(init?.headers);
   headers.set("Authorization", `Bearer ${token}`);
-  return fetch(new URL(path, url), {
+  return fetch(target, {
     ...init,
     headers,
     cache: "no-store",

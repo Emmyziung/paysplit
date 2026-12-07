@@ -2,6 +2,7 @@ import { PrismaPg } from "@prisma/adapter-pg";
 import * as Sentry from "@sentry/node";
 import pino from "pino";
 import { createApp } from "./app.ts";
+import { sandboxDatabaseUrl } from "./database-config.ts";
 import { PrismaClient } from "./generated/prisma/client.ts";
 import { paystackTestKey } from "./security.ts";
 
@@ -16,7 +17,11 @@ if (serviceTokens.some((token) => token.length < 32) || new Set(serviceTokens).s
   throw new Error("Use separate random secrets of at least 32 characters for the BFF, cron, and operator.");
 }
 
-const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: env.DATABASE_URL, max: 3 }) });
+const db = new PrismaClient({ adapter: new PrismaPg({
+  connectionString: sandboxDatabaseUrl(env.DATABASE_URL, "node-postgres"),
+  connectionTimeoutMillis: 12_000,
+  max: 3,
+}) });
 const log = pino();
 if (env.SENTRY_API_DSN) {
   Sentry.init({
