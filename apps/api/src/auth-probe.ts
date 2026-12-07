@@ -93,6 +93,10 @@ export function authProbe(db: Pick<PrismaClient, "session">, env: NodeJS.Process
     const { data, error } = await client.auth.verifyOtp({
       email: input.email, token: input.code, type: input.action === "reset" ? "recovery" : "email",
     });
+    if (error?.status === 0 || (error?.status ?? 0) >= 500) {
+      res.status(503).json({ message: "Code verification is temporarily unavailable." });
+      return;
+    }
     if (error || !data.session) {
       res.status(401).json({ message: "The code is invalid or expired." });
       return;

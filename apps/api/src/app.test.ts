@@ -13,7 +13,7 @@ function harness() {
     updateMany: vi.fn().mockResolvedValue({ count: 0 }),
   };
   const providerEvent = { createMany: vi.fn().mockResolvedValue({ count: 1 }) };
-  const session = { findUnique: vi.fn(), deleteMany: vi.fn().mockResolvedValue({ count: 1 }) };
+  const session = { findUnique: vi.fn(), deleteMany: vi.fn().mockResolvedValue({ count: 1 }), create: vi.fn() };
   const db = { check, providerEvent, session } as unknown as Parameters<typeof createApp>[0];
   return { check, providerEvent, session, app: createApp(db, {
     bffToken: "bff-fixture", cronToken: "cron-fixture", operatorToken: "operator-fixture",
@@ -21,6 +21,9 @@ function harness() {
     providerEnv: {
       BFF_TOKEN: "bff-fixture",
       AUTH_PROBE_TOKEN: "auth-fixture",
+      SANDBOX_TEST_INBOX: "paysplit-fixture@example.com",
+      SUPABASE_URL: "https://sandbox-fixture.supabase.co",
+      SUPABASE_PUBLISHABLE_KEY: "publishable-fixture",
       DIDIT_SANDBOX_API_KEY: "didit-fixture",
       DIDIT_NIN_WORKFLOW_ID: "workflow-nin-fixture",
     },
@@ -103,6 +106,23 @@ describe("Module 1 sandbox boundaries", () => {
       where: { digest: expect.stringMatching(/^[a-f0-9]{64}$/) },
     });
     expect(session.deleteMany.mock.calls[0]?.[0].where.digest).not.toBe(token);
+  });
+
+  it("reports an unavailable Auth provider without creating a session", async () => {
+    const { app, session } = harness();
+    const fetchProvider = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      Response.json({ message: "Service unavailable" }, { status: 503 }),
+    );
+    try {
+      await request(app).post("/internal/auth")
+        .set("Authorization", "Bearer bff-fixture")
+        .set("X-PaySplit-Auth-Probe", "auth-fixture")
+        .send({ action: "confirm", email: "paysplit-fixture@example.com", code: "000000" })
+        .expect(503, { message: "Code verification is temporarily unavailable." });
+      expect(session.create).not.toHaveBeenCalled();
+    } finally {
+      fetchProvider.mockRestore();
+    }
   });
 
   it.each([
