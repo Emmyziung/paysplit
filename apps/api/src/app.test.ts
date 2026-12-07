@@ -25,7 +25,9 @@ function harness() {
       SUPABASE_URL: "https://sandbox-fixture.supabase.co",
       SUPABASE_PUBLISHABLE_KEY: "publishable-fixture",
       DIDIT_SANDBOX_API_KEY: "didit-fixture",
-      DIDIT_NIN_WORKFLOW_ID: "workflow-nin-fixture",
+      DIDIT_BVN_WORKFLOW_ID: "workflow-nigeria-fixture",
+      DIDIT_NIN_WORKFLOW_ID: "workflow-nigeria-fixture",
+      DIDIT_INTERNATIONAL_WORKFLOW_ID: "workflow-international-fixture",
     },
   }) };
 }
@@ -139,8 +141,38 @@ describe("Module 1 sandbox boundaries", () => {
     }
   });
 
+  const ninIdentity = {
+    status: "Approved", issuing_state: "NGA", verification_method: "id_lookup",
+    id_lookup: { source: "NIMC", outcome: "match" },
+  };
+  const bvnIdentity = { ...ninIdentity, id_lookup: { source: "NIBSS", outcome: "match" } };
+
   it.each([
-    { name: "all checks pass for the selected workflow", changes: {}, approved: true },
+    { name: "the NIN lookup and liveness pass", changes: {}, approved: true },
+    {
+      name: "the BVN lookup and liveness pass on the shared workflow",
+      path: "bvn", changes: { id_verifications: [bvnIdentity] }, approved: true,
+    },
+    {
+      name: "the international document and liveness pass",
+      path: "international",
+      changes: {
+        workflow_id: "workflow-international-fixture",
+        id_verifications: [{ status: "Approved", verification_method: "document" }],
+      },
+      approved: true,
+    },
+    { name: "BVN evidence appears on a NIN session", changes: { id_verifications: [bvnIdentity] }, approved: false },
+    {
+      name: "the provider response does not identify which registry was used",
+      changes: { id_verifications: [{ ...ninIdentity, id_lookup: { source: "NIMC / NIBSS", outcome: "match" } }] },
+      approved: false,
+    },
+    {
+      name: "the Nigerian identity is missing a registry match",
+      changes: { id_verifications: [{ ...ninIdentity, id_lookup: { source: "NIMC", outcome: "no_match" } }] },
+      approved: false,
+    },
     { name: "liveness is incomplete", changes: { liveness_checks: [] }, approved: false },
     {
       name: "the latest liveness attempt is declined",
@@ -150,7 +182,7 @@ describe("Module 1 sandbox boundaries", () => {
     { name: "the session expired", changes: { expires_at: "2000-01-01T00:00:00Z" }, approved: false },
     { name: "the workflow is different", changes: { workflow_id: "workflow-bvn-fixture" }, approved: false },
     { name: "the session is pending", changes: { status: "In Progress" }, approved: false },
-  ])("requires a current Didit approval when $name", async ({ changes, approved }) => {
+  ])("reports Didit eligibility correctly when $name", async ({ path = "nin", changes, approved }) => {
     const { app, check } = harness();
     const id = "a233cbeb-f472-4866-b439-57cfbced3072";
     const handle = "ee85413b-85c5-4487-a8c3-20d7ee24e9c6";
@@ -158,12 +190,12 @@ describe("Module 1 sandbox boundaries", () => {
       session_id: id,
       vendor_data: handle,
       status: "APPROVED",
-      workflow_id: "workflow-nin-fixture",
-      database_validations: [{ status: "Approved" }],
+      workflow_id: "workflow-nigeria-fixture",
+      id_verifications: [ninIdentity],
       liveness_checks: [{ status: "Approved" }],
       ...changes,
     };
-    check.findUnique.mockResolvedValueOnce({ kind: "didit:nin" });
+    check.findUnique.mockResolvedValueOnce({ kind: `didit:${path}` });
     const fetchProvider = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(Response.json(decision));
     try {
       await request(app).get(`/internal/operator/didit/sessions/${id}/${handle}`)

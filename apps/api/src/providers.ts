@@ -164,7 +164,10 @@ export function registerProviderChecks(router: Router, db: ProbeDatabase, env: N
   router.post("/didit/sessions", async (req, res) => {
     const input = z.object({
       path: diditPath,
-      scenario: z.enum(["approve", "decline_database_no_match", "decline_document_expired"]).default("approve"),
+      scenario: z.enum([
+        "approve", "decline_database_no_match", "decline_document_expired", "decline_liveness_attack",
+        "lookup_no_match", "lookup_provider_error",
+      ]).default("approve"),
     }).safeParse(req.body);
     if (!input.success) {
       res.status(400).json({ error: "Invalid Didit test scenario." });
@@ -202,28 +205,39 @@ export function registerProviderChecks(router: Router, db: ProbeDatabase, env: N
       return;
     }
     const path = diditPath.safeParse(record.kind.slice("didit:".length));
-    const workflow = path.success && record.kind.startsWith("didit:") ? workflows[path.data] : undefined;
-    if (!workflow) {
+    if (!record.kind.startsWith("didit:") || !path.success || !workflows[path.data]) {
       res.status(409).json({ error: "The test session no longer matches a configured Didit workflow." });
       return;
     }
+    const workflow = workflows[path.data];
     const check = z.object({ status: z.string() });
+    const identityCheck = check.extend({
+      issuing_state: z.string().nullish(),
+      verification_method: z.string().nullish(),
+      id_lookup: z.object({ source: z.string().nullish(), outcome: z.string().nullish() }).nullish(),
+    });
     const decision = await callProvider(
       `https://verification.didit.me/v3/session/${id}/decision/`, { "x-api-key": apiKey },
       z.object({
         session_id: z.literal(id), vendor_data: z.literal(handle), status: z.string(), workflow_id: z.string(),
         expires_at: z.iso.datetime({ offset: true }).nullish(),
         environment: z.literal("sandbox").optional(),
-        id_verifications: z.array(check).nullish(), database_validations: z.array(check).nullish(),
+        id_verifications: z.array(identityCheck).nullish(),
         liveness_checks: z.array(check).nullish(),
       }),
     );
-    const identityChecks = record.kind === "didit:international"
-      ? decision.id_verifications : decision.database_validations;
+    const identity = decision.id_verifications?.at(-1);
+    const source = identity?.id_lookup?.source ?? "";
+    const isBvnSource = /\b(?:NIBSS|BVN)\b/i.test(source);
+    const isNinSource = /\b(?:NIMC|NIN)\b/i.test(source);
+    const matchesRegistry = path.data === "bvn" ? isBvnSource && !isNinSource : isNinSource && !isBvnSource;
+    const verifiedLookup = identity?.issuing_state === "NGA" && identity.verification_method === "id_lookup" &&
+      identity.id_lookup?.outcome === "match" && matchesRegistry;
     const expired = decision.expires_at ? Date.parse(decision.expires_at) <= Date.now() : false;
     const approved = decision.workflow_id === workflow && !expired &&
       decision.status.toUpperCase() === "APPROVED" &&
-      identityChecks?.at(-1)?.status.toUpperCase() === "APPROVED" &&
+      identity?.status.toUpperCase() === "APPROVED" &&
+      (path.data === "international" || verifiedLookup) &&
       decision.liveness_checks?.at(-1)?.status.toUpperCase() === "APPROVED";
     res.json({ status: decision.status, approved });
   });
