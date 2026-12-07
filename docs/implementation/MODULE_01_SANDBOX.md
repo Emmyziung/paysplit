@@ -1,13 +1,13 @@
 # Module 1 — Sandbox and hosting
 
-**Status** — The deployed Vercel → Render → Supabase path and scheduled cold-start recovery passed. Didit workflows are published and their ineligible states passed through the local API. Brevo delivered the local API test email. The hosted operator credential and the remaining provider checks are open.
+**Status** — The deployed Vercel → Render → Supabase path, Render operator credential, database persistence, and scheduled cold-start recovery passed. Didit workflows are published and their ineligible states passed through the local API. Brevo delivered the local API test email. Hosted Auth accepts the probe credential. Auth email, hosted notification delivery, successful Didit captures, Paystack, and Sentry remain open.
 
 Module 1 proves the free sandbox integrations before the product flows depend on them. Use provider fixtures, controlled test inboxes, and simulated money. The [execution plan](../delivery/FULL_STACK_EXECUTION_PLAN.md#module-1--prove-the-sandbox-and-hosting) defines the completion gate.
 
 ## 1.1 — Hosting and database
 
 - [x] Deploy the minimal Next.js web page and Express API. Verify the HTTPS call from Vercel to Render.
-- [ ] Commit and read back a Prisma test record in Supabase PostgreSQL. Verify it survives a redeploy and that restricted routes require the intended credentials.
+- [x] Commit and read back a Prisma test record in Supabase PostgreSQL. Verify it survives a redeploy and that restricted routes require the intended credentials.
 
 ## 1.2 — Paystack payments
 
@@ -179,3 +179,13 @@ sed -n 's/^OPERATOR_TOKEN=//p' .env | tr -d '\r\n' | pbcopy
 ```
 
 Paste the clipboard into Render → **Environment → OPERATOR_TOKEN** and select **Save and deploy**. Once the service is live, run `pnpm probe POST /internal/operator/hosting` to check for HTTP 200.
+
+### Render configuration verification · 2026-12-07
+
+- Render health returned HTTP 200. The authenticated hosting check reported a process start at 5:48:55 p.m. Lagos time, later than the cron cold-start check. The BFF route returned HTTP 200 and reported the database marker as verified.
+- `pnpm probe POST /internal/operator/hosting` targeted Render and returned HTTP 200 with the original Prisma marker timestamp, `2026-12-07T12:07:51.742Z`. Unauthenticated and BFF-authenticated requests to the operator route returned HTTP 401.
+- The signed-out [Vercel Auth form](https://web-seven-pink-t02m901gir.vercel.app/sandbox-auth) returned HTTP 200. Render returned HTTP 401 on the Auth session endpoint without a session. A POST using the BFF and Auth probe credentials reached request validation and returned HTTP 400 for an intentionally empty body. That request stopped before calling Supabase.
+- The owner reported that the earlier local signup reached Supabase Auth and returned HTTP 500. The local sandbox database role lacks read access to `auth.users`. Before retrying, use Supabase **Logs Explorer → Auth** to identify the matching signup error and **Authentication → Users** to check whether the inbox was registered and confirmed. Signup, recovery, code reuse, session revocation, and the separate Render notification still need end-to-end evidence.
+- The Render Didit readback route reported that the lookup was unconfigured for a well-formed synthetic session ID and handle. Add the existing Sandbox API key and workflow IDs to Render before the three hosted capture runs.
+- The Render Sentry operator route returned HTTP 404. The route is mounted only when `SENTRY_API_DSN` is configured. Both local DSN entries were blank. The Vercel probe requires a signed-in test account and its Production DSN.
+- All 21 API tests passed on local Node 22.23.2.
