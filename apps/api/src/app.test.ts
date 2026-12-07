@@ -37,8 +37,9 @@ describe("Module 1 sandbox boundaries", () => {
     await request(app).get("/internal/hosting").expect(401);
     expect(check.findUnique).not.toHaveBeenCalled();
     check.findUnique.mockResolvedValueOnce({ completedAt: new Date() });
-    await request(app).get("/internal/hosting").set("Authorization", "Bearer bff-fixture")
-      .expect(200, { database: "verified" });
+    const response = await request(app).get("/internal/hosting")
+      .set("Authorization", "Bearer bff-fixture").expect(200);
+    expect(response.body).toEqual({ database: "verified", instanceStartedAt: expect.any(String) });
   });
 
   it("keeps the cron and operator credentials separate", async () => {
@@ -46,8 +47,11 @@ describe("Module 1 sandbox boundaries", () => {
     await request(app).post("/internal/cron").set("Authorization", "Bearer bff-fixture").expect(401);
     await request(app).post("/internal/operator/hosting").set("Authorization", "Bearer cron-fixture").expect(401);
     expect(check.updateMany).not.toHaveBeenCalled();
-    await request(app).post("/internal/cron").set("Authorization", "Bearer cron-fixture")
-      .expect(200, { completed: 0 });
+    const hosting = await request(app).get("/internal/hosting")
+      .set("Authorization", "Bearer bff-fixture").expect(200);
+    const scheduled = await request(app).post("/internal/cron")
+      .set("Authorization", "Bearer cron-fixture").expect(200);
+    expect(scheduled.body).toEqual({ completed: 0, instanceStartedAt: hosting.body.instanceStartedAt });
     expect(check.updateMany).toHaveBeenCalledWith(expect.objectContaining({
       where: { kind: "cron", completedAt: null },
     }));

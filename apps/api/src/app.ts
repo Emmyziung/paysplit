@@ -41,6 +41,7 @@ function parseJson(raw: Buffer): unknown {
 
 export function createApp(db: Pick<PrismaClient, "check" | "providerEvent" | "session">, options: AppOptions) {
   const app = express();
+  const instanceStartedAt = new Date().toISOString();
   app.disable("x-powered-by");
   app.use((req, res, next) => {
     const id = randomUUID();
@@ -102,7 +103,7 @@ export function createApp(db: Pick<PrismaClient, "check" | "providerEvent" | "se
 
   app.get("/internal/hosting", requireToken(options.bffToken), async (_req, res) => {
     const record = await db.check.findUnique({ where: { key: "hosting" } });
-    res.json({ database: record?.completedAt ? "verified" : "connected" });
+    res.json({ database: record?.completedAt ? "verified" : "connected", instanceStartedAt });
   });
 
   const operator = express.Router();
@@ -155,7 +156,7 @@ export function createApp(db: Pick<PrismaClient, "check" | "providerEvent" | "se
       where: { kind: "cron", completedAt: null },
       data: { completedAt: new Date() },
     });
-    res.json({ completed: result.count });
+    res.json({ completed: result.count, instanceStartedAt });
   });
 
   const onError: ErrorRequestHandler = (error: unknown, _req, res, _next) => {

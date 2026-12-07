@@ -1,6 +1,6 @@
 # Module 1 — Sandbox and hosting
 
-**Status** — Local app checks passed with hosted Supabase. The deployed web-to-API check and provider flows remain open.
+**Status** — The Render API is live and its BFF-to-Supabase check passed. The deployed web-to-API, cold-start, and provider checks remain open.
 
 Module 1 proves the free sandbox integrations before the product flows depend on them. Use provider fixtures, controlled test inboxes, and simulated money. The [execution plan](../delivery/FULL_STACK_EXECUTION_PLAN.md#module-1--prove-the-sandbox-and-hosting) defines the completion gate.
 
@@ -92,5 +92,10 @@ Enter values in each service's environment settings. Keep API credentials on Ren
 The Render Blueprint passed a local configuration check. Both apps built from a fresh copy of the Git checkout using the frozen lockfile and an empty credential environment. These build checks ran on Node 22 on this Mac. The hosted Node 24 build is a separate check.
 
 Render's first Node 24 build stopped with `Invalid URL` while loading the Prisma migration configuration. The [generation config](../../apps/api/prisma.generate.config.ts) now lets the API build without reading database settings. The API validates the URL at startup, and Prisma still validates it when connecting for migrations. In Render's **Environment** tab, paste only the value of the restricted `DATABASE_URL` from the local `.env`, starting with `postgresql://` or `postgres://`. Leave off the variable name and surrounding quotes. The API built locally with the same kind of malformed setting. Startup and the migration command both rejected that value without printing it. All 16 local tests passed.
+
+### First Render deployment · 2026-12-07
+
+- The owner deployed the [Render API](https://paysplit-sandbox-api.onrender.com/healthz). The health check returned 200. The protected hosting route denied an unauthenticated call and accepted the BFF token, then read the existing test marker in Supabase.
+- The hosted operator credential returned 401 and needs to match the local `OPERATOR_TOKEN`. The scheduled route accepted the cron token and refused the BFF token. Added the process start time to the authenticated hosting and scheduler responses so we can verify whether the scheduled request starts a cold instance.
 
 Once Render is up, set `PAY_SPLIT_API_URL` in the local `.env` to the Render URL. Run the hosting check first and open the Vercel page. The page should show **Database round trip verified**. Queue a test job before redeploying Render, then verify the record after the redeploy. For the scheduled HTTP check, let Render go idle before triggering it from Supabase.
