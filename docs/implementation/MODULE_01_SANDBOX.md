@@ -1,6 +1,6 @@
 # Module 1 — Sandbox and hosting
 
-**Status** — The deployed Vercel → Render → Supabase path passed. Supabase Cron completed a test job on a warm Render instance. Cold-start, the hosted operator credential, and the remaining provider checks are open.
+**Status** — The deployed Vercel → Render → Supabase path and scheduled cold-start recovery passed. Didit workflows are published and their ineligible states passed through the local API. The hosted operator credential and the remaining provider checks are open.
 
 Module 1 proves the free sandbox integrations before the product flows depend on them. Use provider fixtures, controlled test inboxes, and simulated money. The [execution plan](../delivery/FULL_STACK_EXECUTION_PLAN.md#module-1--prove-the-sandbox-and-hosting) defines the completion gate.
 
@@ -27,7 +27,7 @@ Module 1 proves the free sandbox integrations before the product flows depend on
 
 ## 1.5 — Scheduled recovery and errors
 
-- [ ] Prove Supabase Cron can trigger Render after it goes idle. Verify catch-up after an interrupted run and a single durable outcome if a trigger repeats.
+- [x] Prove Supabase Cron can trigger Render after it goes idle. Verify catch-up after an interrupted run and a single durable outcome if a trigger repeats.
 - [ ] Confirm a synthetic, redacted error reaches Sentry from both deployed apps. Record the free-plan limits and remove one-off schedules and test controls after the checks.
 
 ## Implementation and evidence
@@ -153,6 +153,23 @@ The acceptance check is delivery to that inbox, confirmation and sign-in through
 - The deployed page returned HTTP 200 and displayed **Database round trip verified**. Its response omitted the BFF token. The API release with the process timestamp read the hosting marker created before the deployment. [Vercel sandbox](https://web-seven-pink-t02m901gir.vercel.app)
 - Render still returned 401 for the local operator credential. To test cron independently, queued one synthetic job directly in the sandbox database.
 - At 4:39 p.m. Lagos time, a one-off Supabase Cron schedule used the Vault token and `pg_net` to call Render. The endpoint returned HTTP 200 and completed one job. The schedule removed itself. A repeated trigger completed zero jobs and preserved the first completion time.
-- Render reported the same process start time before and after the callback. Repeat the test with the API and web preview idle for the whole window. [Render's free instance idle rules](https://render.com/docs/free#spinning-down-on-idle)
+- Render reported the same process start time before and after the first callback. That run verified job delivery on a warm instance. [Render's free instance idle rules](https://render.com/docs/free#spinning-down-on-idle)
 
-Next, set Render's `OPERATOR_TOKEN` to the value in the local `.env` and select **Save and deploy**. After the deploy is live, verify the operator credential and run the idle test again.
+### Scheduled cold start · 2026-12-07
+
+| Lagos time | Observed result |
+| --- | --- |
+| 5:07:00 p.m. | Supabase Cron queued the authenticated POST to Render and removed the one-off schedule. |
+| 5:08:19 p.m. | Render reported a new API process start, about 79 seconds after enqueue. |
+| 5:08:22 p.m. | The API completed one job in Supabase and returned HTTP 200. |
+| Replay | The API returned HTTP 200 and zero new completions. The original completion timestamp stayed the same. |
+
+The hosted operator request returned 401 before and after this run. The restricted database role queued the test job so cron could be verified independently. The earlier local restart test covered recovery of an interrupted run.
+
+To copy the exact local operator value on macOS, run this from the PaySplit root.
+
+```sh
+sed -n 's/^OPERATOR_TOKEN=//p' .env | tr -d '\r\n' | pbcopy
+```
+
+Paste the clipboard into Render → **Environment → OPERATOR_TOKEN** and select **Save and deploy**. Once the service is live, run `pnpm probe POST /internal/operator/hosting` to check for HTTP 200.
