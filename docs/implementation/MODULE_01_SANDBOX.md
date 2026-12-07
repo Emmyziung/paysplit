@@ -189,3 +189,9 @@ Paste the clipboard into Render → **Environment → OPERATOR_TOKEN** and selec
 - The Render Didit readback route reported that the lookup was unconfigured for a well-formed synthetic session ID and handle. Add the existing Sandbox API key and workflow IDs to Render before the three hosted capture runs.
 - The Render Sentry operator route returned HTTP 404. The route is mounted only when `SENTRY_API_DSN` is configured. Both local DSN entries were blank. The Vercel probe requires a signed-in test account and its Production DSN.
 - All 21 API tests passed on local Node 22.23.2.
+
+### Auth diagnosis and Render provider recheck · 2026-12-07
+
+- The Supabase Auth log at `2026-12-07T16:43:58Z` recorded HTTP 500 during confirmation email delivery. DNS could not resolve the configured SMTP host `mtp-relay.brevo.com`. The owner searched **Authentication → Users** and found no user for the test inbox. Set the SMTP host to `smtp-relay.brevo.com` on port `587` in Supabase, then retry through the deployed Vercel form. [Brevo SMTP configuration](https://help.brevo.com/hc/en-us/articles/7924908994450-Send-transactional-emails-using-Brevo-SMTP)
+- After the next Render environment update, the hosting operator probe still returned HTTP 200. Render created all three Didit Sandbox sessions with HTTP 201. Each decision readback returned HTTP 200, `Not Started`, and `approved: false`. Hosted capture and approved decisions remain open.
+- Both Sentry DSNs are populated in the ignored local environment. The hosted API Sentry probe returned HTTP 202, reported a successful SDK flush, and returned synthetic event ID `918e9775d6a04b1f91f6db26340b8cec`. Confirm the event and its redaction in Sentry Issues. The deployed web probe still needs a verified sign-in.
