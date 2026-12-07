@@ -1,0 +1,37 @@
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  moduleFormat        = "esm"
+  importFileExtension = "ts"
+}
+
+datasource db {
+  provider = "postgresql"
+  schemas  = ["sandbox"]
+}
+
+model Check {
+  key         String    @id
+  kind        String
+  createdAt   DateTime  @default(now())
+  completedAt DateTime?
+
+  @@schema("sandbox")
+}
+
+model ProviderEvent {
+  provider  String
+  type      String
+  reference String
+  seenAt    DateTime @default(now())
+
+  @@id([provider, type, reference])
+  @@schema("sandbox")
+}
+
+model Session {
+  digest    String   @id
+  expiresAt DateTime
+
+  @@schema("sandbox")
+}

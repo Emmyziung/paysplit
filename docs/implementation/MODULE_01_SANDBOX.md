@@ -52,3 +52,21 @@ Module 1 proves the free sandbox integrations before the product flows depend on
 - Added a minimal Express API and a Next.js page that calls it server-to-server. The module has separate local credentials for the web app, cron, and operator. The setup also includes an isolated PostgreSQL schema for test results and session digests.
 - The Node 24 download passed checksum verification, but its binary cannot run on this Mac's macOS 11. Local verification uses the installed Node 22. Render and Vercel use the project’s Node 24 setting.
 - The first dependency install exhausted disk space. The owner freed space and installation resumed using the already downloaded packages.
+- **Paystack verified:** test-key authentication and creation of one synthetic customer passed. Listing dedicated accounts and creating one with `test-bank` both returned HTTP 403, `Dedicated NUBAN is not available for your business`. This account cannot yet prove salary account provisioning, receipt, or FR-32. The beneficiary-payout check is separate.
+
+### Local implementation checkpoint · 2026-12-07
+
+- [Express routes](../../apps/api/src/app.ts) separate the public health check, authenticated operator and scheduled jobs, and provider callbacks. The database records each received provider event key once and keeps unfinished cron probes across process restarts.
+- [Next.js hosting check](../../apps/web/app/page.tsx) reads the database check through the server-only API helper. The [auth probe](../../apps/api/src/auth-probe.ts) uses Supabase email codes and gives the browser only an opaque, short-lived cookie via the [web action](../../apps/web/app/sandbox-auth/actions.ts). Password reset and logout invalidate stored probe sessions.
+- [Provider checks](../../apps/api/src/providers.ts) use Paystack Test Mode, an explicit Didit sandbox scenario, and Brevo’s HTTPS API. The payout probe claims a reference before submission and uses it to check an uncertain result. Sentry checks send fixed messages with no request data.
+- **Verified locally:** production builds for both apps and four API tests. The tests prove service-token separation, webhook signature requirements, persistence-call deduplication, and rejection of stale signatures and live keys. They use fixtures. Provider and hosted deployment evidence is tracked separately above.
+- **Open:** verified remote database TLS needs the Supabase CA. The current laptop reached the pooler, but the default trust stores rejected its certificate.
+
+Run these from the project root after the database setup. The operator token is read from the ignored `.env`.
+
+```sh
+pnpm probe POST /internal/operator/hosting
+pnpm probe POST /internal/operator/jobs '{"reference":"module-1-restart"}'
+pnpm probe POST /internal/cron
+pnpm probe GET /internal/operator/jobs/module-1-restart
+```
