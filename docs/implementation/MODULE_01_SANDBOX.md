@@ -1,12 +1,12 @@
 # Module 1 — Sandbox and hosting
 
-**Status** — The Render API is live and its BFF-to-Supabase check passed. The deployed web-to-API, cold-start, and provider checks remain open.
+**Status** — The deployed Vercel → Render → Supabase path passed. Supabase Cron completed a test job on a warm Render instance. Cold-start, the hosted operator credential, and the remaining provider checks are open.
 
 Module 1 proves the free sandbox integrations before the product flows depend on them. Use provider fixtures, controlled test inboxes, and simulated money. The [execution plan](../delivery/FULL_STACK_EXECUTION_PLAN.md#module-1--prove-the-sandbox-and-hosting) defines the completion gate.
 
 ## 1.1 — Hosting and database
 
-- [ ] Deploy the minimal Next.js web page and Express API. Verify the HTTPS call from Vercel to Render.
+- [x] Deploy the minimal Next.js web page and Express API. Verify the HTTPS call from Vercel to Render.
 - [ ] Commit and read back a Prisma test record in Supabase PostgreSQL. Verify it survives a redeploy and that restricted routes require the intended credentials.
 
 ## 1.2 — Paystack payments
@@ -98,4 +98,11 @@ Render's first Node 24 build stopped with `Invalid URL` while loading the Prisma
 - The owner deployed the [Render API](https://paysplit-sandbox-api.onrender.com/healthz). The health check returned 200. The protected hosting route denied an unauthenticated call and accepted the BFF token, then read the existing test marker in Supabase.
 - The hosted operator credential returned 401 and needs to match the local `OPERATOR_TOKEN`. The scheduled route accepted the cron token and refused the BFF token. Added the process start time to the authenticated hosting and scheduler responses so we can verify whether the scheduled request starts a cold instance.
 
-Once Render is up, set `PAY_SPLIT_API_URL` in the local `.env` to the Render URL. Run the hosting check first and open the Vercel page. The page should show **Database round trip verified**. Queue a test job before redeploying Render, then verify the record after the redeploy. For the scheduled HTTP check, let Render go idle before triggering it from Supabase.
+### Deployed web and scheduled job · 2026-12-07
+
+- The deployed page returned HTTP 200 and displayed **Database round trip verified**. Its response omitted the BFF token. The API release with the process timestamp read the hosting marker created before the deployment. [Vercel sandbox](https://web-seven-pink-t02m901gir.vercel.app)
+- Render still returned 401 for the local operator credential. To test cron independently, queued one synthetic job directly in the sandbox database.
+- At 4:39 p.m. Lagos time, a one-off Supabase Cron schedule used the Vault token and `pg_net` to call Render. The endpoint returned HTTP 200 and completed one job. The schedule removed itself. A repeated trigger completed zero jobs and preserved the first completion time.
+- Render reported the same process start time before and after the callback. Repeat the test with the API and web preview idle for the whole window. [Render's free instance idle rules](https://render.com/docs/free#spinning-down-on-idle)
+
+Next, set Render's `OPERATOR_TOKEN` to the value in the local `.env` and select **Save and deploy**. After the deploy is live, verify the operator credential and run the idle test again.
