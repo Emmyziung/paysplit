@@ -1,0 +1,134 @@
+# PaySplit Full-Stack Execution Plan
+
+## How we’ll work
+
+Build one working user flow at a time. Define what the screen needs from the API, prove the backend behavior, and connect the frontend in the same module. Expand each module into a detailed plan when we reach it. Use the [backend design](../engineering/BACKEND_PLAN.md) and [frontend design](../engineering/FRONTEND_PLAN.md) for technology choices and boundaries.
+
+```text
+Define the API contract → build and test the backend → connect the screen
+  → verify success and failure paths → close the module
+```
+
+### Stack and provider status
+
+- **Confirmed** — Supabase Auth, Supabase-hosted PostgreSQL with Prisma, and the PaySplit-owned API and OpenAPI contract.
+- **Selected for sandbox verification** — Render (API), Vercel (web), Supabase Cron (scheduled jobs), Didit (KYC), Paystack (payments), Brevo (email), and Sentry (error reporting). See the [Module 1 record](../implementation/MODULE_01_SANDBOX.md) for account setup and test results.
+
+### Testing cadence
+
+- **While building a slice** — Run focused Vitest, Supertest, and PostgreSQL checks for the code in scope.
+- **After connecting its screen** — Run the relevant Playwright and accessibility checks.
+- **At major checkpoints** — Run the full implemented suite after onboarding (Module 3), after payout reconciliation (Module 7), and before submission (Module 10).
+
+Use each **Done when** gate to verify what works, what is rejected, and what recovers safely. See the [testing strategy](TESTING_STRATEGY.md) for coverage and the [development workflow](DEVELOPMENT_WORKFLOW.md) for review gates.
+
+## Module 1 — Prove the sandbox and hosting
+
+**Goal** — Confirm that the selected services can support the assessment flows.
+
+- [ ] Use Brevo’s free sender option for the assessment without a custom domain. Configure Supabase Auth links for the deployed web URL. Verify signup confirmation and password reset from that deployment using a test inbox outside the Supabase project team.
+- [ ] Verify Didit’s BVN and NIN paths, liveness, and the applicable workflows for supported international countries. Check payment coverage separately.
+- [ ] Provision a dedicated Paystack test salary account, confirm a Demo Bank deposit, and send a test payout from Render. Verify how the admin can initiate the simulated pay-in through a supported provider flow for FR-32.
+- [ ] Verify Vercel-to-Render connectivity and that Supabase Cron can trigger work after Render goes idle.
+
+**Done when** — Required capabilities have real sandbox evidence. A failed check identifies the blocked flow and the decision needed to proceed. Admin-initiated pay-in (FR-32) stays required unless the assessment scope is explicitly revised.
+
+## Module 2 — Workspace, database, and account access
+
+**Goal** — Get a secure sign-up and sign-in flow running through both apps.
+
+- [ ] **Backend** — Set up the pnpm workspace, Express API, validation, logs, health checks, and PaySplit-owned OpenAPI contract.
+- [ ] **Database** — Configure locally installed PostgreSQL with separate development, test, and Prisma shadow databases. Verify migrations on the Supabase assessment database.
+- [ ] **Backend** — Connect Supabase registration, email confirmation, sign-in, sign-out, recovery, and server-managed sessions. Establish the authenticated BFF-to-API boundary.
+- [ ] **Frontend** — Set up Next.js and shadcn/ui. Connect auth screens and the protected onboarding entry. Use the official Figma MCP when the relevant frontend work begins and save the references locally. See the [Figma integration guidelines](../engineering/ENGINEERING_STANDARDS.md#figma-integration).
+
+**Done when** — A user can sign up, verify their email, sign in, and recover access in the sandbox. Expired or reused recovery links fail safely. Signed-out or revoked sessions cannot access protected data.
+
+## Module 3 — Profile, KYC, and financial eligibility
+
+**Goal** — Let users verify their identity and show what they can do at each stage.
+
+- [ ] **Backend** — Save profile and country. Connect Nigeria’s BVN-or-NIN flow with liveness and the provider-defined flows for supported international countries.
+- [ ] **Backend** — Verify outcomes server-side. Derive financial capabilities from current verification status and market support.
+- [ ] **Frontend** — Connect profile setup, KYC handoff, progress, retry guidance, and the unverified dashboard.
+
+**Done when** — A user can resume verification and see the correct outcome. Pending, rejected, or revoked verification cannot enable restricted actions. The onboarding checkpoint suite passes.
+
+## Module 4 — Wallets, Beneficiaries, and split rules
+
+**Goal** — Let customers set up destinations and review how salary will be split.
+
+- [ ] **Backend** — Manage Wallets, optional targets, and Beneficiaries. Validate supported recipient details and preserve historical references when records change.
+- [ ] **Backend** — Support one current rule per destination, fixed and percentage allocations, priority, review, activation, pausing, and archival. Allow permitted draft setup before KYC.
+- [ ] **Frontend** — Connect destination lists and details, create/edit forms, the rule builder, and activation review.
+
+**Done when** — Customers can configure and review rules for their own destinations. Cross-customer access, duplicate current rules, and ineligible activation are rejected without changing financial state.
+
+## Module 5 — Dedicated salary account and ledger receipt
+
+**Goal** — Turn a verified provider deposit into one authoritative salary receipt and balance.
+
+- [ ] **Backend** — Provision dedicated accounts for eligible customers. Store expected salary dates separately from confirmed funds.
+- [ ] **Backend** — Verify incoming events and match them to the right account. Commit the receipt, balanced journal, and downstream work together.
+- [ ] **Frontend** — Show provisioning status, account details and copy/share controls, expected salary, confirmed receipts, and the ledger-backed balance.
+
+**Done when** — A real sandbox deposit appears once in the correct customer’s account. Duplicate delivery cannot create a second posting. An unconfirmed deposit or an expected salary date cannot make funds available.
+
+## Module 6 — Automatic splits and Run Now
+
+**Goal** — Show the first working salary-to-Wallet split in the customer app.
+
+- [ ] **Backend** — Apply active rules in priority order. Calculate percentages from the original confirmed salary, skip unaffordable rules, and leave the remainder in the salary account.
+- [ ] **Backend** — Give automatic execution and Run Now one transactional claim path. Store rule snapshots and outcomes for history.
+- [ ] **Frontend** — Connect Run Now preview and confirmation. Show actual allocations, skipped rules, and remainder in the dashboard and split history.
+
+**Done when** — A confirmed salary funds a Wallet and the screen agrees with the ledger. Automatic execution racing Run Now produces one claim. An unaffordable allocation is skipped without overspending.
+
+## Module 7 — Beneficiary payouts and reconciliation
+
+**Goal** — Complete the external payout path and recover safely from uncertain outcomes.
+
+- [ ] **Backend** — Create payout instructions with stable references and holds. Verify callbacks and reconcile pending transfers before retrying.
+- [ ] **Backend** — Recover durable work through scheduled jobs. Record reversals as linked movements. Add Wallet-to-salary returns only if supported under FR-11.
+- [ ] **Frontend** — Show pending, skipped, failed, partial, successful, and reversed outcomes as applicable. Connect Wallet returns if enabled.
+
+**Done when** — A real sandbox payout reconciles to the ledger. A timeout after provider acceptance retains the hold and cannot produce a second payout. Restart and delayed-event tests pass alongside the full money-flow checkpoint suite.
+
+## Module 8 — Admin dashboard and sandbox pay-ins
+
+**Goal** — Let an authorized operator initiate and trace a test salary run.
+
+- [ ] **Backend** — Add trusted admin provisioning, sign-in, recovery, MFA, and permission-scoped inspection of users, rules, and transactions.
+- [ ] **Backend** — Implement FR-32 through the provider. Link the admin request to the normal receipt and split flow. Record the actor and outcome.
+- [ ] **Frontend** — Connect the admin dashboard, detail views, pay-in review, run history, and admin settings.
+
+**Done when** — An authorized admin can initiate a provider-backed test pay-in and see the confirmed result. Customer sessions and admins without pay-in permission are denied. The dashboard distinguishes requested and confirmed deposits.
+
+## Module 9 — Reporting, notifications, and settings
+
+**Goal** — Give customers a consistent record of their money and control over their account.
+
+- [ ] **Backend** — Complete ledger-backed dashboard totals, searchable history, receipts, CSV/PDF statements, and authorized user-data exports.
+- [ ] **Backend** — Deliver the documented in-app and email notices. Apply preferences and avoid duplicate delivery. Complete profile, salary, and security settings.
+- [ ] **Frontend** — Connect transaction details, downloads, notifications, and settings. Finish loading, empty, and error states.
+
+**Done when** — Dashboard, history, receipts, and statements reconcile to the ledger. Unauthorized downloads fail. A repeated event cannot send duplicate notices.
+
+## Module 10 — Deployed verification and submission
+
+**Goal** — Deliver a working, verifiable full-stack sandbox demo.
+
+- [ ] Run the full automated suite and deployed smoke checks. Verify authentication, callbacks, scheduled recovery, restart behavior, and redacted error reporting.
+- [ ] Walk through real signup and KYC, an admin pay-in, a confirmed deposit, a Wallet allocation, and a Beneficiary payout. Verify both views against the same records.
+- [ ] Compare responsive screens with the approved Figma designs. Check keyboard and screen-reader flows, financial confirmations, and failure states.
+- [ ] Prepare the setup README, deployed URL, tool-choice writeup, and 3–5 minute demo. Record provider evidence and any approved scope gaps.
+
+**Done when** — The deployed journey can be repeated with test accounts, financial records agree, and the submission states exactly what was verified.
+
+## Decisions to resolve in the relevant module
+
+- **Before salary and split work** — Confirm what qualifies as salary, how multiple or late receipts map to a cycle, what Run Now can claim, and how rounding, fees, and pending payouts affect allocation.
+- **Before reporting and settings work** — Confirm statement fields and periods, receipt sharing, data retention, and account closure.
+- **When a sandbox check fails** — Bring the evidence and alternatives to the project owner. Continue independent modules while the dependent decision is open.
+
+Track open policies in the [decision register](../adr/README.md). Keep the first working sandbox journey early in the one-week assessment and review any change to required scope explicitly.

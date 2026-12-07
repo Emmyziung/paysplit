@@ -1,0 +1,11 @@
+node_modules/
+.next/
+*.tsbuildinfo
+.env
+.env.*
+!.env.example
+.vercel/
+.DS_Store
+/silica/
+/Copy of PaySplit*.docx
+/apps/api/src/generated/

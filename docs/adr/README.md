@@ -1,0 +1,32 @@
+# Architecture decision records
+
+The Next.js BFF, real sandbox integrations, and accurate money processing are established requirements. Proposed policies need review. Record the approver and date when accepting an ADR. Link superseded records to their replacement.
+
+| Record | Covers |
+| --- | --- |
+| [ADR 001](001-server-first-bff.md) | Server-first BFF and dedicated API |
+| [ADR 002](002-ledger-and-execution.md) | Ledger, allocation, receipt and cycle claims |
+| [ADR 003](003-sandbox-provider-boundaries.md) | Provider adapters and sandbox evidence |
+
+## PRD gaps and review decisions
+
+### Salary and splits
+
+- **Funding** — Use dedicated collection accounts. The full-stack brief excludes external bank debits. Confirmed available salary triggers splits. Expected dates are forecasts. Jobs handle reminders, recovery, and reconciliation.
+- **Receipt and cycle** — Agree what qualifies as payroll and how to handle multiple deposits, late payments, bonuses, and corrections. Production needs an approved policy. See [ADR 002](002-ledger-and-execution.md).
+- **Run Now** — FR-18/FR-28 prohibit duplicate claims. Confirm the proposal to allow unprocessed receipts only and apply Wallet rules in manual runs. See PRD §9.3 and §9.4.
+- **Allocation details** — FR-15 sets the earlier-created tie-breaker. Confirm a stable fallback, rounding, and behavior while a higher-priority payout is pending. Keep the runtime funds ceiling and skip unaffordable rules under FR-19.
+
+### Providers and access
+
+- **Markets** — Cover Nigeria and provider-supported international KYC. Verify BVN/NIN, challenges, liveness, and local identity fields. Confirm payment support separately for each market.
+- **Admin pay-in** — Verify a supported Paystack sandbox flow that the admin can initiate for the selected user and amount. Confirm the resulting deposit through the normal salary receipt flow. See [ADR 003](003-sandbox-provider-boundaries.md#admin-pay-in-fr-32).
+- **Wallet returns** — FR-11 is conditional on provider and operating model. Confirm fees, limits, settlement, authorization, and accounting for refunds/reversals.
+- **Auth assurance** — The shared brief calls MFA a bonus. Our directive targets ASVS Level 2. Verify MFA, recovery, and server-only sessions, and get explicit approval for a gap.
+
+### Delivery and live release
+
+- **Reporting and privacy** — Confirm statement ranges, fields, cutoff, PDF format, sharing, and retention. In-app and email are required. Confirm optional preferences and event coverage against FR-24 and shared scope §6.
+- **Design fidelity** — Defer Figma review to the relevant frontend work. Verify screen parity with the [Figma integration guidelines](../engineering/ENGINEERING_STANDARDS.md#figma-integration).
+- **Assessment scope** — Verify free credentials, limits, and recovery. Review any deviation against the full-stack brief and must-haves.
+- **Production** — Review operating model, regulation, and accounting independently of sandbox delivery.

@@ -1,0 +1,50 @@
+# ADR 002 · Transactional ledger and salary execution
+
+**Status:** Proposed for foundation approval · **Date:** 2026-12-06
+
+## Context
+
+Provider events can arrive late, twice, or out of order. Manual and automatic splits may compete for the same funds. FR-18, FR-19, and FR-28 define the invariants. Detailed cycle and timing policies remain open.
+
+## Decision
+
+- Post balanced double-entry journals. Keep unique operation references and durable payout holds.
+- Commit each financial state change and its work intent together. Call the provider after commit.
+- Give automatic and manual runs one atomic source claim. Use account-scoped concurrency controls and database uniqueness.
+- Preserve an uncertain payout’s reference and reconcile the outcome before retrying.
+
+See the [financial invariants](../controls/FINANCIAL_INVARIANTS.md) and [PostgreSQL transaction isolation](https://www.postgresql.org/docs/current/transaction-iso.html).
+
+### Proposed sandbox policy for review
+
+**Receipt and cycle**
+
+- Qualify a unique confirmed, available local-currency receipt using the provider’s trusted effective timestamp.
+- For the Nigerian demo, use the `Africa/Lagos` calendar month and the first qualifying receipt claimed atomically per user and cycle.
+- Reconcile additional credits to the correct account and review before allocating them. Expected dates and callback order do not establish source identity.
+- Set production policies for split paychecks, late salary, and adjustments separately.
+
+**Run Now**
+
+- If no rule can run, show that outcome and leave the receipt unclaimed.
+- After rule activation and explicit review, allow a claim on an eligible unprocessed receipt.
+- Exclude attempted runs, pooled funds, prior remainders, and Wallet returns.
+- Include Wallet and Beneficiary rules in both modes, subject to product approval.
+
+**Rule decisions**
+
+- Break ties in immutable creation order. Use integer basis points and round down.
+- Pause lower-priority work until an uncertain payout resolves. Continue after a definitive failure or an insufficient-funds skip. Record each result.
+- Confirm the fee bearer, amount, limits, and settlement/reversal mapping before enabling those paths.
+
+## Alternatives and consequences
+
+| Alternative | Trade-off |
+| --- | --- |
+| Store balances only | Loses movement history required by FR-27 |
+| Use provider-only accounting | Cannot represent internal Wallet allocations and mandates |
+| Post holds to separate journal accounts | Valid with more accounts and explicit transitions |
+| Let Run Now use pooled remainders | Requires a per-source consumption policy and approval |
+| Process lower rules during uncertainty | Faster runs. Needs a policy for funds released later. |
+
+Serial evaluation makes funding decisions deterministic and can leave a run pending longer.

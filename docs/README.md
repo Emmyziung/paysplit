@@ -1,0 +1,15 @@
+# PaySplit documentation
+
+[AGENTS.md](../AGENTS.md) is the entry point for project instructions. The [PRD](<../Copy of PaySplit PRD.docx>), [project scope](<../Copy of PaySplit_Project_Scope.docx>) and [full-stack role brief](<../Copy of PaySplit_Role_FullStack.docx>) contain the assessment requirements.
+
+| Folder | Responsibility | Documents |
+| --- | --- | --- |
+| `engineering/` | System boundaries, proposed technology choices, app design, coding conventions, accessibility and Figma integration | [Architecture](engineering/ARCHITECTURE.md), [Backend design plan](engineering/BACKEND_PLAN.md), [Frontend design plan](engineering/FRONTEND_PLAN.md), [Engineering standards](engineering/ENGINEERING_STANDARDS.md) |
+| `controls/` | Security, privacy, authorization and financial integrity requirements | [Security](controls/SECURITY.md), [Financial invariants](controls/FINANCIAL_INVARIANTS.md) |
+| `delivery/` | Build sequence, module checklists, verification and assessment deliverables | [Full-stack execution plan](delivery/FULL_STACK_EXECUTION_PLAN.md), [Development workflow](delivery/DEVELOPMENT_WORKFLOW.md), [Testing strategy](delivery/TESTING_STRATEGY.md) |
+| `implementation/` | Changes, decisions, and verification as each module is built | [Module 1 sandbox and hosting record](implementation/MODULE_01_SANDBOX.md) |
+| `adr/` | Significant decisions, their rationale and decisions awaiting review | [Architecture decision register](adr/README.md) |
+
+- Use the design plans for technology and boundaries. Use the execution plan for build order, module tasks, and completion checks.
+- Keep module plans with delivery docs as each module is prepared.
+- Store Figma references in `docs/design/` when the relevant frontend work begins. See the [Figma integration guidelines](engineering/ENGINEERING_STANDARDS.md#figma-integration).
