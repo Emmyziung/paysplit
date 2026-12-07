@@ -8,6 +8,7 @@ type ProbeDatabase = Pick<PrismaClient, "check" | "providerEvent">;
 const fixture = z.enum(["bvn", "nin"]);
 const reference = z.string().regex(/^[a-zA-Z0-9_-]{6,80}$/);
 const minorAmount = z.int().positive().max(1_000_000);
+const diditPath = z.enum(["bvn", "nin", "international"]);
 const customer = z.object({ id: z.int(), customer_code: z.string() });
 const account = z.object({
   id: z.int(),
@@ -162,7 +163,7 @@ export function registerProviderChecks(router: Router, db: ProbeDatabase, env: N
   };
   router.post("/didit/sessions", async (req, res) => {
     const input = z.object({
-      path: z.enum(["bvn", "nin", "international"]),
+      path: diditPath,
       scenario: z.enum(["approve", "decline_database_no_match", "decline_document_expired"]).default("approve"),
     }).safeParse(req.body);
     if (!input.success) {
@@ -200,11 +201,18 @@ export function registerProviderChecks(router: Router, db: ProbeDatabase, env: N
       res.sendStatus(404);
       return;
     }
+    const path = diditPath.safeParse(record.kind.slice("didit:".length));
+    const workflow = path.success && record.kind.startsWith("didit:") ? workflows[path.data] : undefined;
+    if (!workflow) {
+      res.status(409).json({ error: "The test session no longer matches a configured Didit workflow." });
+      return;
+    }
     const check = z.object({ status: z.string() });
     const decision = await callProvider(
       `https://verification.didit.me/v3/session/${id}/decision/`, { "x-api-key": apiKey },
       z.object({
-        session_id: z.literal(id), vendor_data: z.literal(handle), status: z.string(),
+        session_id: z.literal(id), vendor_data: z.literal(handle), status: z.string(), workflow_id: z.string(),
+        expires_at: z.iso.datetime({ offset: true }).nullish(),
         environment: z.literal("sandbox").optional(),
         id_verifications: z.array(check).nullish(), database_validations: z.array(check).nullish(),
         liveness_checks: z.array(check).nullish(),
@@ -212,9 +220,11 @@ export function registerProviderChecks(router: Router, db: ProbeDatabase, env: N
     );
     const identityChecks = record.kind === "didit:international"
       ? decision.id_verifications : decision.database_validations;
-    const approved = decision.status.toUpperCase() === "APPROVED" &&
-      identityChecks?.some((result) => result.status === "Approved") === true &&
-      decision.liveness_checks?.some((result) => result.status === "Approved") === true;
+    const expired = decision.expires_at ? Date.parse(decision.expires_at) <= Date.now() : false;
+    const approved = decision.workflow_id === workflow && !expired &&
+      decision.status.toUpperCase() === "APPROVED" &&
+      identityChecks?.at(-1)?.status.toUpperCase() === "APPROVED" &&
+      decision.liveness_checks?.at(-1)?.status.toUpperCase() === "APPROVED";
     res.json({ status: decision.status, approved });
   });
 

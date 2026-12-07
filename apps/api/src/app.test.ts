@@ -18,7 +18,12 @@ function harness() {
   return { check, providerEvent, session, app: createApp(db, {
     bffToken: "bff-fixture", cronToken: "cron-fixture", operatorToken: "operator-fixture",
     paystackKey: sandboxKey,
-    providerEnv: { BFF_TOKEN: "bff-fixture", AUTH_PROBE_TOKEN: "auth-fixture" },
+    providerEnv: {
+      BFF_TOKEN: "bff-fixture",
+      AUTH_PROBE_TOKEN: "auth-fixture",
+      DIDIT_SANDBOX_API_KEY: "didit-fixture",
+      DIDIT_NIN_WORKFLOW_ID: "workflow-nin-fixture",
+    },
   }) };
 }
 
@@ -98,5 +103,40 @@ describe("Module 1 sandbox boundaries", () => {
       where: { digest: expect.stringMatching(/^[a-f0-9]{64}$/) },
     });
     expect(session.deleteMany.mock.calls[0]?.[0].where.digest).not.toBe(token);
+  });
+
+  it.each([
+    { name: "all checks pass for the selected workflow", changes: {}, approved: true },
+    { name: "liveness is incomplete", changes: { liveness_checks: [] }, approved: false },
+    {
+      name: "the latest liveness attempt is declined",
+      changes: { liveness_checks: [{ status: "Approved" }, { status: "Declined" }] },
+      approved: false,
+    },
+    { name: "the session expired", changes: { expires_at: "2000-01-01T00:00:00Z" }, approved: false },
+    { name: "the workflow is different", changes: { workflow_id: "workflow-bvn-fixture" }, approved: false },
+    { name: "the session is pending", changes: { status: "In Progress" }, approved: false },
+  ])("requires a current Didit approval when $name", async ({ changes, approved }) => {
+    const { app, check } = harness();
+    const id = "a233cbeb-f472-4866-b439-57cfbced3072";
+    const handle = "ee85413b-85c5-4487-a8c3-20d7ee24e9c6";
+    const decision = {
+      session_id: id,
+      vendor_data: handle,
+      status: "APPROVED",
+      workflow_id: "workflow-nin-fixture",
+      database_validations: [{ status: "Approved" }],
+      liveness_checks: [{ status: "Approved" }],
+      ...changes,
+    };
+    check.findUnique.mockResolvedValueOnce({ kind: "didit:nin" });
+    const fetchProvider = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(Response.json(decision));
+    try {
+      await request(app).get(`/internal/operator/didit/sessions/${id}/${handle}`)
+        .set("Authorization", "Bearer operator-fixture")
+        .expect(200, { status: decision.status, approved });
+    } finally {
+      fetchProvider.mockRestore();
+    }
   });
 });
