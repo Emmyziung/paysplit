@@ -90,6 +90,16 @@ describe("Module 1 sandbox boundaries", () => {
     expect(migration.searchParams.get("schema")).toBe("sandbox");
   });
 
+  it.each([
+    "DATABASE_URL=postgresql://probe:fixture@localhost:5432/postgres",
+    '"postgresql://probe:fixture@localhost:5432/postgres"',
+    "https://example.com",
+  ])("gives a safe error for an invalid database setting", (input) => {
+    expect(() => sandboxDatabaseUrl(input, "node-postgres")).toThrow(
+      /^Expected a PostgreSQL connection URL\. Paste only the URL without the variable name or quotation marks\.$/,
+    );
+  });
+
   it("rejects missing and expired sandbox sessions and revokes the digest on sign-out", async () => {
     const { app, session } = harness();
     const token = "a".repeat(64);

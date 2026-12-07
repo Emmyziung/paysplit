@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "prisma generate && tsc --noEmit",
+    "build": "prisma generate --config prisma.generate.config.ts && tsc --noEmit",
     "start": "node --env-file-if-exists=../../.env src/server.ts",
     "db:deploy": "prisma migrate deploy",
     "test": "vitest run"

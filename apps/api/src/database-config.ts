@@ -2,7 +2,10 @@ import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 export function sandboxDatabaseUrl(source: string, client: "prisma-cli" | "node-postgres") {
-  const url = new URL(source);
+  const url = URL.parse(source);
+  if (!url || !/^postgres(?:ql)?:\/\//i.test(source)) {
+    throw new Error("Expected a PostgreSQL connection URL. Paste only the URL without the variable name or quotation marks.");
+  }
   if (client === "prisma-cli") url.searchParams.set("schema", "sandbox");
   if (url.hostname.endsWith(".pooler.supabase.com") || url.hostname.endsWith(".supabase.co")) {
     const certificate = process.env.DATABASE_CA_FILE
