@@ -79,9 +79,13 @@ pnpm probe GET /internal/operator/jobs/module-1-restart
 
 | Service | Setup |
 | --- | --- |
-| Render | Connect the PaySplit repository as a free Node web service. Keep the repository root as the build root. Build with `pnpm install --frozen-lockfile && pnpm --filter @paysplit/api build`. Start with `pnpm api`. Use `/healthz` as the health check. |
-| Vercel | Import the PaySplit repository as a Next.js project with root directory `apps/web`. Set `PAY_SPLIT_API_URL` to the HTTPS Render URL. Set the same `BFF_TOKEN` on both hosts. |
+| Render | Use **New → Blueprint** to import `Emmyziung/paysplit` and select `main`. The [Blueprint](../../render.yaml) defines one free Node service in Frankfurt near the Supabase project. Paste the current `DATABASE_URL`, `BFF_TOKEN`, `CRON_TOKEN`, and `OPERATOR_TOKEN` from the local `.env` into Render's setup form. |
+| Vercel | Use **Add New → Project → Import** for the same GitHub repository. Choose Next.js with root directory `apps/web`. Set `PAY_SPLIT_API_URL` to the HTTPS Render URL and copy the same `BFF_TOKEN`. |
 | Supabase | Keep the migration account local. Configure Render with a separate runtime account. Set Auth’s Site URL to the Vercel URL. Use the Brevo SMTP sender and include `{{ .Token }}` for the signup and recovery checks. Link to `{{ .SiteURL }}/sandbox-auth` so the test operator can enter the one-time code without putting it in the URL. |
 | Cron | Use the `CRON_TOKEN` in Supabase Vault for the protected Render endpoint. Record the HTTP response and persisted job status, including a trigger after Render is idle. |
 
 Enter values in each service's environment settings. Keep API credentials on Render. The browser-facing app uses its BFF credential and only web-specific settings.
+
+The Render Blueprint passed a local configuration check. Both apps built from a fresh copy of the Git checkout using the frozen lockfile and an empty credential environment. These build checks ran on Node 22 on this Mac. The hosted Node 24 build is a separate check.
+
+Once Render is up, set `PAY_SPLIT_API_URL` in the local `.env` to the Render URL. Run the hosting check first and open the Vercel page. The page should show **Database round trip verified**. Queue a test job before redeploying Render, then verify the record after the redeploy. For the scheduled HTTP check, let Render go idle before triggering it from Supabase.
