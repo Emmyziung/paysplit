@@ -28,7 +28,7 @@ Use each **Done when** gate to verify what works, what is rejected, and what rec
 
 - [ ] Use Brevo’s free sender option for the assessment without a custom domain. Configure Supabase Auth links for the deployed web URL. Verify signup confirmation and password reset from that deployment using a test inbox outside the Supabase project team.
 - [ ] Verify Didit’s BVN and NIN paths, liveness, and the applicable workflows for supported international countries. Check payment coverage separately.
-- [ ] Provision a dedicated Paystack test salary account, confirm a Demo Bank deposit, and send a test payout from Render. Verify how the admin can initiate the simulated pay-in through a supported provider flow for FR-32.
+- [x] Provision a dedicated Paystack test salary account, confirm the Demo Bank provider path for the FR-32 simulated pay-in, and send a test payout from Render. [Module 1 payment evidence](../implementation/MODULE_01_SANDBOX.md#12--paystack-payments)
 - [x] Verify Vercel-to-Render connectivity and that Supabase Cron can trigger work after Render goes idle.
 
 **Done when** — Required capabilities have real sandbox evidence. A failed check identifies the blocked flow and the decision needed to proceed. Admin-initiated pay-in (FR-32) stays required unless the assessment scope is explicitly revised.

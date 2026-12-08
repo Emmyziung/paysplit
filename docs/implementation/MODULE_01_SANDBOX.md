@@ -1,6 +1,6 @@
 # Module 1 — Sandbox and hosting
 
-**Status** — Hosting, scheduled recovery, the Paystack sandbox payment checks, the Render Brevo notification, and the Render Sentry event passed. Successful Didit captures, deployed Auth email and session checks, the Vercel Sentry event, and cleanup remain open.
+**Status** — Hosting, scheduled recovery, the Paystack sandbox payment checks, the Render Brevo notification, the Render Sentry event, and the Supabase link-based Auth checks passed. The sandbox code-entry reset path, successful Didit captures, Vercel event confirmation in Sentry, and cleanup remain open.
 
 Module 1 proves the free sandbox integrations before the product flows depend on them. Use provider fixtures, controlled test inboxes, and simulated money. The [execution plan](../delivery/FULL_STACK_EXECUTION_PLAN.md#module-1--prove-the-sandbox-and-hosting) defines the completion gate.
 
@@ -19,12 +19,14 @@ Module 1 proves the free sandbox integrations before the product flows depend on
 ## 1.3 — Didit identity verification
 
 - [ ] Create Didit Sandbox sessions with synthetic data. Exercise BVN and NIN separately with liveness and verify the outcome server-side. Prove an international sandbox workflow and record supported fields, challenges, and payment capability separately.
-- [ ] Verify that incomplete, rejected, and stale results leave the test attempt ineligible. Label fixture-based checks separately from provider evidence.
+- [x] Verify that incomplete, rejected, and stale results leave the test attempt ineligible. The evidence below distinguishes provider simulation from local decision fixtures.
 
 ## 1.4 — Supabase Auth and Brevo
 
-- [ ] Verify signup confirmation, sign-in, and password reset from the deployed URL through Brevo's free sender option. Use an inbox outside the Supabase project team.
-- [ ] Confirm the server-side session boundary, invalid or reused links, and revoked-session denial. Verify a transactional email from Render over HTTPS.
+- [x] Verify Brevo signup delivery, Supabase link confirmation, and sign-in at the deployed URL.
+- [x] Request password recovery from the deployed URL and verify Brevo delivery, the Supabase password change, and rejection of a reused recovery link.
+- [x] Confirm the server-side session boundary and denial of the previous session after sign-out. Verify a transactional email from Render over HTTPS.
+- [ ] Verify the sandbox code-entry path with a six-digit email. The owner chose to keep the link templates for now.
 
 ## 1.5 — Scheduled recovery and errors
 
@@ -298,3 +300,9 @@ The owner reported that the dashboard's built-in transfer simulator says it is c
 ### Signup email after replacing the Brevo SMTP key · 2026-12-08
 
 - On port `465`, Supabase Auth recorded HTTP 500 with Brevo's `535 5.7.8 Authentication failed`. After the owner replaced the SMTP key in Supabase, the 09:45 Lagos-time signup through Vercel returned the prompt to check the test inbox. Brevo confirmed delivery of the matching confirmation email. Email confirmation, sign-in, password reset, code reuse rejection, and session revocation still need verification.
+
+### Hosted sign-in, password recovery, and web Sentry dispatch · 2026-12-08
+
+- Brevo's signup email contained a confirmation link. Supabase showed the intended test account as confirmed. Vercel signed it in with a Secure, HttpOnly, SameSite=Lax cookie. After sign-out, resubmitting the previous cookie showed the account as signed out.
+- Requested a password reset through Vercel at 09:54 Lagos time. Brevo confirmed delivery of the recovery email. Supabase verified the link for the test account and accepted the replacement password over HTTPS. Reuse returned HTTP 403 with `otp_expired` and no session. Vercel rejected the former password, accepted the new password, and denied the previous session after sign-out. The password change was completed through Supabase Auth using the delivered link. The PaySplit sandbox code-entry form still requires a code template for a successful end-to-end run. [Supabase password reset](https://supabase.com/docs/guides/auth/passwords)
+- Vercel sent the fixed synthetic Sentry event `e7a6b9c9897241ab8ba0d2dc3339f435`. Confirmation in the `paysplit-web` Issues view is pending.
