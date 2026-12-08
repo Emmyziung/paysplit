@@ -12,7 +12,7 @@
 
 - Profile and verification records use the existing customer and restricted PostgreSQL runtime role. Existing customers start with no country, phone, or verification attempt.
 - The server-side onboarding contract exposes profile and verification status, the next action, and derived capabilities. A country change supersedes the old attempt. Didit callbacks enqueue a readback, and duplicate or late notifications cannot approve an outdated attempt.
-- The profile screen and dashboard reuse the saved Figma layout and artwork. The official Figma connection reached the Starter quota, so the existing local reference covers the UI. [Profile basics frame](https://www.figma.com/design/GiALlWNgyRYVlFl7jQZKp7/PaySplit--Copy-?node-id=6096-31261)
+- The profile screen and dashboard reuse the saved Figma layout and artwork. The official Figma connection reached the Starter quota. The local comparison uses the preserved Figma frame at 1440 × 951. The status actions follow the hosted verification flow, and buttons retain the app's accessible contrast. [Profile basics frame](https://www.figma.com/design/GiALlWNgyRYVlFl7jQZKp7/PaySplit--Copy-?node-id=6096-31261), [desktop comparison](../design/.references/module-03-profile-side-by-side.png), [mobile capture](../design/.references/module-03-profile-browser-320.png)
 
 ## 3. Hosted setup
 
@@ -23,5 +23,8 @@
 ## 4. Acceptance evidence
 
 - Applied the onboarding migration to local development, test, and Supabase assessment databases. The assessment migration used a temporary loopback connection that verified the remote TLS certificate after Prisma's direct connection failed. PostgreSQL integration checks passed for invalid fields, cross-customer isolation, duplicate attempts, pending review, invalid and repeated webhooks, revocation, and international payment restrictions.
-- The local Chromium onboarding check passed at 320 px. It covered validation, reopening the same hosted attempt, ignoring browser-return status hints, polling the verified result, and keeping unsupported payments disabled.
+- Lint, builds, 34 unit and contract tests, and 10 PostgreSQL integration tests passed. The local Chromium onboarding check passed at 320 px. It covered validation, reopening the same hosted attempt, ignoring browser-return status hints, polling the verified result, and keeping unsupported payments disabled.
 - Didit returned HTTP 201 for new sandbox sessions in all three configured markets and HTTP 200 for decision readback. These checks confirm session creation and scope. Hosted capture and callback acceptance are still in progress.
+- Vercel and Render served the onboarding release at `86f7a63`. The deployed US QA user registered, confirmed email, saved a profile, and opened the Didit capture session. The new reader recognized Module 1’s completed BVN, NIN, and Argentina approvals. The historical records confirm provider compatibility; the new hosted attempts establish the Module 3 journey.
+- Didit sent genuine signed callbacks for an official sandbox pending-review simulation and then a declined simulation against the US QA session. The scheduled job fetched both decisions without a user refresh. The deployed API returned all restricted capabilities disabled and draft configuration allowed while the session was rejected.
+- The deployed US retry opened a fresh attempt after rejection. Separate hosted capture sessions are ready for BVN, NIN, Argentina passport, and US passport. The capture links are stored in the ignored local QA handoff. Operator capture and final approval readback remain open.
