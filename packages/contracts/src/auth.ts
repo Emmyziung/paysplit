@@ -65,5 +65,6 @@ export const problemDetails = z.strictObject({
   ]),
   requestId: z.string(),
   resourceId: z.uuid().optional(),
+  detail: z.string().optional(),
   errors: z.record(z.string(), z.array(z.string())).optional(),
 });

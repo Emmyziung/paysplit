@@ -5,9 +5,16 @@ import type { ReactNode } from "react";
 import styles from "./customer-shell.module.css";
 import { SignOutButton } from "./sign-out-button";
 
+const mobileDestinations = [
+  { page: "dashboard", href: "/dashboard", icon: "dashboard", label: "Home" },
+  { page: "wallets", href: "/wallets", icon: "destinations", label: "Destinations" },
+  { page: "split-rules", href: "/split-rules", icon: "split-rules", label: "Split Rules" },
+] as const;
+
 export function CustomerShell({ page, children }: { page: "dashboard" | "onboarding" | "wallets" | "split-rules"; children: ReactNode }) {
+  const financial = page === "wallets" || page === "split-rules";
   return (
-    <div className={styles.shell}>
+    <div className={financial ? `${styles.shell} ${styles.financial}` : styles.shell}>
       <header className={styles.header}>
         <nav aria-label="Account navigation" className={styles.navigation}>
           <Link href="/dashboard" className={styles.brand} aria-label="PaySplit dashboard">
@@ -28,6 +35,14 @@ export function CustomerShell({ page, children }: { page: "dashboard" | "onboard
         </nav>
       </header>
       <main>{children}</main>
+      {financial && <nav aria-label="Mobile navigation" className={styles.mobileNavigation}>
+        {mobileDestinations.map(({ page: item, href, icon, label }) => (
+          <Link key={item} href={href} aria-current={page === item ? "page" : undefined} className={styles.mobileTab}>
+            <Image src={`/customer/navigation/${icon}${page === item ? "-active" : ""}.png`} alt="" width={24} height={24} />
+            <span>{label}</span>
+          </Link>
+        ))}
+      </nav>}
     </div>
   );
 }

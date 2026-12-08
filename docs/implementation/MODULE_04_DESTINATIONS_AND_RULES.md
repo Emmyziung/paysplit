@@ -16,11 +16,12 @@
 
 ## 3. Verification
 
-- Contract generation, lint, and workspace builds passed. The 41 unit and contract tests cover the minor-unit and budget boundaries and the existing API surfaces.
+- Contract generation, lint, and workspace builds passed. The 43 unit and contract tests cover the minor-unit and budget boundaries and the existing API surfaces.
 - The migration applied to the existing local test database, a fresh PostgreSQL 17 cluster, and the Supabase assessment database. The assessment migration used a temporary loopback connection with verified TLS to Supabase after Prisma’s direct connection failed. The restricted role cannot delete configuration rows or change prior recipient, rule, or audit records.
 - The PostgreSQL checkpoint passed 20 tests. Module 4 cases covered ownership, stale tabs, expired and replayed reviews, concurrent draft creation and activation, wrong passwords, eligibility revocation, provider lookup binding, bank replacement, archival, and rollback after an audit write failure.
 - Paystack Test Mode returned HTTP 200 for bank listing and the published synthetic Zenith recipient lookup. The adapter matched the returned account number and bank ID. This checkpoint used read-only requests. [Paystack test recipient instructions](https://paystack.com/docs/v2/disbursements/get-started)
-- The integrated browser and hosted release checkpoints are in progress. Empty Wallet and Beneficiary activity in Module 4 comes from their configuration-only state. Before Wallets can receive funds, the ledger module must supply authoritative balances and pending activity to the archival check.
+- All six browser checks passed. The local Wallet journey passed both save paths, target removal, activity, and keyboard archival at 320 px. The local Beneficiary browser journey passed account masking, wrong-password rejection, cancellation and confirmation of an active amendment, pause and resumption, and bank replacement.
+- The hosted Wallet flow saved and activated a rule for the approved Nigerian sandbox account. The US sandbox account could save a draft and received HTTP 403 on activation review. The hosted Beneficiary lookup is under investigation after HTTP 503. Empty Wallet and Beneficiary activity in Module 4 comes from their configuration-only state. Before Wallets can receive funds, the ledger module must supply authoritative balances and pending activity to the archival check.
 
 ## 4. Hosted setup
 

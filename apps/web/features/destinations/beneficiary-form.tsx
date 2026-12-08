@@ -71,7 +71,7 @@ export function BeneficiaryForm({ banks, beneficiary }: { banks: Bank[]; benefic
         <Button type="submit" name="intent" value="reset" variant="link" disabled={pending} formNoValidate>Use another account</Button>
       </> : <><AccountFields banks={banks} /><Button type="submit" disabled={pending} name="intent" value="lookup">Look up account</Button></>)}
       {state.error && <p role="alert" className="text-sm text-destructive">{state.error}</p>}
-      {(beneficiary || state.lookup) && <div className="grid gap-3 sm:flex sm:justify-end">
+      {(beneficiary || state.lookup) && <div className={beneficiary ? "grid gap-3 sm:flex sm:justify-end" : "grid grid-cols-2 gap-3"}>
         <Button type="submit" name="intent" value="save" disabled={pending} variant="outline">Save Beneficiary</Button>
         {!beneficiary && <Button type="submit" name="intent" value="rule" disabled={pending}>Save and create rule</Button>}
       </div>}

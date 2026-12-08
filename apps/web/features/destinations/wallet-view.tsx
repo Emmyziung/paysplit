@@ -13,11 +13,11 @@ export function WalletScreen({ title, action, children, area = "wallets" }: { ti
     <CustomerShell page={area}>
       <div className={styles.page}>
         <header className={styles.heading}>
-          <div className="mb-2 flex flex-wrap items-start justify-between gap-3">
+          <div className={`${styles.titleRow} ${!action ? styles.centeredTitle : ""}`}>
             <h1 className="min-w-0 break-words text-2xl font-medium">{title}</h1>
             {action}
           </div>
-          <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+          <nav aria-label="Breadcrumb" className={styles.breadcrumb}>
             <Link href="/dashboard" className="text-link">Dashboard</Link>
             <span aria-hidden="true">/</span>
             {area === "split-rules" && title !== "Split Rules" ? <Link href="/split-rules" className="text-link">Split Rules</Link>
@@ -40,7 +40,7 @@ export function WalletTarget({ wallet }: { wallet: Wallet }) {
       <div className="flex flex-wrap justify-between gap-2 text-sm text-muted-foreground">
         <span>Target {formatNaira(wallet.targetMinor)}</span><span>{percentage.toString()}%</span>
       </div>
-      <progress aria-label="Wallet target progress" value={fill} max={100} className="block h-2 w-full accent-primary" />
+      <progress aria-label="Wallet target progress" value={fill} max={100} className={styles.progress} />
     </div>
   );
 }

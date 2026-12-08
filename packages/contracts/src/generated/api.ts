@@ -403,6 +403,7 @@ export interface components {
             requestId: string;
             /** Format: uuid */
             resourceId?: string;
+            detail?: string;
             errors?: {
                 [key: string]: string[];
             };

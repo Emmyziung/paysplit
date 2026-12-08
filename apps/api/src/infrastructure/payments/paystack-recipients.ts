@@ -15,6 +15,30 @@ const resolveResponse = z.object({
   data: z.object({ account_number: z.string(), account_name: z.string().trim().min(1).max(160), bank_id: z.int().positive() }),
 });
 
+type RecipientOperation = "list" | "resolve";
+type FailureReason = "timeout" | "network" | "http" | "response";
+
+export class RecipientProviderUnavailable extends Error {
+  readonly operation: RecipientOperation;
+  readonly reason: FailureReason;
+  readonly upstreamStatus?: number;
+
+  constructor(operation: RecipientOperation, reason: FailureReason, upstreamStatus?: number) {
+    super("Paystack recipient service unavailable");
+    this.operation = operation;
+    this.reason = reason;
+    this.upstreamStatus = upstreamStatus;
+  }
+
+  get detail() {
+    return this.upstreamStatus
+      ? `Paystack ${this.operation} returned HTTP ${this.upstreamStatus}.`
+      : this.reason === "response" ? `Paystack ${this.operation} returned an unexpected response.`
+        : this.reason === "timeout" ? `Paystack ${this.operation} timed out.`
+          : `Paystack ${this.operation} could not be reached.`;
+  }
+}
+
 export type RecipientBank = { code: string; name: string };
 export type ResolvedRecipient = { bank: RecipientBank; accountNumber: string; accountName: string };
 export type RecipientProvider = {
@@ -30,14 +54,20 @@ export function paystackRecipients(secret: string | undefined, request: typeof f
   async function read(path: "/bank" | "/bank/resolve", query: Record<string, string>) {
     const url = new URL(path, origin);
     url.search = new URLSearchParams(query).toString();
-    return request(url, { headers, redirect: "error", signal: AbortSignal.timeout(8_000) });
+    const operation = path === "/bank" ? "list" : "resolve";
+    try {
+      return await request(url, { headers, redirect: "error", signal: AbortSignal.timeout(operation === "resolve" ? 18_000 : 10_000) });
+    } catch (error) {
+      throw new RecipientProviderUnavailable(operation, error instanceof Error && error.name === "TimeoutError" ? "timeout" : "network");
+    }
   }
 
   async function supportedBanks() {
     const response = await read("/bank", { country: "nigeria", currency: "NGN", type: "nuban", perPage: "100" });
-    if (!response.ok) throw Error("Paystack bank list unavailable");
-    const result = bankResponse.parse(await response.json());
-    return result.data.filter((bank) => bank.active && verifiedBankCodes.has(bank.code));
+    if (!response.ok) throw new RecipientProviderUnavailable("list", "http", response.status);
+    const result = bankResponse.safeParse(await response.json().catch(() => undefined));
+    if (!result.success) throw new RecipientProviderUnavailable("list", "response");
+    return result.data.data.filter((bank) => bank.active && verifiedBankCodes.has(bank.code));
   }
 
   return {
@@ -50,8 +80,10 @@ export function paystackRecipients(secret: string | undefined, request: typeof f
       if (!bank) return null;
       const response = await read("/bank/resolve", { bank_code: code, account_number: accountNumber });
       if ([400, 404, 422].includes(response.status)) return null;
-      if (!response.ok) throw Error("Paystack account lookup unavailable");
-      const result = resolveResponse.parse(await response.json()).data;
+      if (!response.ok) throw new RecipientProviderUnavailable("resolve", "http", response.status);
+      const parsed = resolveResponse.safeParse(await response.json().catch(() => undefined));
+      if (!parsed.success) throw new RecipientProviderUnavailable("resolve", "response");
+      const result = parsed.data.data;
       if (result.account_number !== accountNumber || result.bank_id !== bank.id) return null;
       return { bank: { code: bank.code, name: bank.name }, accountNumber, accountName: result.account_name };
     },

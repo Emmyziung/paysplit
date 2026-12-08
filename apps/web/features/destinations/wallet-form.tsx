@@ -60,7 +60,7 @@ export function WalletForm({ wallet }: { wallet?: Wallet }) {
         <FieldError name="description" error={errors?.description?.[0]} />
       </div>
       {state.error && <p role="alert" className="text-sm text-destructive">{state.error}</p>}
-      <div className="grid gap-3 sm:flex sm:justify-end">
+      <div className={wallet ? "grid gap-3 sm:flex sm:justify-end" : "grid grid-cols-2 gap-3"}>
         <Button type="submit" variant={wallet ? "default" : "outline"} name="intent" value="save" disabled={pending}>
           {pending ? "Saving…" : "Save Wallet"}
         </Button>

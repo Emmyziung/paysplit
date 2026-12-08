@@ -14,3 +14,9 @@ The mobile Split Rules request through the newly connected MCP session still ret
 
 - Beneficiary form and detail at 390 px. The bank lookup step shows the verified name before saving. The mobile web form includes the required Beneficiary name and makes the password confirmation a separate step. [Form frame](https://www.figma.com/design/GiALlWNgyRYVlFl7jQZKp7/PaySplit--Copy-?node-id=6490-14826), [detail frame](https://www.figma.com/design/GiALlWNgyRYVlFl7jQZKp7/PaySplit--Copy-?node-id=6490-15005), [local form render](.references/module-04-beneficiary-form-mobile.png), [local detail render](.references/module-04-beneficiary-detail-mobile.png)
 - Split Rules list at 390 px and 1440 px. It uses the reference's allocation summary and status filters. The assessment shows the saved percentages and fixed amounts. Salary receipt values and history become available with their owning modules. [Mobile frame](https://www.figma.com/design/GiALlWNgyRYVlFl7jQZKp7/PaySplit--Copy-?node-id=6334-11769), [desktop frame](https://www.figma.com/design/GiALlWNgyRYVlFl7jQZKp7/PaySplit--Copy-?node-id=6057-29667), [local mobile render](.references/module-04-split-rules-mobile.png), [local desktop render](.references/module-04-split-rules-desktop.png)
+
+## 3. Mobile navigation and comparison
+
+The mobile Destinations and Split Rules pages use the Figma bottom navigation pattern with the customer routes available in Module 4. The Home icon comes from node `6334:12179`. Destinations uses nodes `6330:11649` and `6334:12191`. Split Rules uses nodes `6330:11656` and `6334:11783`. The 2× PNG exports are used at the original 24 px size. [Navigation assets](../../apps/web/public/customer/navigation)
+
+The comparison keeps the deployed web controls and uses actual fixture data. The saved Figma reference includes a native status bar, sample financial activity, and later-module destinations such as History. Those differences affect the comparison.

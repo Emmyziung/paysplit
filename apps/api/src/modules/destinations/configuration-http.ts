@@ -1,6 +1,7 @@
 import express, { type ErrorRequestHandler, type RequestHandler, type Response } from "express";
 import type { z } from "zod";
 import { safeEqual } from "../../security.ts";
+import { RecipientProviderUnavailable } from "../../infrastructure/payments/paystack-recipients.ts";
 import { requireCredential } from "../auth/auth.controller.ts";
 import { AuthError } from "../auth/auth.errors.ts";
 import type { AuthService } from "../auth/auth.service.ts";
@@ -55,10 +56,11 @@ export const configurationError: ErrorRequestHandler = (error: unknown, _req, re
     status === 413 ? "PAYLOAD_TOO_LARGE" : status === 400 ? "INVALID_REQUEST" :
       status === 415 ? "UNSUPPORTED_MEDIA_TYPE" : "CONFIGURATION_UNAVAILABLE",
   );
+  const detail = error instanceof RecipientProviderUnavailable ? error.detail : undefined;
   if (problem.retryAfter) res.set("Retry-After", String(problem.retryAfter));
   res.status(problem.status).type("application/problem+json").json({
     type: `urn:paysplit:problem:${problem.code.toLowerCase().replaceAll("_", "-")}`,
-    title: problem.message, status: problem.status, code: problem.code, errors: problem.fields,
+    title: problem.message, status: problem.status, code: problem.code, detail, errors: problem.fields,
     requestId: String(res.get("X-Request-Id") ?? "unavailable"), resourceId: problem.resourceId,
   });
 };
