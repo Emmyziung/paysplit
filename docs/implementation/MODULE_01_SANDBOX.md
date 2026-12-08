@@ -18,7 +18,8 @@ Module 1 proves the free sandbox integrations before the product flows depend on
 
 ## 1.3 — Didit identity verification
 
-- [ ] Exercise BVN and NIN separately with liveness and verify each identifier-specific outcome server-side. Didit approved both submitted sandbox sessions and both liveness checks. The decision's registry label names both authorities.
+- [x] Exercise BVN and NIN in distinct Didit Sandbox captures. Render verified that Didit approved the lookup and liveness for both sessions. The owner confirmed which option was selected in each session.
+- [ ] Verify identifier-specific attribution from the provider response. The decision's registry label names both authorities, so the PaySplit eligibility check still holds both sessions.
 - [x] Verify one international sandbox document workflow and liveness through Render. Payments coverage for that country requires its own evidence.
 - [x] Verify that incomplete, rejected, and stale results leave the test attempt ineligible. The evidence below distinguishes provider simulation from local decision fixtures.
 
@@ -323,3 +324,8 @@ The owner reported that the dashboard's built-in transfer simulator says it is c
 ### Sentry test control cleanup · 2026-12-08
 
 - Removed the Render synthetic Sentry endpoint and the Vercel synthetic event action in `87f61b1`. After deployment, an authenticated `OPTIONS` request to the removed route returned HTTP 404 while the hosting operator route still advertised POST. Vercel's sandbox Auth page returned HTTP 200 with the account actions present and the Sentry test action absent. The remaining sandbox controls are available for unfinished checks.
+
+### Payment and email test control cleanup · 2026-12-08
+
+- Removed Render's synthetic Paystack account creation, receipt, payout, and Brevo notification commands in `9c57f47`. After deployment, authenticated `OPTIONS` requests to all four returned HTTP 404. Render's health endpoint returned HTTP 200 and the Paystack callback still advertised POST. The existing sandbox evidence and callback records are retained. The prior probes are available in Git at `dad1d9f`.
+- Re-read the three Didit decisions on the same deployment. Both Nigerian sessions retained approved lookup and liveness with the registry-specific check failing. The international result remained eligible with approved liveness.
