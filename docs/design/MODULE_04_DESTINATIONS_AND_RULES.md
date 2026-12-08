@@ -17,6 +17,6 @@ The mobile Split Rules request through the newly connected MCP session still ret
 
 ## 3. Mobile navigation and comparison
 
-The mobile Destinations and Split Rules pages use the Figma bottom navigation pattern with the customer routes available in Module 4. The Home icon comes from node `6334:12179`. Destinations uses nodes `6330:11649` and `6334:12191`. Split Rules uses nodes `6330:11656` and `6334:11783`. The 2× PNG exports are used at the original 24 px size. [Navigation assets](../../apps/web/public/customer/navigation)
+The mobile Destinations and Split Rules pages use the Figma bottom navigation pattern with the customer routes available in Module 4. The Home icon comes from node `6334:12179`. Destinations uses nodes `6330:11649` and `6334:12191`. Split Rules uses nodes `6330:11344` and `6334:12129`. The 2× PNG exports are used at the original 24 px size. [Navigation assets](../../apps/web/public/customer/navigation)
 
 The comparison keeps the deployed web controls and uses actual fixture data. The saved Figma reference includes a native status bar, sample financial activity, and later-module destinations such as History. Those differences affect the comparison.

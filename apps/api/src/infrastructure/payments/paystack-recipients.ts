@@ -22,21 +22,39 @@ export class RecipientProviderUnavailable extends Error {
   readonly operation: RecipientOperation;
   readonly reason: FailureReason;
   readonly upstreamStatus?: number;
+  readonly retryAfter?: number;
+  readonly returnedJson?: boolean;
 
-  constructor(operation: RecipientOperation, reason: FailureReason, upstreamStatus?: number) {
+  constructor(operation: RecipientOperation, reason: FailureReason, options?: {
+    status?: number; retryAfter?: number; returnedJson?: boolean;
+  }) {
     super("Paystack recipient service unavailable");
     this.operation = operation;
     this.reason = reason;
-    this.upstreamStatus = upstreamStatus;
+    this.upstreamStatus = options?.status;
+    this.retryAfter = options?.retryAfter;
+    this.returnedJson = options?.returnedJson;
   }
 
   get detail() {
     return this.upstreamStatus
-      ? `Paystack ${this.operation} returned HTTP ${this.upstreamStatus}.`
+      ? `Paystack ${this.operation} returned HTTP ${this.upstreamStatus}${this.returnedJson === false ? " with a non-JSON response" : ""}.`
       : this.reason === "response" ? `Paystack ${this.operation} returned an unexpected response.`
         : this.reason === "timeout" ? `Paystack ${this.operation} timed out.`
           : `Paystack ${this.operation} could not be reached.`;
   }
+}
+
+function retryDelay(headers: Headers, now: number) {
+  const retry = headers.get("retry-after");
+  if (retry && /^\d+$/.test(retry) && Number.isSafeInteger(Number(retry))) return Math.max(1, Number(retry));
+  const date = retry ? Date.parse(retry) : NaN;
+  if (Number.isFinite(date)) return Math.max(1, Math.ceil((date - now) / 1000));
+  const reset = headers.get("x-ratelimit-reset");
+  if (!reset || !/^\d+$/.test(reset)) return 60;
+  const seconds = Number(reset);
+  if (!Number.isSafeInteger(seconds)) return 60;
+  return Math.max(1, seconds > 1_000_000_000 ? seconds - Math.floor(now / 1000) : seconds);
 }
 
 export type RecipientBank = { code: string; name: string };
@@ -50,11 +68,36 @@ export function paystackRecipients(secret: string | undefined, request: typeof f
   const key = paystackTestKey(secret);
   if (!key) return undefined;
   const headers = { Authorization: `Bearer ${key}`, Accept: "application/json" };
+  const cooldowns = new Map<RecipientOperation, { until: number; returnedJson: boolean }>();
+
+  function checkResponse(response: Response, operation: RecipientOperation) {
+    if (response.ok) return;
+    const returnedJson = Boolean(response.headers.get("content-type")?.includes("application/json"));
+    if (response.status !== 429) {
+      throw new RecipientProviderUnavailable(operation, "http", { status: response.status, returnedJson });
+    }
+    const now = Date.now();
+    const retryAfter = retryDelay(response.headers, now);
+    cooldowns.set(operation, { until: now + retryAfter * 1000, returnedJson });
+    throw new RecipientProviderUnavailable(operation, "http", { status: 429, retryAfter, returnedJson });
+  }
+
+
+  function checkCooldown(operation: RecipientOperation) {
+    const now = Date.now();
+    const cooldown = cooldowns.get(operation);
+    if (cooldown && cooldown.until > now) {
+      throw new RecipientProviderUnavailable(operation, "http", {
+        status: 429, retryAfter: Math.ceil((cooldown.until - now) / 1000), returnedJson: cooldown.returnedJson,
+      });
+    }
+  }
 
   async function read(path: "/bank" | "/bank/resolve", query: Record<string, string>) {
     const url = new URL(path, origin);
     url.search = new URLSearchParams(query).toString();
     const operation = path === "/bank" ? "list" : "resolve";
+    checkCooldown(operation);
     try {
       return await request(url, { headers, redirect: "error", signal: AbortSignal.timeout(operation === "resolve" ? 18_000 : 10_000) });
     } catch (error) {
@@ -64,7 +107,7 @@ export function paystackRecipients(secret: string | undefined, request: typeof f
 
   async function supportedBanks() {
     const response = await read("/bank", { country: "nigeria", currency: "NGN", type: "nuban", perPage: "100" });
-    if (!response.ok) throw new RecipientProviderUnavailable("list", "http", response.status);
+    checkResponse(response, "list");
     const result = bankResponse.safeParse(await response.json().catch(() => undefined));
     if (!result.success) throw new RecipientProviderUnavailable("list", "response");
     return result.data.data.filter((bank) => bank.active && verifiedBankCodes.has(bank.code));
@@ -76,11 +119,12 @@ export function paystackRecipients(secret: string | undefined, request: typeof f
     },
     async resolve(code, accountNumber) {
       if (!verifiedBankCodes.has(code)) return null;
+      checkCooldown("resolve");
       const bank = (await supportedBanks()).find((candidate) => candidate.code === code);
       if (!bank) return null;
       const response = await read("/bank/resolve", { bank_code: code, account_number: accountNumber });
       if ([400, 404, 422].includes(response.status)) return null;
-      if (!response.ok) throw new RecipientProviderUnavailable("resolve", "http", response.status);
+      checkResponse(response, "resolve");
       const parsed = resolveResponse.safeParse(await response.json().catch(() => undefined));
       if (!parsed.success) throw new RecipientProviderUnavailable("resolve", "response");
       const result = parsed.data.data;

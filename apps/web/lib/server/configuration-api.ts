@@ -22,7 +22,8 @@ export async function configurationRequest<T>(
     if (!response.ok) {
       const problem = problemDetails.safeParse(payload).data;
       if (response.status === 401 && problem?.code !== "INVALID_CREDENTIALS") return { status: "signed-out" } as const;
-      return { status: "failed", problem } as const;
+      const retryAfter = Number(response.headers.get("Retry-After")) || undefined;
+      return { status: "failed", problem, retryAfter } as const;
     }
     const parsed = schema.safeParse(payload);
     if (parsed.success) return { status: "ok", value: parsed.data } as const;

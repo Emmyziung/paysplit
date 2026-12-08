@@ -16,6 +16,20 @@ describe("Paystack recipient failures", () => {
     });
   });
 
+  it("honors the declared cooldown and suppresses repeated calls to the throttled endpoint", async () => {
+    const fetch = vi.fn<typeof globalThis.fetch>()
+      .mockResolvedValueOnce(banks()).mockResolvedValueOnce(new Response("Busy", {
+        status: 429, headers: { "Retry-After": "36", "Content-Type": "text/html" },
+      }));
+    const provider = paystackRecipients("sk_test_fixture", fetch);
+    expect(provider).toBeDefined();
+    await expect(provider?.resolve("057", "1000000001")).rejects.toMatchObject({
+      retryAfter: 36, detail: "Paystack resolve returned HTTP 429 with a non-JSON response.",
+    });
+    await expect(provider?.resolve("057", "1000000001")).rejects.toMatchObject({ upstreamStatus: 429 });
+    expect(fetch).toHaveBeenCalledTimes(2);
+  });
+
   it("distinguishes an unexpected response from a rejected account", async () => {
     const fetch = vi.fn<typeof globalThis.fetch>()
       .mockResolvedValueOnce(banks()).mockResolvedValueOnce(Response.json({ status: true, data: {} }))

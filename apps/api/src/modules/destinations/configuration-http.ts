@@ -52,11 +52,13 @@ export function configurationInput<T>(schema: z.ZodType<T>, value: unknown) {
 
 export const configurationError: ErrorRequestHandler = (error: unknown, _req, res, _next) => {
   const status = typeof error === "object" && error && "status" in error ? error.status : undefined;
+  const upstream = error instanceof RecipientProviderUnavailable ? error : undefined;
   const problem = error instanceof AuthError ? error : new AuthError(
     status === 413 ? "PAYLOAD_TOO_LARGE" : status === 400 ? "INVALID_REQUEST" :
-      status === 415 ? "UNSUPPORTED_MEDIA_TYPE" : "CONFIGURATION_UNAVAILABLE",
+      status === 415 ? "UNSUPPORTED_MEDIA_TYPE" : upstream?.retryAfter ? "RATE_LIMITED" : "CONFIGURATION_UNAVAILABLE",
+    { retryAfter: upstream?.retryAfter },
   );
-  const detail = error instanceof RecipientProviderUnavailable ? error.detail : undefined;
+  const detail = upstream?.detail;
   if (problem.retryAfter) res.set("Retry-After", String(problem.retryAfter));
   res.status(problem.status).type("application/problem+json").json({
     type: `urn:paysplit:problem:${problem.code.toLowerCase().replaceAll("_", "-")}`,

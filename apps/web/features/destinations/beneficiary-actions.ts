@@ -23,6 +23,9 @@ async function lookup(form: FormData): Promise<BeneficiaryState> {
   const result = await destinationsApi.lookup(input.data);
   if (result.status === "signed-out") redirect("/sign-in");
   if (result.status === "ok") return { lookup: result.value };
+  if (result.status === "failed" && result.retryAfter) {
+    return { error: `The bank lookup is busy. Try again in ${result.retryAfter} seconds.` };
+  }
   return { error: result.status === "failed" ? result.problem?.title ?? "The bank lookup is unavailable. Retry shortly." : "Choose a supported bank." };
 }
 
