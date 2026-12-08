@@ -14,11 +14,11 @@ const account = z.object({
   id: z.int(),
   account_number: z.string().regex(/^\d{10}$/),
   bank: z.object({ name: z.string(), slug: z.string() }),
-  customer,
   currency: z.literal("NGN"),
   active: z.literal(true),
   assigned: z.literal(true),
 });
+const customerAssignment = customer.extend({ dedicated_account: account.nullish() });
 
 async function callProvider<T>(
   url: string, headers: Record<string, string>, schema: z.ZodType<T>, body?: object,
@@ -54,19 +54,38 @@ function createPaystack(env: NodeJS.ProcessEnv) {
 export function registerProviderChecks(router: Router, db: ProbeDatabase, env: NodeJS.ProcessEnv) {
   const paystack = createPaystack(env);
 
+  async function readAssignment(customerCode: string) {
+    return paystack(`/customer/${encodeURIComponent(customerCode)}`, customerAssignment);
+  }
+
+  function matchesTestAccount(current: z.infer<typeof account>, assigned: z.infer<typeof account> | null | undefined) {
+    // Sandbox account details can echo a different customer. Verify the customer-side assignment.
+    return current.bank.slug === "test-bank" && assigned?.bank.slug === "test-bank" &&
+      current.id === assigned.id && current.account_number === assigned.account_number;
+  }
+
   async function salaryAccount(path: z.infer<typeof fixture>) {
     const email = `sandbox-${path}@example.com`;
     const owner = await paystack("/customer", customer, {
       email, first_name: "PaySplit", last_name: `Sandbox ${path.toUpperCase()}`,
     });
-    const accounts = await paystack(
-      `/dedicated_account?customer=${owner.id}&active=true&currency=NGN`,
-      z.array(account),
-    );
-    const provided = accounts.find((item) => item.customer.id === owner.id) ??
-      await paystack("/dedicated_account", account, { customer: owner.id, preferred_bank: "test-bank" });
-    const current = await paystack(`/dedicated_account/${provided.id}`, account);
-    if (current.customer.customer_code !== owner.customer_code || current.bank.slug !== "test-bank") {
+    let assignment = await readAssignment(owner.customer_code);
+    if (assignment.id !== owner.id || assignment.customer_code !== owner.customer_code) {
+      throw new Error("Dedicated test account customer mismatch.");
+    }
+    let assigned = assignment.dedicated_account;
+    if (!assigned) {
+      const provided = await paystack("/dedicated_account", account, { customer: owner.id, preferred_bank: "test-bank" });
+      assignment = await readAssignment(owner.customer_code);
+      assigned = assignment.dedicated_account;
+      if (assignment.id !== owner.id || assignment.customer_code !== owner.customer_code ||
+          !matchesTestAccount(provided, assigned)) {
+        throw new Error("New dedicated test account ownership or bank mismatch.");
+      }
+    }
+    if (!assigned) throw new Error("Dedicated test account assignment is missing.");
+    const current = await paystack(`/dedicated_account/${assigned.id}`, account);
+    if (!matchesTestAccount(current, assigned)) {
       throw new Error("Dedicated test account ownership or bank mismatch.");
     }
     return current;
@@ -104,10 +123,15 @@ export function registerProviderChecks(router: Router, db: ProbeDatabase, env: N
         receiver_bank_account_number: z.string(),
       }),
     }));
-    if (current.bank.slug !== "test-bank" || transaction.reference !== args.reference ||
+    if (current.id !== args.accountId || current.bank.slug !== "test-bank" || transaction.reference !== args.reference ||
         transaction.amount !== args.amountMinor ||
-        transaction.customer.customer_code !== current.customer.customer_code ||
         transaction.authorization.receiver_bank_account_number !== current.account_number) {
+      res.status(409).json({ error: "The provider receipt does not match the expected test deposit." });
+      return;
+    }
+    const assignment = await readAssignment(transaction.customer.customer_code);
+    if (assignment.customer_code !== transaction.customer.customer_code ||
+        !matchesTestAccount(current, assignment.dedicated_account)) {
       res.status(409).json({ error: "The provider receipt does not match the expected test deposit." });
       return;
     }
