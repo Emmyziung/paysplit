@@ -62,9 +62,11 @@ Use each **Done when** gate to verify what works, what is rejected, and what rec
 
 **Goal** — Let customers set up destinations and review how salary will be split.
 
-- [ ] **Backend** — Manage Wallets, optional targets, and Beneficiaries. Validate supported recipient details and preserve historical references when records change.
-- [ ] **Backend** — Support one current rule per destination, fixed and percentage allocations, priority, review, activation, pausing, and archival. Allow permitted draft setup before KYC.
-- [ ] **Frontend** — Connect destination lists and details, create/edit forms, the rule builder, and activation review.
+- [x] **Backend** — Manage Wallets, optional targets, and Beneficiaries. Validate supported recipient details and preserve historical references when records change.
+- [x] **Backend** — Support one current rule per destination, fixed and percentage allocations, priority, review, activation, pausing, and archival. Allow permitted draft setup before KYC.
+- [x] **Frontend** — Connect destination lists and details, create/edit forms, the rule builder, and activation review.
+
+[Module 4 verification and setup](../implementation/MODULE_04_DESTINATIONS_AND_RULES.md)
 
 **Done when** — Customers can configure and review rules for their own destinations. Cross-customer access, duplicate current rules, and ineligible activation are rejected without changing financial state.
 
