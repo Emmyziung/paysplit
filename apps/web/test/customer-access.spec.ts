@@ -103,3 +103,18 @@ test("auth screens reflow at 320px and retain keyboard access", async ({ page })
   await page.keyboard.press("Tab");
   await expect(page.getByLabel("Email")).toBeFocused();
 });
+
+test("rejects an account command from a foreign browser origin", async ({ page }) => {
+  await page.goto("/forgot-password");
+  await page.route("**/forgot-password", async (route) => {
+    const request = route.request();
+    if (request.method() !== "POST") return route.continue();
+    await route.continue({ headers: { ...request.headers(), origin: "https://foreign.example.test" } });
+  });
+  const rejected = page.waitForResponse((response) =>
+    response.url().endsWith("/forgot-password") && response.request().method() === "POST");
+  await page.getByLabel("Email", { exact: true }).fill(`origin-${randomUUID()}@example.test`);
+  await page.getByRole("button", { name: "Send reset link" }).click();
+  expect((await rejected).status()).toBeGreaterThanOrEqual(400);
+  await expect(page.getByText("a reset link is on its way", { exact: false })).toHaveCount(0);
+});
