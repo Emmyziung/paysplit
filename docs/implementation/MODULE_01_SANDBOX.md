@@ -151,8 +151,8 @@ The acceptance check is delivery to that inbox, confirmation and sign-in through
 #### Sentry
 
 1. In your Sentry Developer organization, create a Node.js project named `paysplit-api` and a Next.js project named `paysplit-web`. Open **Settings → Projects → project → Client Keys (DSN)** in each and copy the DSN. The free Developer plan includes one user, unlimited projects, a 5,000-error quota, and 30-day retention. [Find a DSN](https://docs.sentry.io/concepts/key-terms/dsn-explainer/#where-to-find-your-data-source-name-dsn) · [Developer plan](https://sentry.io/pricing/)
-2. Save both DSNs in the ignored `.env`. Add `SENTRY_API_DSN` to Render and `SENTRY_WEB_DSN` to Vercel's Production environment when applying the deployment settings. The existing code sends the checks. [API probe](../../apps/api/src/server.ts) · [Web probe](../../apps/web/app/sandbox-auth/actions.ts)
-3. Run `pnpm probe POST /internal/operator/sentry` from the repo root once the Render operator credential works. In the deployed `/sandbox-auth` form, sign in with the test account and select **Send test web error**. Match both event IDs in Sentry's **Issues** for environment `sandbox`. The event payloads use fixed messages and must contain no request data.
+2. The verification run stored both DSNs in the ignored `.env` and used `SENTRY_API_DSN` on Render and `SENTRY_WEB_DSN` on Vercel. The Render operator command and the Vercel **Send test web error** action were temporary. The checkout at `ce910e0` contains the probes used for the recorded run.
+3. The owner confirmed both event IDs in Sentry **Issues** for environment `sandbox`. The events used fixed messages and omitted request data. See the evidence below for the event IDs and the cleanup check.
 
 ### First Render deployment · 2026-12-07
 

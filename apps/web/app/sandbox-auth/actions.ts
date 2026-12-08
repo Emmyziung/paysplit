@@ -1,7 +1,6 @@
 "use server";
 
 import { cookies } from "next/headers";
-import { randomUUID } from "node:crypto";
 import { sandboxApi } from "../../lib/server/api";
 
 const cookieName = "paysplit-sandbox-session";
@@ -11,10 +10,6 @@ export async function runAuthProbe(_previous: string, form: FormData) {
   const action = form.get("action");
   try {
     const current = jar.get(cookieName)?.value;
-    if (action === "sentry") {
-      if (!await hasProbeSession()) return "Sign in before sending the error check.";
-      return await reportSyntheticWebError();
-    }
     if (action === "signout") {
       if (current) {
         const response = await sandboxApi("/internal/auth/session", {
@@ -45,33 +40,6 @@ export async function runAuthProbe(_previous: string, form: FormData) {
   } catch {
     return "Account access check is unavailable.";
   }
-}
-
-async function reportSyntheticWebError() {
-  const rawDsn = process.env.SENTRY_WEB_DSN;
-  if (!rawDsn) return "Web error reporting is awaiting configuration.";
-  const dsn = new URL(rawDsn);
-  const projectId = /^\/(\d+)$/.exec(dsn.pathname)?.[1];
-  if (dsn.protocol !== "https:" || !dsn.hostname.endsWith(".sentry.io") || !projectId || !dsn.username) {
-    return "Web error reporting configuration is invalid.";
-  }
-  const eventId = randomUUID().replaceAll("-", "");
-  const response = await fetch(new URL(`/api/${projectId}/envelope/`, dsn.origin), {
-    method: "POST",
-    headers: { "Content-Type": "application/x-sentry-envelope" },
-    body: [
-      { event_id: eventId, dsn: rawDsn },
-      { type: "event" },
-      {
-        event_id: eventId, timestamp: new Date().toISOString(), environment: "sandbox",
-        level: "error", platform: "javascript", message: "PaySplit sandbox web synthetic error",
-        tags: { check: "module-1" },
-      },
-    ].map((part) => JSON.stringify(part)).join("\n"),
-    redirect: "error",
-    signal: AbortSignal.timeout(10_000),
-  });
-  return response.ok ? `Web error sent. Event ID ${eventId}` : "Sentry did not accept the web error.";
 }
 
 export async function hasProbeSession() {

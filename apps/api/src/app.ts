@@ -27,7 +27,6 @@ type AppOptions = {
   paystackWebhookSecret?: string;
   diditWebhookSecret?: string;
   providerEnv?: NodeJS.ProcessEnv;
-  sendSyntheticError?: () => Promise<{ eventId: string; flushed: boolean }>;
   report?: (data: { id: string; method: string; status: number }) => void;
 };
 
@@ -139,13 +138,6 @@ export function createApp(db: Pick<PrismaClient, "check" | "providerEvent" | "se
     res.json({ completedAt: record.completedAt });
   });
   if (options.providerEnv) registerProviderChecks(operator, db, options.providerEnv);
-  if (options.sendSyntheticError) {
-    const send = options.sendSyntheticError;
-    operator.post("/sentry", async (_req, res) => {
-      const result = await send();
-      res.status(result.flushed ? 202 : 502).json(result);
-    });
-  }
   app.use("/internal/operator", operator);
   if (options.providerEnv?.AUTH_PROBE_TOKEN) {
     app.use("/internal/auth", express.json({ limit: "4kb" }), authProbe(db, options.providerEnv));

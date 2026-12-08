@@ -28,7 +28,7 @@ if (env.SENTRY_API_DSN) {
     dsn: env.SENTRY_API_DSN, environment: "sandbox", defaultIntegrations: false, sendDefaultPii: false,
     beforeSend: (event) => ({
       type: event.type, event_id: event.event_id, environment: "sandbox", platform: "node",
-      level: "error", message: "PaySplit sandbox API synthetic error", tags: { check: "module-1" },
+      level: "error", message: "PaySplit sandbox API error",
     }),
   });
 }
@@ -40,12 +40,6 @@ const app = createApp(db, {
   paystackWebhookSecret: env.PAYSTACK_TEST_WEBHOOK_SECRET,
   diditWebhookSecret: env.DIDIT_SANDBOX_WEBHOOK_SECRET,
   providerEnv: env,
-  sendSyntheticError: env.SENTRY_API_DSN ? async () => {
-    const eventId = Sentry.captureMessage("PaySplit sandbox API synthetic error", "error");
-    const flushed = await Sentry.flush(3_000);
-    log.info({ eventId, flushed }, "Synthetic Sentry API check");
-    return { eventId, flushed };
-  } : undefined,
   report: (data) => log.info(data, "HTTP request completed"),
 });
 const port = Number(env.PORT || 4000);

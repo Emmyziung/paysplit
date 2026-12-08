@@ -10,7 +10,6 @@ const actions = [
   { value: "request-reset", label: "Request password reset" },
   { value: "reset", label: "Reset password" },
   { value: "signout", label: "Sign out" },
-  { value: "sentry", label: "Send test web error" },
 ];
 
 export function AuthProbeForm() {
@@ -23,7 +22,7 @@ export function AuthProbeForm() {
       <p><label>Check <select name="action" value={action} onChange={(event) => setAction(event.target.value)}>
         {actions.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
       </select></label></p>
-      {action !== "signout" && action !== "sentry" && (
+      {action !== "signout" && (
         <>
           <p><label>Test access code <input type="password" name="accessCode" maxLength={100} required /></label></p>
           <p><label>Test email <input type="email" name="email" autoComplete="email" required /></label></p>
