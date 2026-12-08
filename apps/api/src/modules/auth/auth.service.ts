@@ -33,6 +33,16 @@ export function createAuthService({ provider, repository, limit, clock = () => n
       const customer = await repository.ensureCustomer(identity);
       return sessions.issue(customer.id, version, previous);
     },
+    async verifyCurrentPassword(customerId: string, password: string, ip: string) {
+      await limit("stepUp", ip, customerId);
+      const customer = await repository.currentIdentity(customerId);
+      if (!customer) throw new AuthError("UNAUTHENTICATED");
+      const identity = await provider.signIn(customer.email, password);
+      if (identity.supabaseUserId !== customer.supabaseUserId || identity.email !== customer.email) {
+        throw new AuthError("INVALID_CREDENTIALS");
+      }
+      return customer.credentialVersion;
+    },
     async requestRecovery(email: string, ip: string) {
       await limit("recoveryRequest", ip, email);
       await provider.requestRecovery(email);

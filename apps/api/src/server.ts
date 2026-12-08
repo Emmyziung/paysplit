@@ -4,9 +4,16 @@ import pino from "pino";
 import { createApp } from "./app.ts";
 import { sandboxDatabaseUrl, validateDatabaseTarget } from "./database-config.ts";
 import { PrismaClient } from "./generated/prisma/client.ts";
+import { paystackRecipients } from "./infrastructure/payments/paystack-recipients.ts";
 import { configureAuth } from "./modules/auth/auth.config.ts";
 import { createAuthRateLimit } from "./modules/auth/rate-limit.ts";
-import { configureOnboarding } from "./modules/onboarding/onboarding.config.ts";
+import { createBankChangesService } from "./modules/destinations/bank-changes.service.ts";
+import { recipientEncryption } from "./modules/destinations/recipient-encryption.ts";
+import { destinationsRepository } from "./modules/destinations/destinations.repository.ts";
+import { createDestinationsService } from "./modules/destinations/destinations.service.ts";
+import { configureOnboarding, onboardingSettings } from "./modules/onboarding/onboarding.config.ts";
+import { createSplitRuleReviews } from "./modules/split-rules/split-rule-reviews.service.ts";
+import { createSplitRulesService } from "./modules/split-rules/split-rules.service.ts";
 import { paystackTestKey } from "./security.ts";
 
 const env = process.env;
@@ -36,10 +43,21 @@ if (env.SENTRY_API_DSN) {
     }),
   });
 }
+const onboarding = configureOnboarding(db, env);
+const eligibility = onboardingSettings(env);
+const auth = configureAuth(db, env);
+const limit = env.BFF_TOKEN ? createAuthRateLimit(db, env.BFF_TOKEN) : undefined;
+const destinations = destinationsRepository(db);
+const encryption = recipientEncryption(env.PAY_SPLIT_RECIPIENT_ENCRYPTION_KEY);
+const provider = paystackRecipients(env.PAYSTACK_TEST_SECRET_KEY);
 const app = createApp(db, {
-  auth: configureAuth(db, env),
-  onboarding: configureOnboarding(db, env),
-  onboardingLimit: env.BFF_TOKEN ? createAuthRateLimit(db, env.BFF_TOKEN) : undefined,
+  auth,
+  onboarding,
+  splitRules: createSplitRulesService(db, onboarding),
+  ruleReviews: auth ? createSplitRuleReviews(db, eligibility, auth) : undefined,
+  destinations: createDestinationsService(destinations, { encryption, provider, limit }),
+  bankChanges: auth && encryption && provider ? createBankChangesService(destinations, encryption, eligibility, auth) : undefined,
+  onboardingLimit: limit,
   reportAuthError: (requestId) => {
     log.warn({ requestId }, "Account access unavailable");
     if (env.SENTRY_API_DSN) Sentry.captureMessage("PaySplit account access unavailable", "error");

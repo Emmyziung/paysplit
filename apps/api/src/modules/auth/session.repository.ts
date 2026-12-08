@@ -8,6 +8,12 @@ export function createSessionRepository(db: PrismaClient) {
         where: { supabaseUserId: identity.supabaseUserId }, create: identity, update: {},
       });
     },
+    currentIdentity(customerId: string) {
+      return db.customer.findFirst({
+        where: { id: customerId, disabledAt: null, recoveryPendingAt: null },
+        select: { email: true, supabaseUserId: true, credentialVersion: true },
+      });
+    },
     async credentialVersion(email: string) {
       const customer = await db.customer.findUnique({ where: { email }, select: { credentialVersion: true } });
       return customer?.credentialVersion ?? 0;

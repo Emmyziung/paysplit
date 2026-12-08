@@ -1,4 +1,4 @@
-import { createHash, randomUUID } from "node:crypto";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { createApp } from "../src/app.ts";
 import { validateDatabaseTarget } from "../src/database-config.ts";
@@ -8,8 +8,15 @@ import { createAuthService } from "../src/modules/auth/auth.service.ts";
 import type { AuthProvider, VerifiedIdentity } from "../src/modules/auth/auth.types.ts";
 import { createAuthRateLimit } from "../src/modules/auth/rate-limit.ts";
 import { createSessionRepository } from "../src/modules/auth/session.repository.ts";
+import { createBankChangesService } from "../src/modules/destinations/bank-changes.service.ts";
+import { recipientEncryption } from "../src/modules/destinations/recipient-encryption.ts";
+import { destinationsRepository } from "../src/modules/destinations/destinations.repository.ts";
+import { createDestinationsService } from "../src/modules/destinations/destinations.service.ts";
 import { onboardingRepository } from "../src/modules/onboarding/onboarding.repository.ts";
 import { createOnboardingService } from "../src/modules/onboarding/onboarding.service.ts";
+import { createSplitRuleReviews } from "../src/modules/split-rules/split-rule-reviews.service.ts";
+import { createSplitRulesService } from "../src/modules/split-rules/split-rules.service.ts";
+import { fixtureRecipients } from "./configuration-fixture.ts";
 import { verificationFixture } from "./verification-fixture.ts";
 
 const { PAY_SPLIT_DATABASE_TARGET, DATABASE_URL, BFF_TOKEN } = process.env;
@@ -69,13 +76,14 @@ const provider: AuthProvider = {
 };
 
 const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: DATABASE_URL }) });
-const auth = createAuthService({ provider, repository: createSessionRepository(db), limit: createAuthRateLimit(db, BFF_TOKEN) });
+const limit = createAuthRateLimit(db, BFF_TOKEN);
+const auth = createAuthService({ provider, repository: createSessionRepository(db), limit });
 const verification = verificationFixture();
 const visits = new Map<string, number>();
+const eligibility = { workflows: { NG: randomUUID(), AR: randomUUID(), US: randomUUID() }, nigeriaPayments: true };
 const onboarding = createOnboardingService({
   repository: onboardingRepository(db),
-  workflows: { NG: randomUUID(), AR: randomUUID(), US: randomUUID() },
-  nigeriaPayments: true,
+  ...eligibility,
   provider: {
     ...verification.provider,
     async decision(id, country) {
@@ -88,6 +96,15 @@ const onboarding = createOnboardingService({
     },
   },
 });
-const app = createApp(db, { bffToken: BFF_TOKEN, auth, onboarding });
+const destinations = destinationsRepository(db);
+const encryption = recipientEncryption(randomBytes(32).toString("base64url"));
+if (!encryption) throw Error("Missing fixture encryption");
+const app = createApp(db, {
+  bffToken: BFF_TOKEN, auth, onboarding,
+  destinations: createDestinationsService(destinations, { encryption, limit, provider: fixtureRecipients }),
+  bankChanges: createBankChangesService(destinations, encryption, eligibility, auth),
+  splitRules: createSplitRulesService(db, onboarding),
+  ruleReviews: createSplitRuleReviews(db, eligibility, auth),
+});
 const server = app.listen(4911, "127.0.0.1");
 for (const signal of ["SIGTERM", "SIGINT"]) process.once(signal, () => server.close(() => void db.$disconnect()));

@@ -19,6 +19,11 @@
   padding-inline: 36px;
 }
 
+.tabs {
+  display: flex;
+  justify-content: center;
+}
+
 .navigation form {
   justify-self: end;
 }
@@ -56,5 +61,17 @@
 
   .dashboardLink {
     padding-inline: 8px;
+  }
+}
+
+@media (max-width: 540px) {
+  .navigation {
+    grid-template-columns: 1fr auto;
+  }
+
+  .tabs {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    flex-wrap: wrap;
   }
 }

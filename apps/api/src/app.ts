@@ -6,8 +6,13 @@ import { diditWebhook } from "./infrastructure/verification/didit-webhook.ts";
 import { createAuthRouter } from "./modules/auth/auth.routes.ts";
 import type { AuthService } from "./modules/auth/auth.service.ts";
 import type { AuthRateLimit } from "./modules/auth/rate-limit.ts";
+import type { BankChangesService } from "./modules/destinations/bank-changes.service.ts";
+import { createDestinationsRouter } from "./modules/destinations/destinations.routes.ts";
+import type { DestinationsService } from "./modules/destinations/destinations.service.ts";
 import { createOnboardingRouter } from "./modules/onboarding/onboarding.routes.ts";
 import type { OnboardingService } from "./modules/onboarding/onboarding.service.ts";
+import type { SplitRuleReviews } from "./modules/split-rules/split-rule-reviews.service.ts";
+import { createSplitRulesRouter, type SplitRulesService } from "./modules/split-rules/split-rules.routes.ts";
 import { requireToken, verifyPaystackSignature } from "./security.ts";
 
 const reference = z.string().regex(/^[a-zA-Z0-9_-]{1,100}$/);
@@ -19,6 +24,10 @@ const paystackEvent = z.object({
 type AppOptions = {
   auth?: AuthService;
   onboarding?: OnboardingService;
+  destinations?: DestinationsService;
+  bankChanges?: BankChangesService;
+  splitRules?: SplitRulesService;
+  ruleReviews?: SplitRuleReviews;
   onboardingLimit?: AuthRateLimit;
   reportAuthError?: (requestId: string) => void;
   bffToken?: string;
@@ -54,6 +63,9 @@ export function createApp(db: Pick<PrismaClient, "check" | "providerEvent">, opt
   app.use(createOnboardingRouter({
     bffToken: options.bffToken, auth: options.auth, service: options.onboarding, limit: options.onboardingLimit,
   }));
+
+  if (options.splitRules) app.use(createSplitRulesRouter(options.splitRules, options.auth, options.bffToken, options.ruleReviews));
+  if (options.destinations) app.use(createDestinationsRouter(options.destinations, options.auth, options.bffToken, options.bankChanges));
 
   const callbackBody = express.raw({ type: "application/json", limit: "64kb", inflate: false });
   app.post("/webhooks/paystack", callbackBody, async (req, res) => {

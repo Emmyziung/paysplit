@@ -5,6 +5,14 @@ import {
   recoveryInput, registerInput, sessionSummary, signInInput,
 } from "../src/auth.ts";
 import { onboardingPaths, onboardingView, profileInput, verificationStart } from "../src/onboarding.ts";
+import {
+  archiveDestination, bankChangeReview, bankList, confirmReview, createDestination, destinationList, destinationParams,
+  destinationPaths, destinationQuery, destinationView, editDestination, lookupAccount, lookupView, reviewBankChange,
+} from "../src/destinations.ts";
+import {
+  createSplitRule, editSplitRule, reviewSplitRule, revisionInput, splitRuleList, splitRuleParams, splitRulePaths,
+  splitRuleQuery, splitRuleReview, splitRuleView,
+} from "../src/split-rules.ts";
 
 const security = [{ bff: [] }];
 const sessionSecurity = [{ bff: [], customerSession: [] }];
@@ -58,6 +66,42 @@ function post(operationId: string, schema: ZodType, status: number, result: type
   };
 }
 
+function configurationOperation(
+  operationId: string,
+  { result, path, query, body, status = 200, throttled = false }: {
+    result?: ZodType; path?: typeof destinationParams | typeof splitRuleParams;
+    query?: typeof destinationQuery | typeof splitRuleQuery;
+    body?: ZodType; status?: number; throttled?: boolean;
+  },
+) {
+  return {
+    operationId,
+    security: sessionSecurity,
+    requestParams: { ...(path ? { path } : {}), ...(query ? { query } : {}) },
+    ...(throttled ? { parameters: [{
+      name: authHeaders.clientIp, in: "header" as const, required: true,
+      description: "Trusted client IP from the authenticated BFF",
+      schema: { type: "string" as const },
+    }] } : {}),
+    ...(body ? { requestBody: { required: true, content: { "application/json": { schema: body } } } } : {}),
+    responses: {
+      [status]: result ? json(result) : empty,
+      ...(body ? { 400: problem("Malformed request"), 413: problem("Request body exceeds the limit"),
+        415: problem("JSON content is required") } : {}),
+      401: unauthorized,
+      403: problem("The required capability is unavailable"),
+      404: problem("The requested resource is unavailable in this account"),
+      409: problem("Conflicting instruction, stale revision, or invalidated review"),
+      422: problem("Invalid fields, recipient, or active budget"),
+      429: onboardingResponses[429],
+      503: problem("Destination or rule service temporarily unavailable"),
+    },
+  };
+}
+
+const destination = destinationView.meta({ id: "Destination" });
+const rule = splitRuleView.meta({ id: "SplitRule" });
+
 export const document = createDocument({
   openapi: "3.1.0",
   info: { title: "PaySplit BFF API", version: "1.0.0" },
@@ -77,6 +121,49 @@ export const document = createDocument({
         responses: { 200: json(sessionSummary), 401: unauthorized, 503: unavailable } },
       delete: { operationId: "signOut", security: sessionSecurity,
         responses: { 204: empty, 401: unauthorized, 503: unavailable } },
+    },
+    [destinationPaths.collection]: {
+      get: configurationOperation("listDestinations", { result: destinationList, query: destinationQuery }),
+      post: configurationOperation("createDestination", { result: destination, body: createDestination, status: 201 }),
+    },
+    [destinationPaths.detail]: {
+      get: configurationOperation("readDestination", { result: destination, path: destinationParams }),
+      put: configurationOperation("editDestination", { result: destination, path: destinationParams, body: editDestination }),
+    },
+    [destinationPaths.archive]: {
+      post: configurationOperation("archiveDestination", { path: destinationParams, body: archiveDestination, status: 204 }),
+    },
+    [destinationPaths.banks]: {
+      get: configurationOperation("listRecipientBanks", { result: bankList }),
+    },
+    [destinationPaths.lookup]: {
+      post: configurationOperation("lookupRecipientAccount", { result: lookupView, body: lookupAccount, throttled: true }),
+    },
+    [destinationPaths.bankReview]: {
+      post: configurationOperation("reviewRecipientBankChange", { path: destinationParams, result: bankChangeReview, body: reviewBankChange }),
+    },
+    [destinationPaths.bankConfirm]: {
+      post: configurationOperation("confirmRecipientBankChange", { path: destinationParams, result: destination, body: confirmReview, throttled: true }),
+    },
+    [splitRulePaths.collection]: {
+      get: configurationOperation("listSplitRules", { result: splitRuleList, query: splitRuleQuery }),
+      post: configurationOperation("createSplitRuleDraft", { result: rule, body: createSplitRule, status: 201 }),
+    },
+    [splitRulePaths.detail]: {
+      get: configurationOperation("readSplitRule", { result: rule, path: splitRuleParams }),
+      put: configurationOperation("editSplitRule", { result: rule, path: splitRuleParams, body: editSplitRule }),
+    },
+    [splitRulePaths.pause]: {
+      post: configurationOperation("pauseSplitRule", { result: rule, path: splitRuleParams, body: revisionInput }),
+    },
+    [splitRulePaths.archive]: {
+      post: configurationOperation("archiveSplitRule", { path: splitRuleParams, body: revisionInput, status: 204 }),
+    },
+    [splitRulePaths.review]: {
+      post: configurationOperation("reviewSplitRule", { result: splitRuleReview, path: splitRuleParams, body: reviewSplitRule }),
+    },
+    [splitRulePaths.confirm]: {
+      post: configurationOperation("confirmSplitRule", { result: rule, path: splitRuleParams, body: confirmReview, throttled: true }),
     },
     [onboardingPaths.overview]: {
       get: { operationId: "readOnboarding", security: sessionSecurity, responses: { 200: overview, ...onboardingResponses } },

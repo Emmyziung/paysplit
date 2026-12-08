@@ -51,6 +51,11 @@ model Customer {
   createdAt            DateTime          @default(now()) @db.Timestamptz(3)
   sessions             CustomerSession[]
   verificationAttempts VerificationAttempt[]
+  destinations          Destination[]
+  splitRules            SplitRule[]
+  recipientLookups      RecipientLookup[]
+  configurationReviews  ConfigurationReview[]
+  configurationAudits   ConfigurationAudit[]
 
   @@schema("sandbox")
 }
@@ -112,5 +117,131 @@ model AuthRateLimit {
   expiresAt DateTime @db.Timestamptz(3)
 
   @@index([expiresAt])
+  @@schema("sandbox")
+}
+
+model Destination {
+  id           String              @id @default(uuid()) @db.Uuid
+  customerId   String              @db.Uuid
+  customer     Customer            @relation(fields: [customerId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  kind         String
+  name         String
+  category     String
+  currency     String              @default("NGN") @db.VarChar(3)
+  description  String?
+  targetMinor  BigInt?
+  narration    String?
+  revision     Int                 @default(1)
+  createdAt    DateTime            @default(now()) @db.Timestamptz(3)
+  archivedAt   DateTime?           @db.Timestamptz(3)
+  recipients   RecipientRevision[]
+  rules        SplitRule[]
+  instructions SplitRuleRevision[]
+
+  @@unique([customerId, id])
+  @@index([customerId, archivedAt, createdAt, id])
+  @@schema("sandbox")
+}
+
+model RecipientRevision {
+  customerId          String              @db.Uuid
+  destinationId       String              @db.Uuid
+  destination         Destination         @relation(fields: [customerId, destinationId], references: [customerId, id], onDelete: Restrict, onUpdate: Restrict)
+  number              Int
+  bankCode            String
+  bankName            String
+  encryptedAccount    String
+  maskedAccountNumber String
+  createdAt           DateTime            @default(now()) @db.Timestamptz(3)
+  instructions        SplitRuleRevision[]
+
+  @@id([customerId, destinationId, number])
+  @@schema("sandbox")
+}
+
+model RecipientLookup {
+  id                  String    @id @default(uuid()) @db.Uuid
+  customerId          String    @db.Uuid
+  customer            Customer  @relation(fields: [customerId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  sessionDigest       String
+  bankCode            String
+  bankName            String
+  encryptedAccount    String
+  maskedAccountNumber String
+  expiresAt           DateTime  @db.Timestamptz(3)
+  consumedAt          DateTime? @db.Timestamptz(3)
+
+  @@index([expiresAt])
+  @@schema("sandbox")
+}
+
+model SplitRule {
+  id            String              @id @default(uuid()) @db.Uuid
+  customerId    String              @db.Uuid
+  customer      Customer            @relation(fields: [customerId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  destinationId String              @db.Uuid
+  destination   Destination         @relation(fields: [customerId, destinationId], references: [customerId, id], onDelete: Restrict, onUpdate: Restrict)
+  name          String
+  status        String              @default("draft")
+  fixedMinor    BigInt?
+  basisPoints   Int?
+  priority      Int
+  revision      Int                 @default(1)
+  createdAt     DateTime            @default(now()) @db.Timestamptz(3)
+  archivedAt    DateTime?           @db.Timestamptz(3)
+  instructions  SplitRuleRevision[]
+
+  @@unique([customerId, id])
+  @@index([customerId, archivedAt, priority, createdAt, id])
+  @@schema("sandbox")
+}
+
+model SplitRuleRevision {
+  customerId      String             @db.Uuid
+  ruleId          String             @db.Uuid
+  number          Int
+  rule            SplitRule          @relation(fields: [customerId, ruleId], references: [customerId, id], onDelete: Restrict, onUpdate: Restrict)
+  destinationId   String             @db.Uuid
+  destination     Destination        @relation(fields: [customerId, destinationId], references: [customerId, id], onDelete: Restrict, onUpdate: Restrict)
+  recipientNumber Int?
+  recipient       RecipientRevision? @relation(fields: [customerId, destinationId, recipientNumber], references: [customerId, destinationId, number], onDelete: Restrict, onUpdate: Restrict)
+  name            String
+  status          String
+  fixedMinor      BigInt?
+  basisPoints     Int?
+  priority        Int
+  createdAt       DateTime           @default(now()) @db.Timestamptz(3)
+
+  @@id([customerId, ruleId, number])
+  @@schema("sandbox")
+}
+
+model ConfigurationReview {
+  id            String    @id @default(uuid()) @db.Uuid
+  customerId    String    @db.Uuid
+  customer      Customer  @relation(fields: [customerId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  sessionDigest String
+  subjectId     String    @db.Uuid
+  operation     String
+  proposal      Json
+  expiresAt     DateTime  @db.Timestamptz(3)
+  consumedAt    DateTime? @db.Timestamptz(3)
+  result        Json?
+
+  @@index([expiresAt])
+  @@schema("sandbox")
+}
+
+model ConfigurationAudit {
+  id         String   @id @default(uuid()) @db.Uuid
+  customerId String   @db.Uuid
+  customer   Customer @relation(fields: [customerId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  subjectId  String   @db.Uuid
+  action     String
+  revision   Int
+  requestId  String
+  createdAt  DateTime @default(now()) @db.Timestamptz(3)
+
+  @@index([customerId, createdAt])
   @@schema("sandbox")
 }
