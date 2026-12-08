@@ -26,6 +26,7 @@ PaySplit is the Talent Nation Full Stack Engineer assessment.
 - When a module starts, create a Markdown implementation record for it under `docs/implementation/` and link it from the documentation index. Update the record alongside the work so the project owner can follow each change as it lands.
 - Record each implementation change and why it was made. Explain how the backend, frontend, and integrations fit together. Include setup steps, decisions, test results, failures and fixes, and open work as applicable.
 - Use short sections with links to the relevant code, tests, requirements, and references. Add focused code snippets or commands where they help the owner understand or reproduce the work. Redact credentials and personal data.
+- Follow the layout of `silica/school-saas-backend-plan.md` for implementation records. Use numbered headings, descriptive subheadings, short paragraphs, and bullets. Avoid pipe-delimited Markdown tables.
 
 ## Git commits and pushes
 
