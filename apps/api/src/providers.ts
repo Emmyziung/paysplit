@@ -255,15 +255,32 @@ export function registerProviderChecks(router: Router, db: ProbeDatabase, env: N
     const isBvnSource = /\b(?:NIBSS|BVN)\b/i.test(source);
     const isNinSource = /\b(?:NIMC|NIN)\b/i.test(source);
     const matchesRegistry = path.data === "bvn" ? isBvnSource && !isNinSource : isNinSource && !isBvnSource;
-    const verifiedLookup = identity?.issuing_state === "NGA" && identity.verification_method === "id_lookup" &&
-      identity.id_lookup?.outcome === "match" && matchesRegistry;
-    const expired = decision.expires_at ? Date.parse(decision.expires_at) <= Date.now() : false;
-    const approved = decision.workflow_id === workflow && !expired &&
-      decision.status.toUpperCase() === "APPROVED" &&
-      identity?.status.toUpperCase() === "APPROVED" &&
-      (path.data === "international" || verifiedLookup) &&
-      decision.liveness_checks?.at(-1)?.status.toUpperCase() === "APPROVED";
-    res.json({ status: decision.status, approved });
+    const checks = {
+      workflowMatches: decision.workflow_id === workflow,
+      sessionCurrent: !decision.expires_at || Date.parse(decision.expires_at) > Date.now(),
+      sessionApproved: decision.status.toUpperCase() === "APPROVED",
+      identityApproved: identity?.status.toUpperCase() === "APPROVED",
+      livenessApproved: decision.liveness_checks?.at(-1)?.status.toUpperCase() === "APPROVED",
+      ...(path.data === "international" ? {} : {
+        issuingCountryMatches: identity?.issuing_state === "NGA",
+        lookupUsed: identity?.verification_method === "id_lookup",
+        lookupMatched: identity?.id_lookup?.outcome === "match",
+        registryMatches: matchesRegistry,
+      }),
+    };
+    res.json({
+      status: decision.status,
+      approved: Object.values(checks).every(Boolean),
+      ...(req.query.diagnostics === "true" ? {
+        checks,
+        evidence: {
+          livenessRecorded: Boolean(decision.liveness_checks?.length),
+          registrySourceRecorded: Boolean(source),
+          bvnRegistryNamed: isBvnSource,
+          ninRegistryNamed: isNinSource,
+        },
+      } : {}),
+    });
   });
 
   router.post("/email", async (_req, res) => {

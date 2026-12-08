@@ -269,4 +269,33 @@ describe("Module 1 sandbox boundaries", () => {
       fetchProvider.mockRestore();
     }
   });
+
+  it("reports only boolean approval checks to an authenticated Didit operator", async () => {
+    const { app, check } = harness();
+    const id = "a233cbeb-f472-4866-b439-57cfbced3072";
+    const handle = "ee85413b-85c5-4487-a8c3-20d7ee24e9c6";
+    const route = `/internal/operator/didit/sessions/${id}/${handle}?diagnostics=true`;
+    await request(app).get(route).expect(401);
+    check.findUnique.mockResolvedValueOnce({ kind: "didit:nin" });
+    const fetchProvider = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(Response.json({
+      session_id: id, vendor_data: handle, status: "Approved", workflow_id: "workflow-nigeria-fixture",
+      id_verifications: [{ ...ninIdentity, full_name: "Private fixture", identification_number: "00000000000" }],
+      liveness_checks: [{ status: "In Progress", video_url: "https://example.com/private-video" }],
+    }));
+    try {
+      await request(app).get(route).set("Authorization", "Bearer operator-fixture").expect(200, {
+        status: "Approved", approved: false,
+        checks: {
+          workflowMatches: true, sessionCurrent: true, sessionApproved: true, identityApproved: true,
+          livenessApproved: false, issuingCountryMatches: true, lookupUsed: true,
+          lookupMatched: true, registryMatches: true,
+        },
+        evidence: {
+          livenessRecorded: true, registrySourceRecorded: true, bvnRegistryNamed: false, ninRegistryNamed: true,
+        },
+      });
+    } finally {
+      fetchProvider.mockRestore();
+    }
+  });
 });
