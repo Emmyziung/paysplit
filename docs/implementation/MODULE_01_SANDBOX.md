@@ -18,7 +18,8 @@ Module 1 proves the free sandbox integrations before the product flows depend on
 
 ## 1.3 — Didit identity verification
 
-- [ ] Create Didit Sandbox sessions with synthetic data. Exercise BVN and NIN separately with liveness and verify the outcome server-side. Prove an international sandbox workflow and record supported fields, challenges, and payment capability separately.
+- [ ] Exercise BVN and NIN separately with liveness and verify each identifier-specific outcome server-side. Didit approved both submitted sandbox sessions and both liveness checks. The decision's registry label names both authorities.
+- [x] Verify one international sandbox document workflow and liveness through Render. Payments coverage for that country requires its own evidence.
 - [x] Verify that incomplete, rejected, and stale results leave the test attempt ineligible. The evidence below distinguishes provider simulation from local decision fixtures.
 
 ## 1.4 — Supabase Auth and Brevo
@@ -315,4 +316,5 @@ The owner reported that the dashboard's built-in transfer simulator says it is c
 - The owner reported that the international passport photo was rejected during capture. Render read back `Not Started` with `approved: false`, so no international liveness outcome reached PaySplit. The published Didit Sandbox flow offers a built-in Argentina passport specimen below the upload component. [Didit sample documents](https://docs.didit.me/integration/sandbox-testing#the-sample-documents)
 - On the next readback, Render returned `Approved` and `approved: true` for the international session. The sandbox operator verified the workflow, document decision, liveness decision, and freshness checks.
 - Render confirmed an approved lookup and liveness for each Nigerian session. In both decisions Didit names both NIBSS and NIMC in the same source field. The registry-specific check is the only eligibility check that failed. Diagnose whether the decision provides a separate confirmed identifier type before changing the eligibility condition.
+- The hosted identifier diagnostics found neither a BVN nor a NIN label in the decision's document type, identifier type, or lookup comparison fields. Both captures are current and approved, while the PaySplit registry gate remains closed. A direct decision read using a valid local sandbox key can inspect other provider fields on the original sessions. Didit also documents separate database-validation service IDs for BVN and NIN. That route was reviewed as an alternative and has no PaySplit sandbox result yet. [Didit Nigeria database validation services](https://help.didit.me/documents-coverage/database-validation-services-africa#nigeria-nga)
 - A second redemption of the original signup link returned HTTP 403 with `otp_expired` and issued no session. Both the confirmation link and the recovery link are verified single-use with the current email templates.
