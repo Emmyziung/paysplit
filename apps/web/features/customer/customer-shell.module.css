@@ -1,0 +1,60 @@
+.shell {
+  min-height: 100dvh;
+  background: #fbfdff;
+  color: #171918;
+}
+
+.header {
+  border-bottom: 1px solid #e4e7ec;
+  background: #fff;
+}
+
+.navigation {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  min-height: 62px;
+  max-width: 1440px;
+  margin-inline: auto;
+  padding-inline: 36px;
+}
+
+.navigation form {
+  justify-self: end;
+}
+
+.brand,
+.dashboardLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+
+.brand {
+  justify-self: start;
+  gap: 9px;
+  font-size: 16px;
+  font-weight: 500;
+}
+
+.dashboardLink {
+  align-self: stretch;
+  padding-inline: 16px;
+  border-bottom: 2px solid transparent;
+  font-size: 14px;
+}
+
+.dashboardLink[aria-current="page"] {
+  border-bottom-color: #33a7f5;
+  font-weight: 600;
+}
+
+@media (max-width: 600px) {
+  .navigation {
+    padding-inline: 16px;
+  }
+
+  .dashboardLink {
+    padding-inline: 8px;
+  }
+}

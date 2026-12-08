@@ -1,0 +1,81 @@
+import "@fontsource-variable/arimo";
+import "@fontsource/poppins/latin-400.css";
+import "@fontsource/poppins/latin-500.css";
+import Image from "next/image";
+import Link from "next/link";
+import type { ReactNode } from "react";
+import styles from "./landing-page.module.css";
+
+const landingAssets = "/landing";
+
+function AccountLink({ href, className, interactive, children }: {
+  href: "/sign-in" | "/sign-up";
+  className: string;
+  interactive: boolean;
+  children: ReactNode;
+}) {
+  return interactive ? <Link href={href} className={className}>{children}</Link> : <span className={className}>{children}</span>;
+}
+
+function StoreBadges() {
+  return (
+    <div className={styles.stores}>
+      <div className={`${styles.store} ${styles.appleStore}`}>
+        <Image src={`${landingAssets}/apple.svg`} width={24} height={28} alt="" className={styles.appleIcon} />
+        <span><small>Download on the</small><strong>App Store</strong></span>
+      </div>
+      <div className={`${styles.store} ${styles.playStore}`}>
+        <Image src={`${landingAssets}/google-play.svg`} width={22} height={24} alt="" className={styles.playIcon} />
+        <span><small>Download on the</small><strong>Google play</strong></span>
+      </div>
+    </div>
+  );
+}
+
+function LaptopArtwork() {
+  return (
+    <div className={styles.artwork} role="img" aria-label="PaySplit dashboard on a laptop">
+      <Image src={`${landingAssets}/laptop.png`} width={3792} height={2303} alt="" loading="eager"
+        unoptimized className={styles.laptop} />
+      <Image src={`${landingAssets}/laptop-screen.png`} width={2446} height={2105} alt="" loading="eager"
+        unoptimized className={styles.screen} />
+      <Image src={`${landingAssets}/platform.png`} width={4096} height={955} alt="" loading="eager"
+        unoptimized className={styles.platform} />
+    </div>
+  );
+}
+
+export function LandingPage({ interactive = true }: { interactive?: boolean }) {
+  const TopBar = interactive ? "header" : "div";
+  const Hero = interactive ? "main" : "div";
+  const Heading = interactive ? "h1" : "p";
+  return (
+    <div className={styles.page} aria-hidden={interactive ? undefined : true} data-figma-frame="6239:53804">
+      <TopBar className={styles.topBar}>
+        <div className={styles.brand}>
+          <Image src={`${landingAssets}/brand-mark.svg`} width={30} height={30} alt="" />
+          <span>Paysplit</span>
+        </div>
+        <div className={styles.navLabels}>
+          <span>About PaySplit</span><span>Blog</span><span>Contact</span>
+        </div>
+        <nav aria-label="Account access" className={styles.accountLinks}>
+          <AccountLink href="/sign-in" className={`${styles.accountLink} ${styles.login}`} interactive={interactive}>
+            Login <Image src={`${landingAssets}/login-arrow.svg`} width={16} height={16} alt="" />
+          </AccountLink>
+          <AccountLink href="/sign-up" className={`${styles.accountLink} ${styles.getStarted}`} interactive={interactive}>
+            Get Started <Image src={`${landingAssets}/get-started-arrow.svg`} width={16} height={16} alt="" />
+          </AccountLink>
+        </nav>
+      </TopBar>
+      <Hero className={styles.hero}>
+        <LaptopArtwork />
+        <span className={styles.artworkShade} />
+        <div className={styles.message}>
+          <Heading className={styles.headline}>We automate salary partitions that ignite financial clarity.</Heading>
+          <StoreBadges />
+        </div>
+      </Hero>
+    </div>
+  );
+}

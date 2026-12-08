@@ -10,7 +10,7 @@ export const maxDuration = 90;
 
 export default function SignUpPage() {
   return (
-    <AuthCard title="Create an account" details="Enter your details to create your PaySplit account.">
+    <AuthCard title="Create an account" details="Enter your email to create account" layout="sign-up">
       <AuthForm action={registerAction} rows={[nameFields, [emailField], ...newPasswordFields]} submit="Create account"
         footer={<>Already have an account? <Link href="/sign-in" className="font-medium text-link underline">Sign in</Link></>} />
     </AuthCard>

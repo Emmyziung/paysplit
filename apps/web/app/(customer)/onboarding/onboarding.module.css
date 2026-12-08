@@ -1,0 +1,110 @@
+.header {
+  max-width: 1440px;
+  margin-inline: auto;
+  padding: 20px 36px;
+}
+
+.header h1 {
+  font: 400 24px / 32px "Arimo Variable", Arial, sans-serif;
+  color: #000;
+}
+
+.breadcrumb {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+  color: #596176;
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 492fr) minmax(0, 860fr);
+  gap: 16px;
+  max-width: 1400px;
+  margin-inline: auto;
+  padding: 16px 16px 20px;
+  border-radius: 24px;
+  background: #fff;
+}
+
+.steps,
+.detail {
+  min-height: 752px;
+  border-radius: 20px;
+}
+
+.steps {
+  padding: 18px 10px;
+  background: linear-gradient(180deg, #eaf6ff, transparent);
+  text-align: center;
+}
+
+.illustration {
+  margin: 0 auto 58px;
+}
+
+.steps ol {
+  display: grid;
+  gap: 24px;
+}
+
+.steps li {
+  display: grid;
+  gap: 8px;
+  justify-items: center;
+  font-size: 20px;
+  line-height: 24px;
+}
+
+.stepNumber {
+  display: grid;
+  width: 27px;
+  height: 27px;
+  place-items: center;
+  border-radius: 50%;
+  border: 1px solid #086eb0;
+  color: #086eb0;
+  font-size: 14px;
+}
+
+.detail {
+  padding: 54px 8px 8px;
+  background: #f9f9f9;
+}
+
+.content {
+  min-height: 690px;
+  padding: 70px;
+  border-radius: 20px;
+  background: #fff;
+}
+
+@media (max-width: 760px) {
+  .header {
+    padding-inline: 20px;
+  }
+
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .steps,
+  .detail,
+  .content {
+    min-height: 0;
+  }
+
+  .illustration {
+    margin-bottom: 24px;
+  }
+
+  .detail {
+    padding: 8px;
+  }
+
+  .content {
+    padding: 24px;
+  }
+}

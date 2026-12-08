@@ -1,0 +1,205 @@
+.page {
+  isolation: isolate;
+  min-height: 100dvh;
+  overflow: clip;
+  color: #fff;
+  -webkit-font-smoothing: antialiased;
+  background:
+    radial-gradient(ellipse 37% 110% at 13% 115%, rgb(51 167 245 / 31%), transparent),
+    radial-gradient(ellipse 31% 106% at 67% 112%, rgb(51 167 245 / 23%), rgb(51 167 245 / 17.23%) 45%, transparent),
+    linear-gradient(90deg, #000, #121212);
+}
+
+.topBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  min-height: 102px;
+  padding: 21px 50px;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 240px;
+  font-size: 16px;
+  font-weight: 500;
+  line-height: normal;
+}
+
+.navLabels {
+  display: flex;
+  gap: 40px;
+  font-size: 16px;
+  line-height: 24px;
+  color: #faf9f6;
+  white-space: nowrap;
+}
+
+.accountLinks {
+  display: flex;
+  justify-content: space-between;
+  width: 240px;
+}
+
+.accountLink {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 60px;
+  padding-inline: 16px;
+  border-radius: 12px;
+  white-space: nowrap;
+}
+
+.login {
+  width: 93px;
+  font-size: 14px;
+  line-height: normal;
+}
+
+.getStarted {
+  width: 133px;
+  background: #33a7f5;
+  color: #101828;
+  font-size: 13.846px;
+  line-height: 1.3;
+}
+
+.getStarted img {
+  filter: brightness(0);
+}
+
+.hero {
+  position: relative;
+  height: 801px;
+  overflow: clip;
+}
+
+.artwork {
+  position: absolute;
+  top: -155px;
+  left: 80px;
+  width: 1597px;
+  height: 1197.75px;
+  overflow: clip;
+  pointer-events: none;
+}
+
+.laptop, .screen, .platform {
+  position: absolute;
+  max-width: none;
+  object-fit: cover;
+}
+
+.laptop {
+  top: 324.1875px;
+  left: 190.3086px;
+  width: 1009.3041px;
+  height: 612.9818px;
+}
+
+.screen {
+  top: 335.9023px;
+  left: 534.1914px;
+  width: 651.0437px;
+  height: 560.2808px;
+}
+
+.platform {
+  top: 825.3828px;
+  left: 0;
+  width: 1597px;
+  height: 372.3672px;
+}
+
+.artworkShade {
+  position: absolute;
+  top: 497px;
+  left: calc(50% + 260px);
+  width: 720px;
+  height: 720px;
+  border-radius: 50%;
+  background: rgb(18 18 18 / 80%);
+  filter: blur(97.05px);
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.message {
+  display: grid;
+  gap: 33px;
+  position: absolute;
+  top: 170px;
+  left: 56px;
+  width: 493px;
+}
+
+.headline {
+  font-family: "Arimo Variable", Arial, sans-serif;
+  font-size: 70px;
+  font-weight: 400;
+  line-height: 61px;
+  text-box-trim: trim-both;
+  text-box-edge: cap alphabetic;
+}
+
+.stores {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.store {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 58.4898px;
+  border-radius: 20px;
+  background: #121212;
+  font-family: Poppins, sans-serif;
+}
+
+.appleStore { width: 178px; }
+.playStore { width: 173px; }
+.appleIcon { width: 23.5848px; height: 28px; margin-inline: 2px; }
+.playIcon { width: 21.6354px; height: 24px; margin-inline: 1.1823px; }
+
+.store span { width: 100px; }
+.store small, .store strong { display: block; }
+.store small { color: #b3b3b3; font-size: 11px; line-height: 14px; }
+.store strong { font-size: 16px; font-weight: 500; line-height: 24.4898px; }
+
+@media (max-width: 1100px) {
+  .topBar { padding-inline: 24px; }
+  .brand, .accountLinks { width: auto; }
+  .message { left: 32px; width: 42%; }
+  .headline { font-size: clamp(46px, 6.2vw, 70px); line-height: .9; }
+  .artwork { left: 8%; transform: scale(.75); transform-origin: top left; }
+}
+
+@media (max-width: 760px) {
+  .topBar { flex-wrap: wrap; gap: 12px; padding: 13px 16px; }
+  .accountLink { width: auto; height: 44px; padding-inline: 10px; }
+  .navLabels { gap: 18px; order: 1; width: 100%; font-size: 14px; justify-content: center; }
+  .hero { height: 710px; }
+  .message { top: 54px; left: 20px; width: min(493px, calc(100% - 40px)); gap: 27px; }
+  .headline { font-size: clamp(40px, 8vw, 60px); line-height: .94; }
+  .artwork { top: 204px; left: -195px; transform: scale(.63); }
+}
+
+@media (max-width: 400px) {
+  .topBar { gap: 9px; padding-inline: 12px; }
+  .brand { gap: 6px; }
+  .accountLink { gap: 4px; padding-inline: 8px; }
+  .store { width: 132px; gap: 4px; }
+  .store span { width: auto; }
+  .store strong { font-size: 13px; }
+  .artwork { top: 213px; left: -172px; transform: scale(.51); }
+}

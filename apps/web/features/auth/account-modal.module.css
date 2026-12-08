@@ -1,0 +1,45 @@
+.stage {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  isolation: isolate;
+  min-height: 100dvh;
+  padding: var(--modal-top, 24px) 12px max(24px, env(safe-area-inset-bottom));
+  background: #101010;
+}
+
+.backdrop {
+  position: fixed;
+  inset: 0;
+  overflow: clip;
+  z-index: -1;
+  pointer-events: none;
+}
+
+.backdrop::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  backdrop-filter: blur(2px);
+  background: rgb(0 0 0 / 40%);
+}
+
+.card {
+  width: min(100%, var(--modal-width, 540px));
+  position: relative;
+  overflow: clip;
+  border-radius: 20px;
+  background: #fff;
+  box-shadow: 0 20px 24px -4px rgb(16 24 40 / 10%), 0 8px 8px -4px rgb(16 24 40 / 4%);
+}
+
+.stage[data-account-layout="welcome"] { --modal-width: 803px; }
+
+@media (min-width: 760px) {
+  .stage[data-account-layout="sign-in"] { --modal-top: clamp(24px, calc(100dvh - 704px), 199px); }
+  .stage[data-account-layout="sign-up"] { --modal-top: clamp(24px, calc(100dvh - 764px), 235px); }
+  .stage[data-account-layout="email"] { --modal-top: clamp(24px, calc(100dvh - 631px), 272px); }
+  .stage[data-account-layout="recovery"] { --modal-top: clamp(24px, calc(100dvh - 710px), 199px); }
+  .stage[data-account-layout="welcome"] { --modal-top: clamp(24px, calc(100dvh - 764px), 139px); }
+}

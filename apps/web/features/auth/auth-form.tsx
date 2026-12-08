@@ -34,11 +34,11 @@ export function AuthForm({ action, rows = [], submit, children, footer, separate
           className={result.status === "error" ? "text-sm text-destructive" : "text-sm text-muted-foreground"}>{result.message}</p>}
       </div>
       {separateFooter && <Image src="/brand/auth-divider.svg" alt="" width={540} height={25} className="block h-auto" />}
-      <div className={cn("space-y-2 px-5 pb-6 sm:px-6", !separateFooter && "pt-2")}>
+      <div className={cn("space-y-3 px-5 pb-6 sm:px-6", !separateFooter && "pt-2")}>
         <Button type="submit" disabled={pending} className="min-h-[60px] w-full rounded-xl text-base">
           {pending ? "Please wait…" : submit}
         </Button>
-        {footer && <div className="text-center text-sm text-muted-foreground">{footer}</div>}
+        {footer && <div className="text-center text-base leading-6 text-[#6c6c6c]">{footer}</div>}
       </div>
     </form>
   );

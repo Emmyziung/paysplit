@@ -15,7 +15,7 @@ export default async function VerifyEmailPage({ searchParams }: { searchParams: 
   const details = invalid ? "This link is invalid, expired, or already used. Request a fresh link below." : hasProof ?
     "Confirm your email to finish setting up account access." : "Open the confirmation link in your inbox. Request another link below if needed.";
   return (
-    <AuthCard title={hasProof ? "Verify your email" : "Please check your email"} details={details} invalid={invalid}>
+    <AuthCard title={hasProof ? "Verify your email" : "Please check your email"} details={details} invalid={invalid} layout="email">
       {hasProof && <AuthForm action={confirmAction} submit="Verify email" separateFooter={false} />}
       <AuthForm action={resendAction} rows={[[emailField]]} submit="Resend confirmation link" separateFooter={hasProof}
         footer={<Link href="/sign-in" className="text-link underline">Back to sign in</Link>} />
