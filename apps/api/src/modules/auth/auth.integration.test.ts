@@ -97,6 +97,19 @@ describe("customer auth with isolated PostgreSQL and a controlled AuthProvider",
     await read(fresh.credential).expect(401);
   });
 
+  it("switches accounts without retaining the prior customer's session", async () => {
+    const before = issuedSession.parse((await login().expect(200)).body);
+    email = `integration-switch-${randomUUID()}@example.test`;
+    identity = { ...identity, email, supabaseUserId: randomUUID(), firstName: "Second customer" };
+
+    const after = issuedSession.parse((await login().set(authHeaders.session, before.credential).expect(200)).body);
+    expect(after.customer.id).not.toBe(before.customer.id);
+    expect(after.customer.firstName).toBe("Second customer");
+    await read(before.credential).expect(401);
+    const current = await read(after.credential).expect(200);
+    expect(current.body.customer).toEqual(after.customer);
+  });
+
   it("enforces absolute expiry after continued activity", async () => {
     const session = issuedSession.parse((await login().expect(200)).body);
     for (let i = 0; i < 36; i++) {

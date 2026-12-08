@@ -39,7 +39,7 @@ Use each **Done when** gate to verify what works, what is rejected, and what rec
 
 - [x] **Backend** — Set up the pnpm workspace, Express API, validation, logs, health checks, and PaySplit-owned OpenAPI contract.
 - [x] **Database** — Configure locally installed PostgreSQL with separate development, test, and Prisma shadow databases. Verify migrations on the Supabase assessment database.
-- [ ] **Backend** — Connect Supabase registration, email confirmation, sign-in, sign-out, recovery, and server-managed sessions. Establish the authenticated BFF-to-API boundary.
+- [x] **Backend** — Connect Supabase registration, email confirmation, sign-in, sign-out, recovery, and server-managed sessions. Establish the authenticated BFF-to-API boundary.
 - [x] **Frontend** — Set up Next.js and shadcn/ui. Connect auth screens and the protected onboarding entry. Use the official Figma MCP when the relevant frontend work begins and save the references locally. See the [Figma integration guidelines](../engineering/ENGINEERING_STANDARDS.md#figma-integration).
 
 [Module 2 verification and hosted setup](../implementation/MODULE_02_ACCOUNT_ACCESS.md)
