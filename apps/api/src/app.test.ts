@@ -219,7 +219,7 @@ describe("Module 1 sandbox boundaries", () => {
     }
   });
 
-  it("reports only boolean approval checks to an authenticated Didit operator", async () => {
+  it("reports selected approval checks and field names without identity values to a Didit operator", async () => {
     const { app, check } = harness();
     const id = "a233cbeb-f472-4866-b439-57cfbced3072";
     const handle = "ee85413b-85c5-4487-a8c3-20d7ee24e9c6";
@@ -230,7 +230,10 @@ describe("Module 1 sandbox boundaries", () => {
       session_id: id, vendor_data: handle, status: "Approved", workflow_id: "workflow-nigeria-fixture",
       id_verifications: [{
         ...ninIdentity, full_name: "Private fixture", identification_number: "00000000000",
-        id_lookup: { ...ninIdentity.id_lookup, comparison: [{ field: "national_identification_number", provided: "00000000000" }] },
+        id_lookup: { ...ninIdentity.id_lookup, comparison: [
+          { field: "identifier_type", provided: "NIN", record: "NIN" },
+          { field: "identification_number", provided: "00000000000" },
+        ] },
       }],
       liveness_checks: [{ status: "In Progress", video_url: "https://example.com/private-video" }],
     }));
@@ -245,6 +248,8 @@ describe("Module 1 sandbox boundaries", () => {
         evidence: {
           livenessRecorded: true, registrySourceRecorded: true, bvnRegistryNamed: false, ninRegistryNamed: true,
           bvnIdentifierNamed: false, ninIdentifierNamed: true,
+          identityFields: ["full_name", "id_lookup", "identification_number", "issuing_state", "status", "verification_method"],
+          lookupFields: ["comparison", "outcome", "source"],
         },
       });
     } finally {

@@ -333,3 +333,7 @@ The owner reported that the dashboard's built-in transfer simulator says it is c
 ### Hosting and cron test control cleanup · 2026-12-08
 
 - Removed the temporary operator commands for creating the hosting marker and creating or looking up dummy jobs in `4979210`. Render returned HTTP 404 from all three retired commands. Authenticated `OPTIONS` checks verified that the BFF hosting readback, the cron endpoint, and the Didit operator remained available. This check scheduled no work and preserved the existing records.
+
+### Supabase email redirect audit · 2026-12-08
+
+- Inspected the saved signup and recovery email redirect parameters. Both named a local host. The earlier verification proved link redemption and password update through Supabase Auth, plus sign-in from Vercel. The links still need to return to the deployed PaySplit site. Change **Authentication → URL Configuration → Site URL** to the deployed Vercel origin and verify a fresh email. [Supabase redirect settings](https://supabase.com/docs/guides/auth/redirect-urls)
