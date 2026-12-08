@@ -3,7 +3,7 @@ import express, { type ErrorRequestHandler } from "express";
 import { z } from "zod";
 import type { PrismaClient } from "./generated/prisma/client.ts";
 import { requireToken, safeEqual, verifyPaystackSignature } from "./security.ts";
-import { registerProviderChecks } from "./providers.ts";
+import { registerDiditChecks } from "./providers.ts";
 import { authProbe } from "./auth-probe.ts";
 
 const reference = z.string().regex(/^[a-zA-Z0-9_-]{1,100}$/);
@@ -137,7 +137,7 @@ export function createApp(db: Pick<PrismaClient, "check" | "providerEvent" | "se
     }
     res.json({ completedAt: record.completedAt });
   });
-  if (options.providerEnv) registerProviderChecks(operator, db, options.providerEnv);
+  if (options.providerEnv) registerDiditChecks(operator, db, options.providerEnv);
   app.use("/internal/operator", operator);
   if (options.providerEnv?.AUTH_PROBE_TOKEN) {
     app.use("/internal/auth", express.json({ limit: "4kb" }), authProbe(db, options.providerEnv));

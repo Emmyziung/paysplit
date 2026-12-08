@@ -24,7 +24,6 @@ function harness() {
       SANDBOX_TEST_INBOX: "paysplit-fixture@example.com",
       SUPABASE_URL: "https://sandbox-fixture.supabase.co",
       SUPABASE_PUBLISHABLE_KEY: "publishable-fixture",
-      PAYSTACK_TEST_SECRET_KEY: sandboxKey,
       DIDIT_SANDBOX_API_KEY: "didit-fixture",
       DIDIT_BVN_WORKFLOW_ID: "workflow-nigeria-fixture",
       DIDIT_NIN_WORKFLOW_ID: "workflow-nigeria-fixture",
@@ -87,67 +86,14 @@ describe("Module 1 sandbox boundaries", () => {
     expect(paystackTestKey("sk_live_fixture")).toBeUndefined();
   });
 
-  it.each([true, false])("recovers a missed test deposit only if its Paystack customer owns the account (%s)", async (assigned) => {
-    const { app, providerEvent } = harness();
-    const account = {
-      id: 123, account_number: "0000000010", bank: { name: "Test Bank", slug: "test-bank" },
-      currency: "NGN", active: true, assigned: true,
-    };
-    const reference = "salary-test-missed-webhook";
-    const fetchProvider = vi.spyOn(globalThis, "fetch")
-      .mockResolvedValueOnce(Response.json({ status: true, data: {
-        ...account, customer: { id: 6, customer_code: "CUS_sandbox_echo" },
-      } }))
-      .mockResolvedValueOnce(Response.json({ status: true, data: {
-        domain: "test", status: "success", reference, currency: "NGN", amount: 100_000,
-        customer: { customer_code: "CUS_owner" },
-        authorization: { channel: "dedicated_nuban", receiver_bank_account_number: account.account_number },
-      } }))
-      .mockResolvedValueOnce(Response.json({ status: true, data: {
-        id: 7, customer_code: "CUS_owner", dedicated_account: assigned ? account : { ...account, id: 456 },
-      } }));
-    try {
-      await request(app).post("/internal/operator/paystack/receipts")
-        .set("Authorization", "Bearer operator-fixture")
-        .send({ accountId: account.id, reference, amountMinor: 100_000 })
-        .expect(assigned ? 200 : 409);
-      expect(fetchProvider).toHaveBeenLastCalledWith("https://api.paystack.co/customer/CUS_owner", expect.any(Object));
-      if (assigned) {
-        expect(providerEvent.createMany).toHaveBeenCalledExactlyOnceWith({
-          data: { provider: "paystack", type: "receipt.verified", reference }, skipDuplicates: true,
-        });
-      } else {
-        expect(providerEvent.createMany).not.toHaveBeenCalled();
-      }
-    } finally {
-      fetchProvider.mockRestore();
-    }
-  });
-
-  it("reuses a verified customer-side Paystack assignment on provisioning retry", async () => {
+  it.each([
+    "/internal/operator/paystack/accounts/bvn",
+    "/internal/operator/paystack/receipts",
+    "/internal/operator/paystack/payouts",
+    "/internal/operator/email",
+  ])("keeps the retired test endpoint %s unavailable", async (route) => {
     const { app } = harness();
-    const owner = { id: 7, customer_code: "CUS_owner" };
-    const account = {
-      id: 123, account_number: "0000000010", bank: { name: "Test Bank", slug: "test-bank" },
-      currency: "NGN", active: true, assigned: true,
-    };
-    const fetchProvider = vi.spyOn(globalThis, "fetch")
-      .mockResolvedValueOnce(Response.json({ status: true, data: owner }))
-      .mockResolvedValueOnce(Response.json({ status: true, data: { ...owner, dedicated_account: account } }))
-      .mockResolvedValueOnce(Response.json({ status: true, data: {
-        ...account, customer: { id: 6, customer_code: "CUS_sandbox_echo" },
-      } }));
-    try {
-      await request(app).post("/internal/operator/paystack/accounts/bvn")
-        .set("Authorization", "Bearer operator-fixture")
-        .expect(200, { id: account.id, accountNumber: account.account_number, bank: account.bank.name });
-      expect(fetchProvider.mock.calls.map(([url]) => url)).toEqual([
-        "https://api.paystack.co/customer", "https://api.paystack.co/customer/CUS_owner",
-        "https://api.paystack.co/dedicated_account/123",
-      ]);
-    } finally {
-      fetchProvider.mockRestore();
-    }
+    await request(app).options(route).set("Authorization", "Bearer operator-fixture").expect(404);
   });
 
   it("pins Supabase TLS verification and isolates migration metadata", () => {
