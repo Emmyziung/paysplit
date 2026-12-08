@@ -1,7 +1,7 @@
 import type { NextConfig } from "next";
 
 const privateRoutes = ["/sign-in", "/sign-up", "/verify-email", "/forgot-password", "/reset-password",
-  "/auth/callback", "/welcome", "/dashboard", "/onboarding"];
+  "/auth/callback", "/welcome", "/dashboard", "/onboarding", "/onboarding/return"];
 const config: NextConfig = {
   transpilePackages: ["@paysplit/contracts"],
   poweredByHeader: false,
@@ -13,7 +13,7 @@ const config: NextConfig = {
         { key: "Referrer-Policy", value: "no-referrer" },
         { key: "X-Content-Type-Options", value: "nosniff" },
         { key: "X-Frame-Options", value: "DENY" },
-        { key: "Content-Security-Policy", value: "frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'" },
+        { key: "Content-Security-Policy", value: `frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'${source === "/onboarding" ? " https://verify.didit.me" : ""}` },
       ],
     }));
   },

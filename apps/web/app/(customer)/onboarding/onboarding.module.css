@@ -58,6 +58,11 @@
   line-height: 24px;
 }
 
+.steps li[aria-current="step"] {
+  color: #086eb0;
+  font-weight: 600;
+}
+
 .stepNumber {
   display: grid;
   width: 27px;
@@ -70,11 +75,29 @@
 }
 
 .detail {
-  padding: 54px 8px 8px;
+  padding: 8px;
   background: #f9f9f9;
 }
 
+.detailNavigation {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  min-height: 46px;
+  gap: 8px;
+  padding-inline: 20px;
+  font-size: 14px;
+}
+
+.detailNavigation a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+
 .content {
+  display: flex;
+  flex-direction: column;
   min-height: 690px;
   padding: 70px;
   border-radius: 20px;
@@ -97,11 +120,23 @@
   }
 
   .illustration {
-    margin-bottom: 24px;
+    width: 84px;
+    height: 84px;
+    margin-bottom: 20px;
   }
 
-  .detail {
-    padding: 8px;
+  .steps ol {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .steps li {
+    font-size: 13px;
+    line-height: 18px;
+  }
+
+  .detailNavigation {
+    padding-inline: 8px;
   }
 
   .content {

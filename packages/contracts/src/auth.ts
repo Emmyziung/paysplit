@@ -59,6 +59,7 @@ export const problemDetails = z.strictObject({
   code: z.enum([
     "INVALID_REQUEST", "VALIDATION_FAILED", "INVALID_CREDENTIALS", "INVALID_LINK",
     "UNAUTHENTICATED", "UNSUPPORTED_MEDIA_TYPE", "PAYLOAD_TOO_LARGE", "RATE_LIMITED", "AUTH_UNAVAILABLE",
+    "VERIFICATION_CONFLICT", "VERIFICATION_UNAVAILABLE",
   ]),
   requestId: z.string(),
   errors: z.record(z.string(), z.array(z.string())).optional(),

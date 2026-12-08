@@ -5,6 +5,8 @@ import { createApp } from "./app.ts";
 import { sandboxDatabaseUrl, validateDatabaseTarget } from "./database-config.ts";
 import { PrismaClient } from "./generated/prisma/client.ts";
 import { configureAuth } from "./modules/auth/auth.config.ts";
+import { createAuthRateLimit } from "./modules/auth/rate-limit.ts";
+import { configureOnboarding } from "./modules/onboarding/onboarding.config.ts";
 import { paystackTestKey } from "./security.ts";
 
 const env = process.env;
@@ -36,6 +38,8 @@ if (env.SENTRY_API_DSN) {
 }
 const app = createApp(db, {
   auth: configureAuth(db, env),
+  onboarding: configureOnboarding(db, env),
+  onboardingLimit: env.BFF_TOKEN ? createAuthRateLimit(db, env.BFF_TOKEN) : undefined,
   reportAuthError: (requestId) => {
     log.warn({ requestId }, "Account access unavailable");
     if (env.SENTRY_API_DSN) Sentry.captureMessage("PaySplit account access unavailable", "error");

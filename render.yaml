@@ -22,5 +22,15 @@ services:
         sync: false
       - key: CRON_TOKEN
         sync: false
+      - key: DIDIT_SANDBOX_API_KEY
+        sync: false
+      - key: DIDIT_SANDBOX_WEBHOOK_SECRET
+        sync: false
+      - key: DIDIT_NIGERIA_WORKFLOW_ID
+        sync: false
+      - key: DIDIT_ARGENTINA_WORKFLOW_ID
+        sync: false
+      - key: DIDIT_US_WORKFLOW_ID
+        sync: false
       - key: OPERATOR_TOKEN
         sync: false

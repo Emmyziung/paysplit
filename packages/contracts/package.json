@@ -4,6 +4,7 @@
   "type": "module",
   "exports": {
     ".": "./src/auth.ts",
+    "./onboarding": "./src/onboarding.ts",
     "./api": "./src/generated/api.ts"
   },
   "scripts": {

@@ -10,7 +10,7 @@ import { trustedClientIp } from "./web-origin";
 export type Problem = z.infer<typeof problemDetails>;
 type JsonResult<Output> = { ok: true; value: Output } | { ok: false; problem?: Problem };
 type EmptyResult = { ok: true } | { ok: false; problem?: Problem };
-type PostPath = Exclude<keyof paths, typeof authPaths.session>;
+type PostPath = (typeof authPaths)[Exclude<keyof typeof authPaths, "session">];
 type PostBody<Path extends PostPath> = paths[Path]["post"]["requestBody"]["content"]["application/json"];
 
 async function body(response: Response) {

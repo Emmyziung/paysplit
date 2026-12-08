@@ -8,6 +8,9 @@ import { createAuthService } from "../src/modules/auth/auth.service.ts";
 import type { AuthProvider, VerifiedIdentity } from "../src/modules/auth/auth.types.ts";
 import { createAuthRateLimit } from "../src/modules/auth/rate-limit.ts";
 import { createSessionRepository } from "../src/modules/auth/session.repository.ts";
+import { onboardingRepository } from "../src/modules/onboarding/onboarding.repository.ts";
+import { createOnboardingService } from "../src/modules/onboarding/onboarding.service.ts";
+import { verificationFixture } from "./verification-fixture.ts";
 
 const { PAY_SPLIT_DATABASE_TARGET, DATABASE_URL, BFF_TOKEN } = process.env;
 if (PAY_SPLIT_DATABASE_TARGET !== "test" || !DATABASE_URL || !BFF_TOKEN) {
@@ -67,6 +70,24 @@ const provider: AuthProvider = {
 
 const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: DATABASE_URL }) });
 const auth = createAuthService({ provider, repository: createSessionRepository(db), limit: createAuthRateLimit(db, BFF_TOKEN) });
-const app = createApp(db, { bffToken: BFF_TOKEN, auth });
+const verification = verificationFixture();
+const visits = new Map<string, number>();
+const onboarding = createOnboardingService({
+  repository: onboardingRepository(db),
+  workflows: { NG: randomUUID(), AR: randomUUID(), US: randomUUID() },
+  nigeriaPayments: true,
+  provider: {
+    ...verification.provider,
+    async decision(id, country) {
+      const decision = await verification.provider.decision(id, country);
+      const visit = (visits.get(id) ?? 0) + 1;
+      visits.set(id, visit);
+      if (visit === 1) return decision;
+      if (visit === 2) return { ...decision, status: "in review", canResume: false };
+      return { ...decision, status: "approved", approvedMethod: country === "NG" ? "nin" : "document", canResume: false };
+    },
+  },
+});
+const app = createApp(db, { bffToken: BFF_TOKEN, auth, onboarding });
 const server = app.listen(4911, "127.0.0.1");
 for (const signal of ["SIGTERM", "SIGINT"]) process.once(signal, () => server.close(() => void db.$disconnect()));

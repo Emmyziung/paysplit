@@ -1,25 +1,25 @@
-import { createHmac, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import express, { type ErrorRequestHandler } from "express";
 import { z } from "zod";
 import type { PrismaClient } from "./generated/prisma/client.ts";
+import { diditWebhook } from "./infrastructure/verification/didit-webhook.ts";
 import { createAuthRouter } from "./modules/auth/auth.routes.ts";
 import type { AuthService } from "./modules/auth/auth.service.ts";
-import { requireToken, safeEqual, verifyPaystackSignature } from "./security.ts";
+import type { AuthRateLimit } from "./modules/auth/rate-limit.ts";
+import { createOnboardingRouter } from "./modules/onboarding/onboarding.routes.ts";
+import type { OnboardingService } from "./modules/onboarding/onboarding.service.ts";
+import { requireToken, verifyPaystackSignature } from "./security.ts";
 
 const reference = z.string().regex(/^[a-zA-Z0-9_-]{1,100}$/);
 const paystackEvent = z.object({
   event: z.enum(["charge.success", "transfer.success", "transfer.failed", "transfer.reversed"]),
   data: z.object({ reference, domain: z.literal("test").optional() }),
 });
-const diditEvent = z.object({
-  environment: z.literal("sandbox"),
-  webhook_type: z.enum(["status.updated", "data.updated"]),
-  session_id: z.uuid(),
-  status: z.string().max(60),
-});
 
 type AppOptions = {
   auth?: AuthService;
+  onboarding?: OnboardingService;
+  onboardingLimit?: AuthRateLimit;
   reportAuthError?: (requestId: string) => void;
   bffToken?: string;
   cronToken?: string;
@@ -51,6 +51,9 @@ export function createApp(db: Pick<PrismaClient, "check" | "providerEvent">, opt
   });
   app.get("/healthz", (_req, res) => res.json({ ok: true }));
   app.use(createAuthRouter({ bffToken: options.bffToken, auth: options.auth, reportError: options.reportAuthError }));
+  app.use(createOnboardingRouter({
+    bffToken: options.bffToken, auth: options.auth, service: options.onboarding, limit: options.onboardingLimit,
+  }));
 
   const callbackBody = express.raw({ type: "application/json", limit: "64kb", inflate: false });
   app.post("/webhooks/paystack", callbackBody, async (req, res) => {
@@ -77,25 +80,13 @@ export function createApp(db: Pick<PrismaClient, "check" | "providerEvent">, opt
   });
 
   app.post("/webhooks/didit", callbackBody, async (req, res) => {
-    const sentAt = req.get("x-timestamp");
-    const signature = req.get("x-signature");
-    const validTime = sentAt && /^\d{10}$/.test(sentAt) &&
-      Math.abs(Math.floor(Date.now() / 1_000) - Number(sentAt)) <= 300;
-    if (!validTime || !signature || !options.diditWebhookSecret || !Buffer.isBuffer(req.body) ||
-        !safeEqual(createHmac("sha256", options.diditWebhookSecret).update(req.body).digest("hex"), signature)) {
+    const result = diditWebhook(req.body, req.get("x-signature"), req.get("x-timestamp"), options.diditWebhookSecret);
+    if (!result.valid) {
       res.status(401).json({ error: "Invalid signature" });
       return;
     }
-    const event = diditEvent.safeParse(parseJson(req.body));
-    if (event.success) {
-      await db.providerEvent.createMany({
-        data: {
-          provider: "didit",
-          type: `${event.data.webhook_type}:${event.data.status}`,
-          reference: event.data.session_id,
-        },
-        skipDuplicates: true,
-      });
+    if ("event" in result && result.event && options.onboarding) {
+      await options.onboarding.enqueue(result.event);
     }
     res.sendStatus(200);
   });
@@ -110,7 +101,8 @@ export function createApp(db: Pick<PrismaClient, "check" | "providerEvent">, opt
       where: { kind: "cron", completedAt: null },
       data: { completedAt: new Date() },
     });
-    res.json({ completed: result.count, instanceStartedAt });
+    const onboarding = options.onboarding ? { verificationChecks: await options.onboarding.recover() } : {};
+    res.json({ completed: result.count, instanceStartedAt, ...onboarding });
   });
 
   const onError: ErrorRequestHandler = (error: unknown, _req, res, _next) => {

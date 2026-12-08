@@ -4,6 +4,7 @@ import {
   authHeaders, authPaths, confirmInput, emailAccepted, emailInput, issuedSession, problemDetails,
   recoveryInput, registerInput, sessionSummary, signInInput,
 } from "../src/auth.ts";
+import { onboardingPaths, onboardingView, profileInput, verificationStart } from "../src/onboarding.ts";
 
 const security = [{ bff: [] }];
 const sessionSecurity = [{ bff: [], customerSession: [] }];
@@ -21,6 +22,12 @@ const json = (schema: ZodType, description = "Completed") => ({
 });
 const unauthorized = problem("The BFF or customer credential is missing or invalid");
 const unavailable = problem("Account access is temporarily unavailable");
+const onboardingResponses = {
+  401: unauthorized,
+  429: { ...problem("Too many attempts"), headers: { "Retry-After": { schema: { type: "integer" } } } },
+  503: problem("Onboarding is temporarily unavailable"),
+};
+const overview = json(onboardingView.meta({ id: "OnboardingView" }));
 
 function post(operationId: string, schema: ZodType, status: number, result: typeof empty) {
   const clientIp = {
@@ -70,6 +77,29 @@ export const document = createDocument({
         responses: { 200: json(sessionSummary), 401: unauthorized, 503: unavailable } },
       delete: { operationId: "signOut", security: sessionSecurity,
         responses: { 204: empty, 401: unauthorized, 503: unavailable } },
+    },
+    [onboardingPaths.overview]: {
+      get: { operationId: "readOnboarding", security: sessionSecurity, responses: { 200: overview, ...onboardingResponses } },
+    },
+    [onboardingPaths.profile]: {
+      put: {
+        operationId: "saveOnboardingProfile", security: sessionSecurity,
+        requestBody: { required: true, content: { "application/json": { schema: profileInput } } },
+        responses: {
+          200: overview, 400: problem("Malformed request"), 413: problem("Request body exceeds the limit"),
+          415: problem("JSON content is required"), 422: problem("Invalid country or phone"), ...onboardingResponses,
+        },
+      },
+    },
+    [onboardingPaths.start]: {
+      post: { operationId: "startVerification", security: sessionSecurity, responses: {
+        200: json(verificationStart, "Owned Didit redirect URL for the BFF"),
+        409: problem("Verification cannot be opened in its current state"),
+        ...onboardingResponses,
+      } },
+    },
+    [onboardingPaths.refresh]: {
+      post: { operationId: "refreshVerification", security: sessionSecurity, responses: { 200: overview, ...onboardingResponses } },
     },
   },
 });

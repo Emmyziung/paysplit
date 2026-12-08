@@ -13,6 +13,8 @@ const definitions = {
   PAYLOAD_TOO_LARGE: [413, "Request is too large"],
   RATE_LIMITED: [429, "Too many attempts. Try again shortly"],
   AUTH_UNAVAILABLE: [503, "Account access is temporarily unavailable"],
+  VERIFICATION_CONFLICT: [409, "Verification cannot be opened at this step. Refresh and try again."],
+  VERIFICATION_UNAVAILABLE: [503, "Verification is temporarily unavailable. Try again shortly."],
 } as const satisfies Record<Code, readonly [number, string]>;
 
 export class AuthError extends Error {

@@ -4,7 +4,7 @@ import type { Request, RequestHandler, Response } from "express";
 import type { z } from "zod";
 import { AuthError } from "./auth.errors.ts";
 
-const formFields = new Set(["firstName", "lastName", "email", "password", "confirmPassword"]);
+const formFields = new Set(["firstName", "lastName", "email", "password", "confirmPassword", "country", "phone"]);
 
 export function authCommand<Input>(schema: z.ZodType<Input>, command: (input: Input, req: Request, res: Response) => Promise<void>): RequestHandler {
   return async (req, res) => {
