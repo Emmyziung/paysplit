@@ -3,8 +3,6 @@ import express, { type ErrorRequestHandler } from "express";
 import { z } from "zod";
 import type { PrismaClient } from "./generated/prisma/client.ts";
 import { requireToken, safeEqual, verifyPaystackSignature } from "./security.ts";
-import { registerDiditChecks } from "./providers.ts";
-import { authProbe } from "./auth-probe.ts";
 
 const reference = z.string().regex(/^[a-zA-Z0-9_-]{1,100}$/);
 const paystackEvent = z.object({
@@ -21,11 +19,9 @@ const diditEvent = z.object({
 type AppOptions = {
   bffToken?: string;
   cronToken?: string;
-  operatorToken?: string;
   paystackKey?: string;
   paystackWebhookSecret?: string;
   diditWebhookSecret?: string;
-  providerEnv?: NodeJS.ProcessEnv;
   report?: (data: { id: string; method: string; status: number }) => void;
 };
 
@@ -37,7 +33,7 @@ function parseJson(raw: Buffer): unknown {
   }
 }
 
-export function createApp(db: Pick<PrismaClient, "check" | "providerEvent" | "session">, options: AppOptions) {
+export function createApp(db: Pick<PrismaClient, "check" | "providerEvent">, options: AppOptions) {
   const app = express();
   const instanceStartedAt = new Date().toISOString();
   app.disable("x-powered-by");
@@ -103,14 +99,6 @@ export function createApp(db: Pick<PrismaClient, "check" | "providerEvent" | "se
     const record = await db.check.findUnique({ where: { key: "hosting" } });
     res.json({ database: record?.completedAt ? "verified" : "connected", instanceStartedAt });
   });
-
-  const operator = express.Router();
-  operator.use(requireToken(options.operatorToken), express.json({ limit: "4kb" }));
-  if (options.providerEnv) registerDiditChecks(operator, db, options.providerEnv);
-  app.use("/internal/operator", operator);
-  if (options.providerEnv?.AUTH_PROBE_TOKEN) {
-    app.use("/internal/auth", express.json({ limit: "4kb" }), authProbe(db, options.providerEnv));
-  }
 
   app.post("/internal/cron", requireToken(options.cronToken), async (_req, res) => {
     const result = await db.check.updateMany({

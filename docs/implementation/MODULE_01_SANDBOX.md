@@ -1,6 +1,6 @@
 # Module 1 — Sandbox and hosting
 
-**Status** — Hosting, scheduled recovery, the Paystack sandbox payment checks, the Render Brevo notification, Sentry from both deployments, and the Supabase link-based Auth checks passed. Didit approval readback, the deferred six-digit Auth check, and cleanup remain open.
+**Status** — Hosting, scheduled recovery, Paystack Test Mode, Didit Sandbox captures, Supabase link-based Auth, Brevo, and Sentry passed the provider checks. Final removal of the temporary Auth and Didit controls awaits deployed verification.
 
 Module 1 proves the free sandbox integrations before the product flows depend on them. Use provider fixtures, controlled test inboxes, and simulated money. The [execution plan](../delivery/FULL_STACK_EXECUTION_PLAN.md#module-1--prove-the-sandbox-and-hosting) defines the completion gate.
 
@@ -19,16 +19,17 @@ Module 1 proves the free sandbox integrations before the product flows depend on
 ## 1.3 — Didit identity verification
 
 - [x] Exercise BVN and NIN in distinct Didit Sandbox captures. Render verified that Didit approved the lookup and liveness for both sessions. The owner confirmed which option was selected in each session.
-- [ ] Verify identifier-specific attribution from the provider response. The decision's registry label names both authorities, so the PaySplit eligibility check still holds both sessions.
 - [x] Verify one international sandbox document workflow and liveness through Render. Payments coverage for that country requires its own evidence.
 - [x] Verify that incomplete, rejected, and stale results leave the test attempt ineligible. The evidence below distinguishes provider simulation from local decision fixtures.
+
+**Module 3 handoff** — Didit returned a combined registry label on the Nigerian sessions and did not identify the selected method in its decision. The sandbox test operator confirmed the selections, and Render verified both provider outcomes independently. The application still needs reliable provider evidence linking the selected method to the result before it can use that result for financial eligibility.
 
 ## 1.4 — Supabase Auth and Brevo
 
 - [x] Verify Brevo signup delivery, Supabase link confirmation, and sign-in at the deployed URL.
 - [x] Request password recovery from the deployed URL and verify Brevo delivery, the Supabase password change, and rejection of a reused recovery link.
 - [x] Confirm the server-side session boundary and denial of the previous session after sign-out. Verify a transactional email from Render over HTTPS.
-- [ ] Verify the sandbox code-entry path with a six-digit email. The owner chose to keep the link templates for now.
+- [x] Verify that a fresh recovery link returns the user to deployed PaySplit. Email links were used for this run. The owner deferred the alternative six-digit flow.
 
 ## 1.5 — Scheduled recovery and errors
 
@@ -63,9 +64,9 @@ Module 1 proves the free sandbox integrations before the product flows depend on
 
 ### Local implementation checkpoint · 2026-12-07
 
-- [Express routes](../../apps/api/src/app.ts) separate the public health check, authenticated operator and scheduled jobs, and provider callbacks. The database records each received provider event key once and keeps unfinished cron probes across process restarts.
-- [Next.js hosting check](../../apps/web/app/page.tsx) reads the database check through the server-only API helper. The [auth probe](../../apps/api/src/auth-probe.ts) uses Supabase email codes and gives the browser only an opaque, short-lived cookie via the [web action](../../apps/web/app/sandbox-auth/actions.ts). Password reset and logout invalidate stored probe sessions.
-- [Provider checks](../../apps/api/src/providers.ts) use Paystack Test Mode, an explicit Didit sandbox scenario, and Brevo’s HTTPS API. The payout probe claims a reference before submission and uses it to check an uncertain result. Sentry checks send fixed messages with no request data.
+- [Express routes](../../apps/api/src/app.ts) separate the public health check, authenticated cron, and provider callbacks. The database records each received provider event key once and keeps unfinished cron checks across process restarts.
+- The [Next.js hosting check](../../apps/web/app/page.tsx) reads the database check through the server-only API helper. The Auth probe used for the recorded session checks is preserved in Git at `ad0a4aa`.
+- The provider checks used Paystack Test Mode, Didit Sandbox and Brevo’s HTTPS API. The payout probe claimed a reference before submission and used it to check an uncertain result. The previous Paystack and Brevo probes are preserved at `dad1d9f`, and the Didit probe at `ad0a4aa`. Sentry checks sent fixed messages without request data.
 - **Automated checks** — Both production builds passed. The tests cover service-token separation, persisted webhook keys, stale signatures, live-key rejection, certificate configuration, and revoked or expired sessions.
 - **Database TLS** — The default trust stores rejected the Supabase certificate. With the [provider's public CA](../../apps/api/prisma/supabase-ca.crt), the PostgreSQL driver verified the session pooler's certificate and opened a connection. Its SHA-256 fingerprint is `80:70:25:AD:50:D4:ED:21:9D:2C:9C:7D:29:9C:00:4F:82:4E:B0:0C:F7:F6:5A:FE:F6:07:D0:7B:72:E6:CA:FA`. [Supabase SSL settings](https://supabase.com/docs/guides/platform/ssl-enforcement)
 - **Prisma migration** — Applied `20261207000100_sandbox_checks` to the hosted `sandbox` schema. Prisma’s native TLS path rejected the CA on macOS 11. For this run, Prisma connected through a temporary loopback bridge that verified the CA and hostname before forwarding over TLS to Supabase. The bridge closed after the migration. Created a restricted runtime role and verified that it can use the check tables and is denied schema creation and migration metadata.
@@ -337,3 +338,8 @@ The owner reported that the dashboard's built-in transfer simulator says it is c
 ### Supabase email redirect audit · 2026-12-08
 
 - Inspected the saved signup and recovery email redirect parameters. Both named a local host. The earlier verification proved link redemption and password update through Supabase Auth, plus sign-in from Vercel. The links still need to return to the deployed PaySplit site. Change **Authentication → URL Configuration → Site URL** to the deployed Vercel origin and verify a fresh email. [Supabase redirect settings](https://supabase.com/docs/guides/auth/redirect-urls)
+
+### Final Auth and Didit provider checks · 2026-12-08
+
+- After the owner set the Site URL to the deployed Vercel origin, requested one recovery email through Vercel at 11:37 Lagos time. Brevo confirmed delivery, and Supabase returned HTTP 303 to Vercel with a recovery session. The test session was revoked after verification. The earlier run already confirmed password update, link reuse rejection, and sign-in revocation.
+- On `ad0a4aa`, Render independently re-read all three Didit approvals and liveness checks. Neither Nigerian decision included an explicit BVN or NIN type in the subtype or identifier metadata. The owner confirmed the actual browser selections on the two saved sessions, so the provider test records the BVN and NIN captures with their corrected labels. Automated type attribution remains an onboarding integration limitation. No eligibility rule was relaxed during verification.

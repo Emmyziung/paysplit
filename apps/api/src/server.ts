@@ -11,10 +11,10 @@ if (!env.DATABASE_URL) throw new Error("Set DATABASE_URL before starting the san
 if (env.PAYSTACK_TEST_SECRET_KEY && !paystackTestKey(env.PAYSTACK_TEST_SECRET_KEY)) {
   throw new Error("PaySplit requires a Paystack test secret key.");
 }
-const serviceTokens = [env.BFF_TOKEN, env.CRON_TOKEN, env.OPERATOR_TOKEN, env.AUTH_PROBE_TOKEN]
+const serviceTokens = [env.BFF_TOKEN, env.CRON_TOKEN]
   .filter((token): token is string => Boolean(token));
 if (serviceTokens.some((token) => token.length < 32) || new Set(serviceTokens).size !== serviceTokens.length) {
-  throw new Error("Use separate random secrets of at least 32 characters for the BFF, cron, and operator.");
+  throw new Error("Use separate random secrets of at least 32 characters for the BFF and cron.");
 }
 
 const db = new PrismaClient({ adapter: new PrismaPg({
@@ -35,11 +35,9 @@ if (env.SENTRY_API_DSN) {
 const app = createApp(db, {
   bffToken: env.BFF_TOKEN,
   cronToken: env.CRON_TOKEN,
-  operatorToken: env.OPERATOR_TOKEN,
   paystackKey: env.PAYSTACK_TEST_SECRET_KEY,
   paystackWebhookSecret: env.PAYSTACK_TEST_WEBHOOK_SECRET,
   diditWebhookSecret: env.DIDIT_SANDBOX_WEBHOOK_SECRET,
-  providerEnv: env,
   report: (data) => log.info(data, "HTTP request completed"),
 });
 const port = Number(env.PORT || 4000);

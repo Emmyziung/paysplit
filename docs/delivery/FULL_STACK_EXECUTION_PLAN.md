@@ -26,8 +26,8 @@ Use each **Done when** gate to verify what works, what is rejected, and what rec
 
 **Goal** — Confirm that the selected services can support the assessment flows.
 
-- [ ] Use Brevo’s free sender option for the assessment without a custom domain. Configure Supabase Auth links for the deployed web URL. Verify signup confirmation and password reset from that deployment using a test inbox outside the Supabase project team.
-- [ ] Verify Didit’s BVN and NIN paths, liveness, and the applicable workflows for supported international countries. Check payment coverage separately.
+- [x] Verify Supabase signup confirmation and password recovery through Brevo’s free sender option. Confirm delivery directly in Brevo and verify the new recovery link returns to the deployed Vercel URL. [Module 1 Auth evidence](../implementation/MODULE_01_SANDBOX.md#14--supabase-auth-and-brevo)
+- [x] Verify Didit Sandbox BVN and NIN captures and liveness, plus an international sample workflow. Record the available payment coverage separately. [Module 1 Didit evidence and onboarding handoff](../implementation/MODULE_01_SANDBOX.md#13--didit-identity-verification)
 - [x] Provision a dedicated Paystack test salary account, confirm the Demo Bank provider path for the FR-32 simulated pay-in, and send a test payout from Render. [Module 1 payment evidence](../implementation/MODULE_01_SANDBOX.md#12--paystack-payments)
 - [x] Verify Vercel-to-Render connectivity and that Supabase Cron can trigger work after Render goes idle.
 

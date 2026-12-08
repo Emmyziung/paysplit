@@ -13,22 +13,9 @@ function harness() {
     updateMany: vi.fn().mockResolvedValue({ count: 0 }),
   };
   const providerEvent = { createMany: vi.fn().mockResolvedValue({ count: 1 }) };
-  const session = { findUnique: vi.fn(), deleteMany: vi.fn().mockResolvedValue({ count: 1 }), create: vi.fn() };
-  const db = { check, providerEvent, session } as unknown as Parameters<typeof createApp>[0];
-  return { check, providerEvent, session, app: createApp(db, {
-    bffToken: "bff-fixture", cronToken: "cron-fixture", operatorToken: "operator-fixture",
-    paystackKey: sandboxKey,
-    providerEnv: {
-      BFF_TOKEN: "bff-fixture",
-      AUTH_PROBE_TOKEN: "auth-fixture",
-      SANDBOX_TEST_INBOX: "paysplit-fixture@example.com",
-      SUPABASE_URL: "https://sandbox-fixture.supabase.co",
-      SUPABASE_PUBLISHABLE_KEY: "publishable-fixture",
-      DIDIT_SANDBOX_API_KEY: "didit-fixture",
-      DIDIT_BVN_WORKFLOW_ID: "workflow-nigeria-fixture",
-      DIDIT_NIN_WORKFLOW_ID: "workflow-nigeria-fixture",
-      DIDIT_INTERNATIONAL_WORKFLOW_ID: "workflow-international-fixture",
-    },
+  const db = { check, providerEvent } as unknown as Parameters<typeof createApp>[0];
+  return { check, providerEvent, app: createApp(db, {
+    bffToken: "bff-fixture", cronToken: "cron-fixture", paystackKey: sandboxKey,
   }) };
 }
 
@@ -44,10 +31,10 @@ describe("Module 1 sandbox boundaries", () => {
     expect(response.body).toEqual({ database: "verified", instanceStartedAt: expect.any(String) });
   });
 
-  it("keeps the cron and operator credentials separate", async () => {
+  it("keeps the cron and BFF credentials separate", async () => {
     const { app, check } = harness();
     await request(app).post("/internal/cron").set("Authorization", "Bearer bff-fixture").expect(401);
-    await request(app).post("/internal/operator/didit/sessions").set("Authorization", "Bearer cron-fixture").expect(401);
+    await request(app).get("/internal/hosting").set("Authorization", "Bearer cron-fixture").expect(401);
     expect(check.updateMany).not.toHaveBeenCalled();
     const hosting = await request(app).get("/internal/hosting")
       .set("Authorization", "Bearer bff-fixture").expect(200);
@@ -91,6 +78,11 @@ describe("Module 1 sandbox boundaries", () => {
     "/internal/operator/paystack/receipts",
     "/internal/operator/paystack/payouts",
     "/internal/operator/email",
+    "/internal/operator/sentry",
+    "/internal/operator/didit/sessions",
+    "/internal/operator/didit/sessions/a233cbeb-f472-4866-b439-57cfbced3072/ee85413b-85c5-4487-a8c3-20d7ee24e9c6",
+    "/internal/auth",
+    "/internal/auth/session",
     "/internal/operator/hosting",
     "/internal/operator/jobs",
     "/internal/operator/jobs/module-1-restart",
@@ -119,141 +111,4 @@ describe("Module 1 sandbox boundaries", () => {
     );
   });
 
-  it("rejects missing and expired sandbox sessions and revokes the digest on sign-out", async () => {
-    const { app, session } = harness();
-    const token = "a".repeat(64);
-    session.findUnique.mockResolvedValueOnce(null)
-      .mockResolvedValueOnce({ expiresAt: new Date(0) })
-      .mockResolvedValueOnce({ expiresAt: new Date(Date.now() + 60_000) });
-    const send = (method: "get" | "delete") => request(app)[method]("/internal/auth/session")
-      .set("Authorization", "Bearer bff-fixture").set("X-PaySplit-Session", token);
-    await send("get").expect(401);
-    await send("get").expect(401);
-    await send("get").expect(200, { status: "signed in" });
-    await send("delete").expect(204);
-    expect(session.deleteMany).toHaveBeenCalledWith({
-      where: { digest: expect.stringMatching(/^[a-f0-9]{64}$/) },
-    });
-    expect(session.deleteMany.mock.calls[0]?.[0].where.digest).not.toBe(token);
-  });
-
-  it("reports an unavailable Auth provider without creating a session", async () => {
-    const { app, session } = harness();
-    const fetchProvider = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
-      Response.json({ message: "Service unavailable" }, { status: 503 }),
-    );
-    try {
-      await request(app).post("/internal/auth")
-        .set("Authorization", "Bearer bff-fixture")
-        .set("X-PaySplit-Auth-Probe", "auth-fixture")
-        .send({ action: "confirm", email: "paysplit-fixture@example.com", code: "000000" })
-        .expect(503, { message: "Code verification is temporarily unavailable." });
-      expect(session.create).not.toHaveBeenCalled();
-    } finally {
-      fetchProvider.mockRestore();
-    }
-  });
-
-  const ninIdentity = {
-    status: "Approved", issuing_state: "NGA", verification_method: "id_lookup",
-    id_lookup: { source: "NIMC", outcome: "match" },
-  };
-  const bvnIdentity = { ...ninIdentity, id_lookup: { source: "NIBSS", outcome: "match" } };
-
-  it.each([
-    { name: "the NIN lookup and liveness pass", changes: {}, approved: true },
-    {
-      name: "the BVN lookup and liveness pass on the shared workflow",
-      path: "bvn", changes: { id_verifications: [bvnIdentity] }, approved: true,
-    },
-    {
-      name: "the international document and liveness pass",
-      path: "international",
-      changes: {
-        workflow_id: "workflow-international-fixture",
-        id_verifications: [{ status: "Approved", verification_method: "document" }],
-      },
-      approved: true,
-    },
-    { name: "BVN evidence appears on a NIN session", changes: { id_verifications: [bvnIdentity] }, approved: false },
-    {
-      name: "the provider response does not identify which registry was used",
-      changes: { id_verifications: [{ ...ninIdentity, id_lookup: { source: "NIMC / NIBSS", outcome: "match" } }] },
-      approved: false,
-    },
-    {
-      name: "the Nigerian identity is missing a registry match",
-      changes: { id_verifications: [{ ...ninIdentity, id_lookup: { source: "NIMC", outcome: "no_match" } }] },
-      approved: false,
-    },
-    { name: "liveness is incomplete", changes: { liveness_checks: [] }, approved: false },
-    {
-      name: "the latest liveness attempt is declined",
-      changes: { liveness_checks: [{ status: "Approved" }, { status: "Declined" }] },
-      approved: false,
-    },
-    { name: "the session expired", changes: { expires_at: "2000-01-01T00:00:00Z" }, approved: false },
-    { name: "the workflow is different", changes: { workflow_id: "workflow-bvn-fixture" }, approved: false },
-    { name: "the session is pending", changes: { status: "In Progress" }, approved: false },
-  ])("reports Didit eligibility correctly when $name", async ({ path = "nin", changes, approved }) => {
-    const { app, check } = harness();
-    const id = "a233cbeb-f472-4866-b439-57cfbced3072";
-    const handle = "ee85413b-85c5-4487-a8c3-20d7ee24e9c6";
-    const decision = {
-      session_id: id,
-      vendor_data: handle,
-      status: "APPROVED",
-      workflow_id: "workflow-nigeria-fixture",
-      id_verifications: [ninIdentity],
-      liveness_checks: [{ status: "Approved" }],
-      ...changes,
-    };
-    check.findUnique.mockResolvedValueOnce({ kind: `didit:${path}` });
-    const fetchProvider = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(Response.json(decision));
-    try {
-      await request(app).get(`/internal/operator/didit/sessions/${id}/${handle}`)
-        .set("Authorization", "Bearer operator-fixture")
-        .expect(200, { status: decision.status, approved });
-    } finally {
-      fetchProvider.mockRestore();
-    }
-  });
-
-  it("reports selected approval checks and field names without identity values to a Didit operator", async () => {
-    const { app, check } = harness();
-    const id = "a233cbeb-f472-4866-b439-57cfbced3072";
-    const handle = "ee85413b-85c5-4487-a8c3-20d7ee24e9c6";
-    const route = `/internal/operator/didit/sessions/${id}/${handle}?diagnostics=true`;
-    await request(app).get(route).expect(401);
-    check.findUnique.mockResolvedValueOnce({ kind: "didit:nin" });
-    const fetchProvider = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(Response.json({
-      session_id: id, vendor_data: handle, status: "Approved", workflow_id: "workflow-nigeria-fixture",
-      id_verifications: [{
-        ...ninIdentity, full_name: "Private fixture", identification_number: "00000000000",
-        document_subtype: "NGA_NIN", extracted_data: { full_name: "Private fixture" },
-        id_lookup: { ...ninIdentity.id_lookup, comparison: [
-          { field: "identification_number", provided: "00000000000" },
-        ] },
-      }],
-      liveness_checks: [{ status: "In Progress", video_url: "https://example.com/private-video" }],
-    }));
-    try {
-      await request(app).get(route).set("Authorization", "Bearer operator-fixture").expect(200, {
-        status: "Approved", approved: false,
-        checks: {
-          workflowMatches: true, sessionCurrent: true, sessionApproved: true, identityApproved: true,
-          livenessApproved: false, issuingCountryMatches: true, lookupUsed: true,
-          lookupMatched: true, registryMatches: true,
-        },
-        evidence: {
-          livenessRecorded: true, registrySourceRecorded: true, bvnRegistryNamed: false, ninRegistryNamed: true,
-          bvnIdentifierNamed: false, ninIdentifierNamed: true,
-          identityFields: ["document_subtype", "extracted_data", "full_name", "id_lookup", "identification_number", "issuing_state", "status", "verification_method"],
-          lookupFields: ["comparison", "outcome", "source"],
-        },
-      });
-    } finally {
-      fetchProvider.mockRestore();
-    }
-  });
 });
