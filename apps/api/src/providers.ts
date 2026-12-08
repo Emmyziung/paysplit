@@ -4,6 +4,13 @@ import { z } from "zod";
 import type { PrismaClient } from "./generated/prisma/client.ts";
 const diditPath = z.enum(["bvn", "nin", "international"]);
 const identifierType = z.enum(["BVN", "NIN"]).optional().catch(undefined);
+const identifierMetadata = z.object({
+  id_type: identifierType,
+  identifier_type: identifierType,
+  identifierType,
+  document_type: identifierType,
+  document_subtype: identifierType,
+}).nullish().catch(undefined);
 
 function fieldNames(record: Record<string, unknown> | null | undefined) {
   return Object.keys(record ?? {}).filter((key) => /^[a-z][a-z0-9_]{0,63}$/.test(key)).sort();
@@ -86,7 +93,10 @@ export function registerDiditChecks(router: Router, db: Pick<PrismaClient, "chec
       issuing_state: z.string().nullish(),
       verification_method: z.string().nullish(),
       document_type: z.string().nullish().catch(undefined),
+      document_subtype: z.string().nullish().catch(undefined),
       identifier_type: z.string().nullish().catch(undefined),
+      extra_fields: identifierMetadata,
+      extracted_data: identifierMetadata,
       id_lookup: z.object({
         source: z.string().nullish(),
         outcome: z.string().nullish(),
@@ -114,7 +124,9 @@ export function registerDiditChecks(router: Router, db: Pick<PrismaClient, "chec
     const isBvnSource = /\b(?:NIBSS|BVN)\b/i.test(source);
     const isNinSource = /\b(?:NIMC|NIN)\b/i.test(source);
     const matchesRegistry = path.data === "bvn" ? isBvnSource && !isNinSource : isNinSource && !isBvnSource;
-    const identifierLabels = [identity?.document_type, identity?.identifier_type, identity?.id_lookup?.identifier_type,
+    const identifierLabels = [
+      identity?.document_type, identity?.document_subtype, identity?.identifier_type, identity?.id_lookup?.identifier_type,
+      ...Object.values(identity?.extra_fields ?? {}), ...Object.values(identity?.extracted_data ?? {}),
       ...(identity?.id_lookup?.comparison ?? []).flatMap(({ field, label, provided, record }) =>
         /^(identifier|identification|document)[ _]type$/i.test(field ?? label ?? "")
           ? [field, label, provided, record] : [field, label]),
@@ -142,8 +154,8 @@ export function registerDiditChecks(router: Router, db: Pick<PrismaClient, "chec
           registrySourceRecorded: Boolean(source),
           bvnRegistryNamed: isBvnSource,
           ninRegistryNamed: isNinSource,
-          bvnIdentifierNamed: identifierLabels.some((label) => label === "BVN" || label === "BANK VERIFICATION NUMBER"),
-          ninIdentifierNamed: identifierLabels.some((label) => label === "NIN" || label === "NATIONAL IDENTIFICATION NUMBER"),
+          bvnIdentifierNamed: identifierLabels.some((label) => /^(?:NGA )?(?:BVN|BANK VERIFICATION NUMBER)$/.test(label ?? "")),
+          ninIdentifierNamed: identifierLabels.some((label) => /^(?:NGA )?(?:NIN|NATIONAL IDENTIFICATION NUMBER)$/.test(label ?? "")),
           identityFields: fieldNames(identity),
           lookupFields: fieldNames(identity?.id_lookup),
         },
