@@ -1,7 +1,21 @@
-import { existsSync } from "node:fs";
-import { loadEnvFile } from "node:process";
 import type { NextConfig } from "next";
 
-if (existsSync("../../.env")) loadEnvFile("../../.env");
-const config: NextConfig = {};
+const privateRoutes = ["/sign-in", "/sign-up", "/verify-email", "/forgot-password", "/reset-password",
+  "/auth/callback", "/welcome", "/dashboard", "/onboarding"];
+const config: NextConfig = {
+  transpilePackages: ["@paysplit/contracts"],
+  poweredByHeader: false,
+  async headers() {
+    return privateRoutes.map((source) => ({
+      source,
+      headers: [
+        { key: "Cache-Control", value: "private, no-store" },
+        { key: "Referrer-Policy", value: "no-referrer" },
+        { key: "X-Content-Type-Options", value: "nosniff" },
+        { key: "X-Frame-Options", value: "DENY" },
+        { key: "Content-Security-Policy", value: "frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'" },
+      ],
+    }));
+  },
+};
 export default config;

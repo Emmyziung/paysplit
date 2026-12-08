@@ -7,7 +7,8 @@
 | `engineering/` | System boundaries, proposed technology choices, app design, coding conventions, accessibility and Figma integration | [Architecture](engineering/ARCHITECTURE.md), [Backend design plan](engineering/BACKEND_PLAN.md), [Frontend design plan](engineering/FRONTEND_PLAN.md), [Engineering standards](engineering/ENGINEERING_STANDARDS.md) |
 | `controls/` | Security, privacy, authorization and financial integrity requirements | [Security](controls/SECURITY.md), [Financial invariants](controls/FINANCIAL_INVARIANTS.md) |
 | `delivery/` | Build sequence, module checklists, verification and assessment deliverables | [Full-stack execution plan](delivery/FULL_STACK_EXECUTION_PLAN.md), [Development workflow](delivery/DEVELOPMENT_WORKFLOW.md), [Testing strategy](delivery/TESTING_STRATEGY.md) |
-| `implementation/` | Changes, decisions, and verification as each module is built | [Module 1 sandbox and hosting record](implementation/MODULE_01_SANDBOX.md) |
+| `implementation/` | Changes, decisions, and verification as each module is built | [Module 1 sandbox and hosting record](implementation/MODULE_01_SANDBOX.md), [Module 2 workspace, database, and account access](implementation/MODULE_02_ACCOUNT_ACCESS.md) |
+| `design/` | Design references and implementation decisions | [Module 2 account access](design/MODULE_02_ACCOUNT_ACCESS.md) |
 | `adr/` | Significant decisions, their rationale and decisions awaiting review | [Architecture decision register](adr/README.md) |
 
 - Use the design plans for technology and boundaries. Use the execution plan for build order, module tasks, and completion checks.

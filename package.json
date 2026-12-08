@@ -5,9 +5,17 @@
   "packageManager": "pnpm@10.34.5",
   "scripts": {
     "build": "pnpm -r build",
-    "test": "pnpm --filter @paysplit/api test",
+    "lint": "biome lint apps/api/src/*.ts apps/api/src/infrastructure apps/api/src/modules apps/api/test apps/web/app apps/web/components apps/web/features apps/web/lib apps/web/test packages/contracts/src/auth.ts packages/contracts/src/auth.test.ts packages/contracts/scripts scripts/with-env.mjs",
+    "test": "pnpm -r test",
+    "contracts:generate": "pnpm --filter @paysplit/contracts generate",
+    "contracts:check": "pnpm --filter @paysplit/contracts check",
+    "db:dev": "pnpm --filter @paysplit/api exec prisma migrate dev",
+    "db:test": "pnpm --filter @paysplit/api db:deploy && pnpm --filter @paysplit/api test:integration",
+    "db:assessment": "pnpm --filter @paysplit/api db:deploy",
+    "test:browser": "pnpm --filter @paysplit/web test:browser",
     "probe": "node --env-file-if-exists=.env scripts/module1.mjs",
     "api": "pnpm --filter @paysplit/api start",
     "web": "pnpm --filter @paysplit/web dev"
-  }
+  },
+  "devDependencies": { "@biomejs/biome": "2.6.10" }
 }

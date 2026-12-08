@@ -1,0 +1,75 @@
+import type { ZodType } from "zod";
+import { createDocument } from "zod-openapi";
+import {
+  authHeaders, authPaths, confirmInput, emailAccepted, emailInput, issuedSession, problemDetails,
+  recoveryInput, registerInput, sessionSummary, signInInput,
+} from "../src/auth.ts";
+
+const security = [{ bff: [] }];
+const sessionSecurity = [{ bff: [], customerSession: [] }];
+const empty = { description: "Completed" };
+const problemSchema = problemDetails.meta({ id: "ProblemDetails" });
+const emailAddressSchema = emailInput.meta({ id: "EmailAddress" });
+const emailAcceptedSchema = emailAccepted.meta({ id: "EmailAccepted" });
+const problem = (description: string) => ({
+  description,
+  content: { "application/problem+json": { schema: problemSchema } },
+});
+const json = (schema: ZodType, description = "Completed") => ({
+  description,
+  content: { "application/json": { schema } },
+});
+const unauthorized = problem("The BFF or customer credential is missing or invalid");
+const unavailable = problem("Account access is temporarily unavailable");
+
+function post(operationId: string, schema: ZodType, status: number, result: typeof empty) {
+  const clientIp = {
+    name: authHeaders.clientIp, in: "header" as const, required: true,
+    description: "Client IP supplied by the authenticated BFF for throttling",
+    schema: { type: "string" as const },
+  };
+  const previousSession = {
+    name: authHeaders.session, in: "header" as const, required: false,
+    description: "Existing PaySplit session to revoke after successful sign-in",
+    schema: { type: "string" as const, pattern: "^[A-Za-z0-9_-]{43}$" },
+  };
+  return {
+    operationId,
+    security,
+    parameters: operationId === "signIn" ? [clientIp, previousSession] : [clientIp],
+    requestBody: { required: true, content: { "application/json": { schema } } },
+    responses: {
+      [status]: result,
+      400: problem("Malformed request"),
+      401: unauthorized,
+      413: problem("Request body exceeds the limit"),
+      415: problem("JSON content is required"),
+      422: problem("Invalid fields or invalid, expired, or already used email proof"),
+      429: { ...problem("Too many attempts"), headers: { "Retry-After": { schema: { type: "integer" } } } },
+      503: unavailable,
+    },
+  };
+}
+
+export const document = createDocument({
+  openapi: "3.1.0",
+  info: { title: "PaySplit BFF API", version: "1.0.0" },
+  components: { securitySchemes: {
+    bff: { type: "http", scheme: "bearer" },
+    customerSession: { type: "apiKey", in: "header", name: authHeaders.session },
+  } },
+  paths: {
+    [authPaths.register]: { post: post("register", registerInput, 200, json(emailAcceptedSchema, "Request received")) },
+    [authPaths.resend]: { post: post("resendConfirmation", emailAddressSchema, 200, json(emailAcceptedSchema, "Request received")) },
+    [authPaths.confirm]: { post: post("confirmEmail", confirmInput, 204, empty) },
+    [authPaths.signIn]: { post: post("signIn", signInInput, 200, json(issuedSession, "Session credential for the BFF")) },
+    [authPaths.recoveryRequest]: { post: post("requestRecovery", emailAddressSchema, 200, json(emailAcceptedSchema, "Request received")) },
+    [authPaths.recoveryComplete]: { post: post("completeRecovery", recoveryInput, 204, empty) },
+    [authPaths.session]: {
+      get: { operationId: "readSession", security: sessionSecurity,
+        responses: { 200: json(sessionSummary), 401: unauthorized, 503: unavailable } },
+      delete: { operationId: "signOut", security: sessionSecurity,
+        responses: { 204: empty, 401: unauthorized, 503: unavailable } },
+    },
+  },
+});

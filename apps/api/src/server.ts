@@ -2,12 +2,14 @@ import { PrismaPg } from "@prisma/adapter-pg";
 import * as Sentry from "@sentry/node";
 import pino from "pino";
 import { createApp } from "./app.ts";
-import { sandboxDatabaseUrl } from "./database-config.ts";
+import { sandboxDatabaseUrl, validateDatabaseTarget } from "./database-config.ts";
 import { PrismaClient } from "./generated/prisma/client.ts";
+import { configureAuth } from "./modules/auth/auth.config.ts";
 import { paystackTestKey } from "./security.ts";
 
 const env = process.env;
 if (!env.DATABASE_URL) throw new Error("Set DATABASE_URL before starting the sandbox API.");
+validateDatabaseTarget(env.DATABASE_URL, env.PAY_SPLIT_DATABASE_TARGET ?? (env.RENDER === "true" ? "assessment" : undefined));
 if (env.PAYSTACK_TEST_SECRET_KEY && !paystackTestKey(env.PAYSTACK_TEST_SECRET_KEY)) {
   throw new Error("PaySplit requires a Paystack test secret key.");
 }
@@ -33,6 +35,11 @@ if (env.SENTRY_API_DSN) {
   });
 }
 const app = createApp(db, {
+  auth: configureAuth(db, env),
+  reportAuthError: (requestId) => {
+    log.warn({ requestId }, "Account access unavailable");
+    if (env.SENTRY_API_DSN) Sentry.captureMessage("PaySplit account access unavailable", "error");
+  },
   bffToken: env.BFF_TOKEN,
   cronToken: env.CRON_TOKEN,
   paystackKey: env.PAYSTACK_TEST_SECRET_KEY,

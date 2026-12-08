@@ -1,0 +1,21 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+  --color-background: #ffffff;
+  --color-foreground: #101828;
+  --color-muted: #f0f1f5;
+  --color-muted-foreground: #475467;
+  --color-border: #818da0;
+  --color-primary: #086eb0;
+  --color-primary-foreground: #ffffff;
+  --color-link: #075e97;
+  --color-ring: #086eb0;
+  --color-destructive: #a6231b;
+  --color-backdrop: #424242;
+}
+
+@layer base {
+  body { @apply bg-background font-sans text-foreground; }
+  a:focus-visible { @apply outline-2 outline-offset-4 outline-ring; }
+}

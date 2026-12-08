@@ -1,11 +1,13 @@
 # PaySplit
 
-PaySplit is a full-stack salary-splitting assessment project. The current build exercises the sandbox services through a Next.js web app and an Express API backed by PostgreSQL and Prisma.
+PaySplit is a full-stack salary-splitting assessment project. Account access runs through a Next.js web app and an Express API backed by Supabase Auth, PostgreSQL, and Prisma.
+
+Use the [Module 2 implementation record](docs/implementation/MODULE_02_ACCOUNT_ACCESS.md) to set up local development and test databases, configure email callbacks, and reproduce the account-access checks.
 
 ## Run the sandbox checks locally
 
 1. Use Node.js 24 LTS and the pnpm version in [package.json](package.json).
-2. Copy [.env.example](.env.example) to `.env` and fill in the sandbox settings you are verifying.
+2. Use [.env.example](.env.example) to create the ignored local environment files described in the [Module 2 development record](docs/implementation/MODULE_02_ACCOUNT_ACCESS.md#local-database-setup).
 3. Install, build, and test the workspace.
 
    ```sh
@@ -14,12 +16,12 @@ PaySplit is a full-stack salary-splitting assessment project. The current build 
    pnpm test
    ```
 
-4. For Supabase, the API uses the bundled public Supabase CA certificate. Set `DATABASE_CA_FILE` to an absolute CA path if Supabase issues a replacement. Apply the migration from the migration connection, then start the API and web app in separate terminals.
+4. Apply the local migration, then start the API and web app in separate terminals with the development environment.
 
    ```sh
-   pnpm --filter @paysplit/api db:deploy
-   pnpm api
-   pnpm web
+   node scripts/with-env.mjs .env.paysplit-dev pnpm db:dev
+   node scripts/with-env.mjs .env.paysplit-dev pnpm api
+   node scripts/with-env.mjs .env.paysplit-dev pnpm web
    ```
 
 5. Open `http://localhost:3000`. The API listens on `http://127.0.0.1:4000` by default.

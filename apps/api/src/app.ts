@@ -2,6 +2,8 @@ import { createHmac, randomUUID } from "node:crypto";
 import express, { type ErrorRequestHandler } from "express";
 import { z } from "zod";
 import type { PrismaClient } from "./generated/prisma/client.ts";
+import { createAuthRouter } from "./modules/auth/auth.routes.ts";
+import type { AuthService } from "./modules/auth/auth.service.ts";
 import { requireToken, safeEqual, verifyPaystackSignature } from "./security.ts";
 
 const reference = z.string().regex(/^[a-zA-Z0-9_-]{1,100}$/);
@@ -17,6 +19,8 @@ const diditEvent = z.object({
 });
 
 type AppOptions = {
+  auth?: AuthService;
+  reportAuthError?: (requestId: string) => void;
   bffToken?: string;
   cronToken?: string;
   paystackKey?: string;
@@ -46,6 +50,7 @@ export function createApp(db: Pick<PrismaClient, "check" | "providerEvent">, opt
     next();
   });
   app.get("/healthz", (_req, res) => res.json({ ok: true }));
+  app.use(createAuthRouter({ bffToken: options.bffToken, auth: options.auth, reportError: options.reportAuthError }));
 
   const callbackBody = express.raw({ type: "application/json", limit: "64kb", inflate: false });
   app.post("/webhooks/paystack", callbackBody, async (req, res) => {

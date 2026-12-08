@@ -4,6 +4,9 @@ export async function sandboxApi(path: string, init?: RequestInit) {
   const { PAY_SPLIT_API_URL: url, BFF_TOKEN: token } = process.env;
   if (!url || !token) return undefined;
   const target = new URL(path, url);
+  if (!path.startsWith("/") || target.origin !== new URL(url).origin) {
+    throw new Error("Use a configured PaySplit API path.");
+  }
   const local = ["127.0.0.1", "localhost"].includes(target.hostname);
   if (target.protocol !== "https:" && !(local && target.protocol === "http:")) {
     throw new Error("Use HTTPS for the hosted sandbox API.");

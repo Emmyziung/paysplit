@@ -1,0 +1,49 @@
+name: PaySplit checks
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: paysplit_test
+          POSTGRES_USER: paysplit_ci_migrator
+          POSTGRES_PASSWORD: ci-local-migration-password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U paysplit_ci_migrator -d paysplit_test"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      PAY_SPLIT_DATABASE_TARGET: test
+      DATABASE_URL: postgresql://paysplit_sandbox_runtime:ci-local-runtime-password@127.0.0.1:5432/paysplit_test
+      MIGRATION_DATABASE_URL: postgresql://paysplit_ci_migrator:ci-local-migration-password@127.0.0.1:5432/paysplit_test
+    steps:
+      - uses: actions/checkout@8e8c483db84b4bee98b60c0593521ed34d9990e8 # v6.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@395ad3262231945c25e8478fd5baf05154b1d79f # v6.1.0
+        with:
+          node-version-file: .node-version
+      - run: npm install --global pnpm@10.34.5
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm build
+      - run: pnpm test
+      - name: Provision restricted test role
+        env:
+          POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          docker exec -i "$POSTGRES_CONTAINER" psql -v ON_ERROR_STOP=1 -U paysplit_ci_migrator -d paysplit_test <<'SQL'
+          CREATE ROLE paysplit_sandbox_runtime LOGIN PASSWORD 'ci-local-runtime-password';
+          SQL
+      - run: pnpm db:test
+      - run: pnpm --filter @paysplit/web exec playwright install --with-deps chromium
+      - run: pnpm test:browser

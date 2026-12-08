@@ -1,0 +1,23 @@
+{
+  "name": "@paysplit/contracts",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/auth.ts",
+    "./api": "./src/generated/api.ts"
+  },
+  "scripts": {
+    "build": "tsc --noEmit && node scripts/generate.ts --check",
+    "generate": "node scripts/generate.ts",
+    "check": "node scripts/generate.ts --check",
+    "test": "vitest run"
+  },
+  "dependencies": { "zod": "4.6.6" },
+  "devDependencies": {
+    "@types/node": "24.12.2",
+    "openapi-typescript": "7.13.0",
+    "typescript": "5.9.3",
+    "vitest": "4.1.12",
+    "zod-openapi": "6.0.3"
+  }
+}

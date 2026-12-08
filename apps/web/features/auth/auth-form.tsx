@@ -1,0 +1,45 @@
+"use client";
+
+import Image from "next/image";
+import { useActionState, type ReactNode } from "react";
+import { Button } from "../../components/ui/button";
+import { cn } from "../../lib/utils";
+import { AuthField, type Field } from "./auth-field";
+import { initialAuthFormState, type AuthFormState } from "./form-state";
+
+type Action = (state: AuthFormState, form: FormData) => Promise<AuthFormState>;
+
+export function AuthForm({ action, rows = [], submit, children, footer, separateFooter = true, intent }: {
+  action: Action;
+  rows?: readonly (readonly Field[])[];
+  submit: string;
+  children?: ReactNode;
+  footer?: ReactNode;
+  separateFooter?: boolean;
+  intent?: "welcome";
+}) {
+  const [result, submitAction, pending] = useActionState(action, initialAuthFormState);
+
+  return (
+    <form action={submitAction} aria-busy={pending}>
+      {intent && <input type="hidden" name="intent" value={intent} />}
+      <div className="space-y-4 px-5 pb-4 sm:px-6">
+        {rows.map((row) => (
+          <div key={row[0].name} className={row.length > 1 ? "grid gap-4 sm:grid-cols-2" : undefined}>
+            {row.map((field) => <AuthField key={field.name} field={field} errors={result.fields?.[field.name]} />)}
+          </div>
+        ))}
+        {children}
+        {result.message && <p role={result.status === "error" ? "alert" : "status"}
+          className={result.status === "error" ? "text-sm text-destructive" : "text-sm text-muted-foreground"}>{result.message}</p>}
+      </div>
+      {separateFooter && <Image src="/brand/auth-divider.svg" alt="" width={540} height={25} className="block h-auto" />}
+      <div className={cn("space-y-2 px-5 pb-6 sm:px-6", !separateFooter && "pt-2")}>
+        <Button type="submit" disabled={pending} className="min-h-[60px] w-full rounded-xl text-base">
+          {pending ? "Please wait…" : submit}
+        </Button>
+        {footer && <div className="text-center text-sm text-muted-foreground">{footer}</div>}
+      </div>
+    </form>
+  );
+}

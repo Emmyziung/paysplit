@@ -1,0 +1,55 @@
+# Module 2 — Workspace, database, and account access
+
+**In progress.** Deliver FR-01 and the account-access portion of FR-02 through Next.js, Express, and Supabase Auth. [Execution plan](../delivery/FULL_STACK_EXECUTION_PLAN.md#module-2--workspace-database-and-account-access)
+
+## Decisions
+
+- Use Silica’s separation of routes, controllers, services, and repositories as the structural reference. Keep Supabase Auth and Prisma access behind their own adapters.
+- Use the owner-approved password rules and customer session policy. [ADR 004](../adr/004-customer-account-access.md)
+- Run the relevant tests with each checkpoint and record their results here.
+
+## Checkpoints
+
+| Checkpoint | Status and evidence |
+| --- | --- |
+| Workspace contract | OpenAPI 3.1 and generated BFF types match their Zod source. All 10 contract tests passed. [Contract](../../packages/contracts/openapi.json) |
+| Local and assessment database | Both migrations applied to `paysplit_dev` and `paysplit_test`. Prisma replayed the migrations on `paysplit_shadow` and reported no drift. Supabase applied the account-access migration and Prisma reported the assessment schema up to date. The restricted runtime role passed readback and privilege checks. [Schema](../../apps/api/prisma/schema.prisma) |
+| API auth and sessions | API build, 22 API tests, and 5 local PostgreSQL integration tests passed. Integration tests use a controlled Auth adapter. Hosted email verification is a separate checkpoint. [Auth integration tests](../../apps/api/src/modules/auth/auth.integration.test.ts) |
+| Figma references and auth screens | Four frames retrieved through Figma MCP and saved locally. Both Chromium tests passed with the isolated Auth fixture. The tests cover the account journey, used-link feedback, two-browser revocation, keyboard navigation, axe checks, and reflow at 320 px. [Design mapping](../design/MODULE_02_ACCOUNT_ACCESS.md) · [Browser tests](../../apps/web/test/customer-access.spec.ts) |
+| Deployed registration, recovery, and revocation | The real email journey is pending the hosted configuration below. Brevo’s authenticated list and message content endpoints returned HTTP 200 for the sandbox inbox. |
+
+The workspace passed frozen installation, lint, type checking, and production builds on Node 22.23.2 on this Mac. GitHub Actions uses Node 24 with its own PostgreSQL test service. [CI checks](../../.github/workflows/checks.yml)
+
+## Local database setup
+
+Use the installed PostgreSQL 17 binaries. This Mac runs a loopback-only PaySplit cluster on port `55432`, with its data under `~/.local/state/paysplit-postgresql`. The database owner is `paysplit_local_migrator`. `paysplit_sandbox_runtime` has application table permissions in the development and test databases. The shadow database is available to the migrator.
+
+For a fresh installation, create those two login roles with separate local passwords. Create `paysplit_dev`, `paysplit_test`, and `paysplit_shadow` with the migrator as owner. Grant the runtime role access to the development and test databases. After migrations, grant that role `SELECT` and `UPDATE` on `sandbox."Check"` and `INSERT` on `sandbox."ProviderEvent"` if using the original sandbox hosting, job, or callback checks locally.
+
+Keep development URLs in `.env.paysplit-dev` and test URLs in `.env.paysplit-test`. Set `PAY_SPLIT_DATABASE_TARGET` to `development` or `test` and set `DATABASE_URL` and `MIGRATION_DATABASE_URL` consistently. The development file also needs `SHADOW_DATABASE_URL` for `paysplit_shadow`, a local `BFF_TOKEN`, and the local `PAY_SPLIT_API_URL` and `PAY_SPLIT_WEB_ORIGIN`. The test browser fixture uses local PostgreSQL and an isolated Auth adapter. Use separate local Auth credentials when exercising real email in development. [Environment template](../../.env.example)
+
+```sh
+node scripts/with-env.mjs .env.paysplit-dev pnpm db:dev
+node scripts/with-env.mjs .env.paysplit-test pnpm db:test
+node scripts/with-env.mjs .env.paysplit-test pnpm test:browser
+```
+
+For the hosted assessment migration, use `PAY_SPLIT_DATABASE_TARGET=assessment node scripts/with-env.mjs .env pnpm db:assessment`. On this Mac Prisma reported `P1011` on the direct pooler connection while `psql` verified the certificate. Prisma deploy and status succeeded over a temporary loopback bridge whose remote connection verified the Supabase CA and pooler hostname. The bridge was closed after the check. [Prisma macOS TLS issue](https://github.com/prisma/orm/issues/29600)
+
+## Hosted account access configuration
+
+1. In **Render → paysplit-sandbox-api → Environment**, set `PAY_SPLIT_WEB_ORIGIN` to `https://web-seven-pink-t02m901gir.vercel.app`. The API also uses the existing Supabase URL, publishable key, and BFF service token.
+2. In **Supabase → Authentication → URL Configuration**, add `https://web-seven-pink-t02m901gir.vercel.app/auth/callback` to **Redirect URLs**. A separate local Auth project can allow `http://localhost:3000/auth/callback` when needed. [Redirect URLs](https://supabase.com/docs/guides/auth/redirect-urls)
+3. In **Authentication → Email Templates**, set the signup and reset links as shown below. In **Authentication → Sign In / Providers → Email**, set **Email OTP expiration** to `900` seconds. Keep email confirmation enabled. [Supabase templates](https://supabase.com/docs/guides/auth/auth-email-templates) · [Link expiration](https://supabase.com/docs/guides/auth/auth-email-passwordless)
+
+```html
+<!-- Confirm sign up -->
+<p><a href="{{ .RedirectTo }}?token_hash={{ .TokenHash }}&amp;type=email">Confirm your PaySplit email</a></p>
+```
+
+```html
+<!-- Reset password -->
+<p><a href="{{ .RedirectTo }}?token_hash={{ .TokenHash }}&amp;type=recovery">Reset your PaySplit password</a></p>
+```
+
+The callback stages the link in a short-lived cookie and redirects to the form. An explicit form submission verifies the link with Supabase. The deployed checkpoint requires opening real signup and recovery emails for a controlled sandbox account and verifying that old sessions and used links fail.
