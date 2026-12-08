@@ -329,3 +329,7 @@ The owner reported that the dashboard's built-in transfer simulator says it is c
 
 - Removed Render's synthetic Paystack account creation, receipt, payout, and Brevo notification commands in `9c57f47`. After deployment, authenticated `OPTIONS` requests to all four returned HTTP 404. Render's health endpoint returned HTTP 200 and the Paystack callback still advertised POST. The existing sandbox evidence and callback records are retained. The prior probes are available in Git at `dad1d9f`.
 - Re-read the three Didit decisions on the same deployment. Both Nigerian sessions retained approved lookup and liveness with the registry-specific check failing. The international result remained eligible with approved liveness.
+
+### Hosting and cron test control cleanup · 2026-12-08
+
+- Removed the temporary operator commands for creating the hosting marker and creating or looking up dummy jobs in `4979210`. Render returned HTTP 404 from all three retired commands. Authenticated `OPTIONS` checks verified that the BFF hosting readback, the cron endpoint, and the Didit operator remained available. This check scheduled no work and preserved the existing records.
