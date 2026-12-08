@@ -7,7 +7,6 @@ import { registerDiditChecks } from "./providers.ts";
 import { authProbe } from "./auth-probe.ts";
 
 const reference = z.string().regex(/^[a-zA-Z0-9_-]{1,100}$/);
-const jobRequest = z.object({ reference });
 const paystackEvent = z.object({
   event: z.enum(["charge.success", "transfer.success", "transfer.failed", "transfer.reversed"]),
   data: z.object({ reference, domain: z.literal("test").optional() }),
@@ -107,36 +106,6 @@ export function createApp(db: Pick<PrismaClient, "check" | "providerEvent" | "se
 
   const operator = express.Router();
   operator.use(requireToken(options.operatorToken), express.json({ limit: "4kb" }));
-  operator.post("/hosting", async (_req, res) => {
-    await db.check.createMany({
-      data: { key: "hosting", kind: "hosting", completedAt: new Date() },
-      skipDuplicates: true,
-    });
-    const record = await db.check.findUniqueOrThrow({ where: { key: "hosting" } });
-    res.json({ recordedAt: record.completedAt });
-  });
-  operator.post("/jobs", async (req, res) => {
-    const input = jobRequest.safeParse(req.body);
-    if (!input.success) {
-      res.status(400).json({ error: "Invalid job reference" });
-      return;
-    }
-    const key = `cron:${input.data.reference}`;
-    await db.check.createMany({ data: { key, kind: "cron" }, skipDuplicates: true });
-    const record = await db.check.findUniqueOrThrow({ where: { key } });
-    res.status(202).json({ reference: input.data.reference, completedAt: record.completedAt });
-  });
-  operator.get("/jobs/:reference", async (req, res) => {
-    const parsed = reference.safeParse(req.params.reference);
-    const record = parsed.success
-      ? await db.check.findUnique({ where: { key: `cron:${parsed.data}` } })
-      : null;
-    if (!record) {
-      res.sendStatus(404);
-      return;
-    }
-    res.json({ completedAt: record.completedAt });
-  });
   if (options.providerEnv) registerDiditChecks(operator, db, options.providerEnv);
   app.use("/internal/operator", operator);
   if (options.providerEnv?.AUTH_PROBE_TOKEN) {

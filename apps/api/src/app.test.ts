@@ -47,7 +47,7 @@ describe("Module 1 sandbox boundaries", () => {
   it("keeps the cron and operator credentials separate", async () => {
     const { app, check } = harness();
     await request(app).post("/internal/cron").set("Authorization", "Bearer bff-fixture").expect(401);
-    await request(app).post("/internal/operator/hosting").set("Authorization", "Bearer cron-fixture").expect(401);
+    await request(app).post("/internal/operator/didit/sessions").set("Authorization", "Bearer cron-fixture").expect(401);
     expect(check.updateMany).not.toHaveBeenCalled();
     const hosting = await request(app).get("/internal/hosting")
       .set("Authorization", "Bearer bff-fixture").expect(200);
@@ -91,6 +91,9 @@ describe("Module 1 sandbox boundaries", () => {
     "/internal/operator/paystack/receipts",
     "/internal/operator/paystack/payouts",
     "/internal/operator/email",
+    "/internal/operator/hosting",
+    "/internal/operator/jobs",
+    "/internal/operator/jobs/module-1-restart",
   ])("keeps the retired test endpoint %s unavailable", async (route) => {
     const { app } = harness();
     await request(app).options(route).set("Authorization", "Bearer operator-fixture").expect(404);

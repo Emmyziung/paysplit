@@ -75,7 +75,7 @@ Module 1 proves the free sandbox integrations before the product flows depend on
 - **Scheduled HTTPS** — Supabase Cron queued an HTTPS request through `pg_net` and received HTTP 200 from the PaySplit Auth health endpoint. The result was persisted, and the one-off schedule and temporary credential were removed. The Render scheduler token is in Supabase Vault, and the PaySplit database runtime role cannot read it. The cold-start test against Render is a separate check.
 - **Auth verification failure** — Submitted an invalid synthetic code for each of signup confirmation and password recovery. Hosted Supabase Auth rejected both with HTTP 403. PaySplit returned 401 without setting a cookie or creating a session. The API now reports a provider outage as 503. Successful code delivery and reuse checks still need Brevo and a test inbox.
 
-Run these from the project root after the database setup. The operator token is read from the ignored `.env`.
+These commands were used from the project root during the initial recovery test. The temporary operator hosting and job commands are preserved in the checkout at `554208d`.
 
 ```sh
 pnpm probe POST /internal/operator/hosting
