@@ -1,35 +1,26 @@
 import { z } from "zod";
 import { paystackTestKey } from "../../security.ts";
 
-const origin = "https://api.paystack.co";
-const verifiedBankCodes = new Set(["057"]);
-const bankResponse = z.object({
-  status: z.literal(true),
-  data: z.array(z.object({
-    id: z.int().positive(), code: z.string(), name: z.string().min(1).max(160),
-    active: z.boolean(), currency: z.literal("NGN"), type: z.literal("nuban"),
-  })),
-});
+const resolveUrl = "https://api.paystack.co/bank/resolve";
+// Paystack's resolver identifies this dedicated Test Mode bank as code 001 and bank ID 24.
+// The public bank list omits this simulator, so list it explicitly in the sandbox.
+const testBank = { code: "001", name: "Paystack Test Bank", id: 24 };
 const resolveResponse = z.object({
   status: z.literal(true),
   data: z.object({ account_number: z.string(), account_name: z.string().trim().min(1).max(160), bank_id: z.int().positive() }),
 });
 
-type RecipientOperation = "list" | "resolve";
 type FailureReason = "timeout" | "network" | "http" | "response";
 
 export class RecipientProviderUnavailable extends Error {
-  readonly operation: RecipientOperation;
+  readonly operation = "resolve";
   readonly reason: FailureReason;
   readonly upstreamStatus?: number;
   readonly retryAfter?: number;
   readonly returnedJson?: boolean;
 
-  constructor(operation: RecipientOperation, reason: FailureReason, options?: {
-    status?: number; retryAfter?: number; returnedJson?: boolean;
-  }) {
+  constructor(reason: FailureReason, options?: { status?: number; retryAfter?: number; returnedJson?: boolean }) {
     super("Paystack recipient service unavailable");
-    this.operation = operation;
     this.reason = reason;
     this.upstreamStatus = options?.status;
     this.retryAfter = options?.retryAfter;
@@ -37,11 +28,12 @@ export class RecipientProviderUnavailable extends Error {
   }
 
   get detail() {
-    return this.upstreamStatus
-      ? `Paystack ${this.operation} returned HTTP ${this.upstreamStatus}${this.returnedJson === false ? " with a non-JSON response" : ""}.`
-      : this.reason === "response" ? `Paystack ${this.operation} returned an unexpected response.`
-        : this.reason === "timeout" ? `Paystack ${this.operation} timed out.`
-          : `Paystack ${this.operation} could not be reached.`;
+    if (this.upstreamStatus) {
+      return `Paystack resolve returned HTTP ${this.upstreamStatus}${this.returnedJson === false ? " with a non-JSON response" : ""}.`;
+    }
+    if (this.reason === "response") return "Paystack resolve returned an unexpected response.";
+    if (this.reason === "timeout") return "Paystack resolve timed out.";
+    return "Paystack resolve could not be reached.";
   }
 }
 
@@ -68,68 +60,44 @@ export function paystackRecipients(secret: string | undefined, request: typeof f
   const key = paystackTestKey(secret);
   if (!key) return undefined;
   const headers = { Authorization: `Bearer ${key}`, Accept: "application/json" };
-  const cooldowns = new Map<RecipientOperation, { until: number; returnedJson: boolean }>();
+  const { id, code, name } = testBank;
+  const bank = { code, name };
+  let cooldown: { until: number; returnedJson: boolean } | undefined;
 
-  function checkResponse(response: Response, operation: RecipientOperation) {
-    if (response.ok) return;
-    const returnedJson = Boolean(response.headers.get("content-type")?.includes("application/json"));
-    if (response.status !== 429) {
-      throw new RecipientProviderUnavailable(operation, "http", { status: response.status, returnedJson });
-    }
+  async function lookup(accountNumber: string) {
     const now = Date.now();
-    const retryAfter = retryDelay(response.headers, now);
-    cooldowns.set(operation, { until: now + retryAfter * 1000, returnedJson });
-    throw new RecipientProviderUnavailable(operation, "http", { status: 429, retryAfter, returnedJson });
-  }
-
-
-  function checkCooldown(operation: RecipientOperation) {
-    const now = Date.now();
-    const cooldown = cooldowns.get(operation);
     if (cooldown && cooldown.until > now) {
-      throw new RecipientProviderUnavailable(operation, "http", {
+      throw new RecipientProviderUnavailable("http", {
         status: 429, retryAfter: Math.ceil((cooldown.until - now) / 1000), returnedJson: cooldown.returnedJson,
       });
     }
-  }
-
-  async function read(path: "/bank" | "/bank/resolve", query: Record<string, string>) {
-    const url = new URL(path, origin);
-    url.search = new URLSearchParams(query).toString();
-    const operation = path === "/bank" ? "list" : "resolve";
-    checkCooldown(operation);
+    const url = new URL(resolveUrl);
+    url.search = new URLSearchParams({ account_number: accountNumber, bank_code: code }).toString();
     try {
-      return await request(url, { headers, redirect: "error", signal: AbortSignal.timeout(operation === "resolve" ? 18_000 : 10_000) });
+      return await request(url, { headers, redirect: "error", signal: AbortSignal.timeout(18_000) });
     } catch (error) {
-      throw new RecipientProviderUnavailable(operation, error instanceof Error && error.name === "TimeoutError" ? "timeout" : "network");
+      throw new RecipientProviderUnavailable(error instanceof Error && error.name === "TimeoutError" ? "timeout" : "network");
     }
   }
 
-  async function supportedBanks() {
-    const response = await read("/bank", { country: "nigeria", currency: "NGN", type: "nuban", perPage: "100" });
-    checkResponse(response, "list");
-    const result = bankResponse.safeParse(await response.json().catch(() => undefined));
-    if (!result.success) throw new RecipientProviderUnavailable("list", "response");
-    return result.data.data.filter((bank) => bank.active && verifiedBankCodes.has(bank.code));
-  }
-
   return {
-    async banks() {
-      return (await supportedBanks()).map(({ code, name }) => ({ code, name }));
-    },
-    async resolve(code, accountNumber) {
-      if (!verifiedBankCodes.has(code)) return null;
-      checkCooldown("resolve");
-      const bank = (await supportedBanks()).find((candidate) => candidate.code === code);
-      if (!bank) return null;
-      const response = await read("/bank/resolve", { bank_code: code, account_number: accountNumber });
+    async banks() { return [bank]; },
+    async resolve(bankCode, accountNumber) {
+      if (bankCode !== code) return null;
+      const response = await lookup(accountNumber);
       if ([400, 404, 422].includes(response.status)) return null;
-      checkResponse(response, "resolve");
+      if (!response.ok) {
+        const returnedJson = Boolean(response.headers.get("content-type")?.includes("application/json"));
+        const now = Date.now();
+        const retryAfter = response.status === 429 ? retryDelay(response.headers, now) : undefined;
+        if (retryAfter) cooldown = { until: now + retryAfter * 1000, returnedJson };
+        throw new RecipientProviderUnavailable("http", { status: response.status, returnedJson, retryAfter });
+      }
       const parsed = resolveResponse.safeParse(await response.json().catch(() => undefined));
-      if (!parsed.success) throw new RecipientProviderUnavailable("resolve", "response");
+      if (!parsed.success) throw new RecipientProviderUnavailable("response");
       const result = parsed.data.data;
-      if (result.account_number !== accountNumber || result.bank_id !== bank.id) return null;
-      return { bank: { code: bank.code, name: bank.name }, accountNumber, accountName: result.account_name };
+      if (result.account_number !== accountNumber || result.bank_id !== id) return null;
+      return { bank, accountNumber, accountName: result.account_name };
     },
   };
 }

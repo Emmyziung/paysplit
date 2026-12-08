@@ -23,7 +23,7 @@ import { createSplitRuleReviews } from "../src/modules/split-rules/split-rule-re
 import { createSplitRulesService } from "../src/modules/split-rules/split-rules.service.ts";
 
 export const fixturePassword = "PaySplit1!";
-const bank = { code: "057", name: "Zenith Bank" };
+const bank = { code: "001", name: "Paystack Test Bank" };
 export const fixtureRecipients: RecipientProvider = {
   async banks() { return [bank]; },
   async resolve(code, accountNumber) {
@@ -85,7 +85,7 @@ export function configurationFixture() {
       return response.body as { id: string; revision: number };
     },
     async lookup(credential: string, accountNumber = "0001000042") {
-      return (await call("post", destinationPaths.lookup, credential).send({ bankCode: "057", accountNumber }).expect(200)).body as
+      return (await call("post", destinationPaths.lookup, credential).send({ bankCode: "001", accountNumber }).expect(200)).body as
         { lookupId: string; accountName: string; maskedAccountNumber: string };
     },
     async beneficiary(credential: string) {

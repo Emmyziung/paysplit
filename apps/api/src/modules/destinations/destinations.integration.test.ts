@@ -119,7 +119,7 @@ describe("Beneficiary lookup and bank review", () => {
     expect(atRest.encryptedAccount).not.toContain("Sandbox Recipient");
     await fixture.call("post", path, credential).send(payload).expect(409);
     await fixture.call("post", destinationPaths.lookup, credential)
-      .send({ bankCode: "057", accountNumber: "0001009999" }).expect(422);
+      .send({ bankCode: "001", accountNumber: "0001009999" }).expect(422);
   });
 
   it("rolls back both archives when the audit write fails", async () => {
@@ -154,7 +154,9 @@ describe("Beneficiary lookup and bank review", () => {
     expect((await fixture.call("get", ruleRoute, credential).expect(200)).body.status).toBe("active");
     const changed = await fixture.call("post", bankConfirm, credential).send(confirm).expect(200);
     expect(changed.body).toMatchObject({ maskedAccountNumber: "******0043", linkedRule: { status: "paused" } });
-    expect((await fixture.call("post", bankConfirm, credential).send(confirm).expect(200)).body).toEqual(changed.body);
+    const replay = await fixture.call("post", bankConfirm, credential).send(confirm);
+    expect({ status: replay.status, code: replay.body.code }).toEqual({ status: 200, code: undefined });
+    expect(replay.body).toEqual(changed.body);
     const recipients = await fixture.db.recipientRevision.findMany({ where: { destinationId: beneficiary.id }, orderBy: { number: "asc" } });
     expect(recipients.map(({ maskedAccountNumber }) => maskedAccountNumber)).toEqual(["******0042", "******0043"]);
   });

@@ -38,7 +38,7 @@ export function CustomerShell({ page, children }: { page: "dashboard" | "onboard
       {financial && <nav aria-label="Mobile navigation" className={styles.mobileNavigation}>
         {mobileDestinations.map(({ page: item, href, icon, label }) => (
           <Link key={item} href={href} aria-current={page === item ? "page" : undefined} className={styles.mobileTab}>
-            <Image src={`/customer/navigation/${icon}${page === item ? "-active" : ""}.png`} alt="" width={24} height={24} />
+            <Image src={`/customer/navigation/${icon}${page === item ? "-active" : ""}.png`} alt="" width={24} height={24} unoptimized />
             <span>{label}</span>
           </Link>
         ))}

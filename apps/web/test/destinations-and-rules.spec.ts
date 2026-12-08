@@ -96,7 +96,7 @@ test("reviews and confirms an external rule and pauses it when the Beneficiary b
   await page.goto("/beneficiaries/new");
   await page.getByLabel("Beneficiary name").fill("Family rent");
   await page.getByLabel("Category").selectOption("Family");
-  await page.getByLabel("Bank", { exact: true }).selectOption("057");
+  await page.getByLabel("Bank", { exact: true }).selectOption("001");
   await page.getByLabel("Account number", { exact: true }).fill("0001000042");
   await page.getByRole("button", { name: "Look up account" }).click();
   await expect(page.getByRole("status")).toContainText("Sandbox Recipient");
@@ -155,7 +155,7 @@ test("reviews and confirms an external rule and pauses it when the Beneficiary b
   await page.getByRole("link", { name: "View Beneficiary Family rent" }).click();
   await expect(page.getByText("******0042", { exact: true })).toBeVisible();
   await page.getByRole("link", { name: "Change bank account" }).click();
-  await page.getByLabel("Bank", { exact: true }).selectOption("057");
+  await page.getByLabel("Bank", { exact: true }).selectOption("001");
   await page.getByLabel("Account number", { exact: true }).fill("0001000043");
   await page.getByRole("button", { name: "Look up account" }).click();
   await page.getByRole("button", { name: "Review bank change" }).click();
