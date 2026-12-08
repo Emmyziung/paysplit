@@ -279,7 +279,10 @@ describe("Module 1 sandbox boundaries", () => {
     check.findUnique.mockResolvedValueOnce({ kind: "didit:nin" });
     const fetchProvider = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(Response.json({
       session_id: id, vendor_data: handle, status: "Approved", workflow_id: "workflow-nigeria-fixture",
-      id_verifications: [{ ...ninIdentity, full_name: "Private fixture", identification_number: "00000000000" }],
+      id_verifications: [{
+        ...ninIdentity, full_name: "Private fixture", identification_number: "00000000000",
+        id_lookup: { ...ninIdentity.id_lookup, comparison: [{ field: "national_identification_number", provided: "00000000000" }] },
+      }],
       liveness_checks: [{ status: "In Progress", video_url: "https://example.com/private-video" }],
     }));
     try {
@@ -292,6 +295,7 @@ describe("Module 1 sandbox boundaries", () => {
         },
         evidence: {
           livenessRecorded: true, registrySourceRecorded: true, bvnRegistryNamed: false, ninRegistryNamed: true,
+          bvnIdentifierNamed: false, ninIdentifierNamed: true,
         },
       });
     } finally {

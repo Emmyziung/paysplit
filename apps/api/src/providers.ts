@@ -238,7 +238,17 @@ export function registerProviderChecks(router: Router, db: ProbeDatabase, env: N
     const identityCheck = check.extend({
       issuing_state: z.string().nullish(),
       verification_method: z.string().nullish(),
-      id_lookup: z.object({ source: z.string().nullish(), outcome: z.string().nullish() }).nullish(),
+      document_type: z.string().nullish().catch(undefined),
+      identifier_type: z.string().nullish().catch(undefined),
+      id_lookup: z.object({
+        source: z.string().nullish(),
+        outcome: z.string().nullish(),
+        identifier_type: z.string().nullish().catch(undefined),
+        comparison: z.array(z.object({
+          field: z.string().nullish(),
+          label: z.string().nullish(),
+        })).nullish().catch(undefined),
+      }).nullish(),
     });
     const decision = await callProvider(
       `https://verification.didit.me/v3/session/${id}/decision/`, { "x-api-key": apiKey },
@@ -255,6 +265,9 @@ export function registerProviderChecks(router: Router, db: ProbeDatabase, env: N
     const isBvnSource = /\b(?:NIBSS|BVN)\b/i.test(source);
     const isNinSource = /\b(?:NIMC|NIN)\b/i.test(source);
     const matchesRegistry = path.data === "bvn" ? isBvnSource && !isNinSource : isNinSource && !isBvnSource;
+    const identifierLabels = [identity?.document_type, identity?.identifier_type, identity?.id_lookup?.identifier_type,
+      ...(identity?.id_lookup?.comparison ?? []).flatMap(({ field, label }) => [field, label]),
+    ].map((label) => label?.trim().replaceAll("_", " ").toUpperCase());
     const checks = {
       workflowMatches: decision.workflow_id === workflow,
       sessionCurrent: !decision.expires_at || Date.parse(decision.expires_at) > Date.now(),
@@ -278,6 +291,8 @@ export function registerProviderChecks(router: Router, db: ProbeDatabase, env: N
           registrySourceRecorded: Boolean(source),
           bvnRegistryNamed: isBvnSource,
           ninRegistryNamed: isNinSource,
+          bvnIdentifierNamed: identifierLabels.some((label) => label === "BVN" || label === "BANK VERIFICATION NUMBER"),
+          ninIdentifierNamed: identifierLabels.some((label) => label === "NIN" || label === "NATIONAL IDENTIFICATION NUMBER"),
         },
       } : {}),
     });
