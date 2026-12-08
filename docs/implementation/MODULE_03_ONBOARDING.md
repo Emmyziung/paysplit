@@ -1,6 +1,6 @@
 # Module 3 — Profile, KYC, and financial eligibility
 
-**In progress.** Implement FR-02 through FR-06. [Execution plan](../delivery/FULL_STACK_EXECUTION_PLAN.md#module-3--profile-kyc-and-financial-eligibility)
+**Complete.** Implemented and verified the Module 3 scope of FR-02 through FR-06. [Execution plan](../delivery/FULL_STACK_EXECUTION_PLAN.md#module-3--profile-kyc-and-financial-eligibility)
 
 ## 1. Scope and decisions
 
@@ -27,6 +27,8 @@
 - Didit returned HTTP 201 for new sandbox sessions in all three configured markets and HTTP 200 for decision readback.
 - Vercel and Render served the onboarding release at `86f7a63`. The deployed US QA user registered, confirmed email, saved a profile, and opened the Didit capture session. The new reader recognized Module 1’s completed BVN, NIN, and Argentina approvals. The historical records confirm provider compatibility; the new hosted attempts establish the Module 3 journey.
 - Didit sent genuine signed callbacks for an official sandbox pending-review simulation and then a declined simulation against the US QA session. The scheduled job fetched both decisions without a user refresh. The deployed API returned all restricted capabilities disabled and draft configuration allowed while the session was rejected.
-- The new hosted BVN, NIN, and Argentina passport captures all reached approval in Didit and PaySplit. The authenticated onboarding API enabled salary collection and payouts for the two Nigerian accounts and kept both disabled for the Argentina account.
-- The US workflow stored its passport enable flag as a boolean. The Didit workflow now uses the numeric flag. The replacement hosted link reached the passport camera prompt in a mobile browser check. The link is in the ignored local QA handoff. US capture and approval readback remain open.
+- The new hosted BVN, NIN, and Argentina passport captures all reached approval in Didit and PaySplit. The authenticated onboarding API granted eligibility for salary account provisioning and payouts to the two Nigerian accounts and kept both restricted for the Argentina account.
+- The US workflow stored its passport enable flag as a boolean. After the switch to the documented numeric flag, the replacement hosted session reached passport capture and Didit approved the US passport and liveness. PaySplit recorded the matching approval. The authenticated API allowed draft configuration and kept salary account provisioning, rule activation, split execution, payouts, and Wallet returns disabled for the US account. [Didit workflow configuration](https://docs.didit.me/management-api/workflows/create#basic-kyc-workflow)
+- All four current attempts had approval timestamps and server-side decision audit entries. The deployed US dashboard and onboarding pages showed approval at 390 px, and the dashboard showed that salary accounts and transfers were unavailable for the US.
 - GitHub Actions exposed a clean-install permission gap. The runtime role could not insert webhook receipts because the grants on the older sandbox tables had been provisioned outside Prisma. The additive migration `20261208000300_sandbox_runtime_callbacks` makes those grants repeatable. All 10 integration tests passed after applying every migration to a fresh isolated PostgreSQL 17 database with the restricted role.
+- On December 8, 2026, the full GitHub Actions checkpoint at `c4ee63e` passed lint, builds, unit and contract tests, PostgreSQL migrations and integration tests, and the Playwright suite. [GitHub Actions run](https://github.com/Emmyziung/paysplit/actions/runs/48130497604)

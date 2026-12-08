@@ -50,9 +50,11 @@ Use each **Done when** gate to verify what works, what is rejected, and what rec
 
 **Goal** — Let users verify their identity and show what they can do at each stage.
 
-- [ ] **Backend** — Save profile and country. Connect Nigeria’s BVN-or-NIN flow with liveness and the provider-defined flows for supported international countries.
-- [ ] **Backend** — Verify outcomes server-side. Derive financial capabilities from current verification status and market support.
-- [ ] **Frontend** — Connect profile setup, KYC handoff, progress, retry guidance, and the unverified dashboard.
+- [x] **Backend** — Save profile and country. Connect Nigeria’s BVN-or-NIN flow with liveness and the provider-defined flows for supported international countries.
+- [x] **Backend** — Verify outcomes server-side. Derive financial capabilities from current verification status and market support.
+- [x] **Frontend** — Connect profile setup, KYC handoff, progress, retry guidance, and the unverified dashboard.
+
+[Module 3 verification and hosted setup](../implementation/MODULE_03_ONBOARDING.md)
 
 **Done when** — A user can resume verification and see the correct outcome. Pending, rejected, or revoked verification cannot enable restricted actions. The onboarding checkpoint suite passes.
 
