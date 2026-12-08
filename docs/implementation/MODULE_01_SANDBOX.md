@@ -1,6 +1,6 @@
 # Module 1 — Sandbox and hosting
 
-**Status** — Hosting, scheduled recovery, the Paystack sandbox payment checks, the Render Brevo notification, the Render Sentry event, and the Supabase link-based Auth checks passed. The sandbox code-entry reset path, successful Didit captures, Vercel event confirmation in Sentry, and cleanup remain open.
+**Status** — Hosting, scheduled recovery, the Paystack sandbox payment checks, the Render Brevo notification, Sentry from both deployments, and the Supabase link-based Auth checks passed. Didit approval readback, the deferred six-digit Auth check, and cleanup remain open.
 
 Module 1 proves the free sandbox integrations before the product flows depend on them. Use provider fixtures, controlled test inboxes, and simulated money. The [execution plan](../delivery/FULL_STACK_EXECUTION_PLAN.md#module-1--prove-the-sandbox-and-hosting) defines the completion gate.
 
@@ -31,7 +31,8 @@ Module 1 proves the free sandbox integrations before the product flows depend on
 ## 1.5 — Scheduled recovery and errors
 
 - [x] Prove Supabase Cron can trigger Render after it goes idle. Verify catch-up after an interrupted run and a single durable outcome if a trigger repeats.
-- [ ] Confirm a synthetic, redacted error reaches Sentry from both deployed apps. Record the free-plan limits and remove one-off schedules and test controls after the checks.
+- [x] Confirm a synthetic, redacted error reaches Sentry from both deployed apps and record the free-plan limits.
+- [ ] Remove temporary test controls after the checks. The one-off schedules were removed after their verification runs.
 
 ## Implementation and evidence
 
@@ -306,3 +307,9 @@ The owner reported that the dashboard's built-in transfer simulator says it is c
 - Brevo's signup email contained a confirmation link. Supabase showed the intended test account as confirmed. Vercel signed it in with a Secure, HttpOnly, SameSite=Lax cookie. After sign-out, resubmitting the previous cookie showed the account as signed out.
 - Requested a password reset through Vercel at 09:54 Lagos time. Brevo confirmed delivery of the recovery email. Supabase verified the link for the test account and accepted the replacement password over HTTPS. Reuse returned HTTP 403 with `otp_expired` and no session. Vercel rejected the former password, accepted the new password, and denied the previous session after sign-out. The password change was completed through Supabase Auth using the delivered link. The PaySplit sandbox code-entry form still requires a code template for a successful end-to-end run. [Supabase password reset](https://supabase.com/docs/guides/auth/passwords)
 - Vercel sent the fixed synthetic Sentry event `e7a6b9c9897241ab8ba0d2dc3339f435`. Confirmation in the `paysplit-web` Issues view is pending.
+
+### Didit capture readback and web Sentry confirmation · 2026-12-08
+
+- The owner confirmed receiving the Vercel event in Sentry, completing the two-deployment monitoring check.
+- Render read back both submitted Nigerian sessions with provider status `Approved` and PaySplit eligibility `approved: false`. The original captures are available for reconciliation. The local sandbox key returned HTTP 401 on the direct Didit decision request, so the exact eligibility check that failed is still unverified.
+- The owner reported that the international passport photo was rejected during capture. Render read back `Not Started` with `approved: false`, so no international liveness outcome reached PaySplit. The published Didit Sandbox flow offers a built-in Argentina passport specimen below the upload component. [Didit sample documents](https://docs.didit.me/integration/sandbox-testing#the-sample-documents)
