@@ -15,6 +15,12 @@ PaySplit is the Talent Nation Full Stack Engineer assessment.
 - Apply the engineering and OWASP guidance to the required flows. If a supporting plan proposes work beyond the assessment, keep that work out of the module until the owner approves it.
 - Ask about scope gaps or conflicts and continue work on confirmed requirements.
 
+## Progress and status answers
+
+- Answer the immediate question first and connect it to the active goal. When asked what remains, list only unfinished items within the current module.
+- When the owner points out that a listed item has already passed, give a clear verdict. Correct the list if the evidence is sufficient. If a check is still open, state the exact missing proof and the action needed to close it.
+- Separate sandbox capability checks from product implementation in later modules. Keep status updates concise and skip recaps the owner already has.
+
 ## Implementation records
 
 - When a module starts, create a Markdown implementation record for it under `docs/implementation/` and link it from the documentation index. Update the record alongside the work so the project owner can follow each change as it lands.
