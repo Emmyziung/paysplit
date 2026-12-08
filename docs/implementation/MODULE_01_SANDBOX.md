@@ -10,7 +10,7 @@
 - **Render** runs the Express API with a restricted `DATABASE_URL`, the same `BFF_TOKEN` as Vercel, and a separate `CRON_TOKEN`. [API health check](https://paysplit-sandbox-api.onrender.com/healthz) · [Render Blueprint](../../render.yaml)
 - **Supabase** hosts the `sandbox` schema that Prisma uses. The migration and runtime connections are separate. The runtime verifies PostgreSQL TLS using the bundled Supabase CA. [Schema](../../apps/api/prisma/schema.prisma) · [Database configuration](../../apps/api/src/database-config.ts)
 
-The repo targets Node 24 and pins pnpm in `package.json`. Local verification on this Mac used Node 22.23.2. [Local setup for the API, web app, and tests](../../README.md#run-the-sandbox-checks-locally)
+The repo targets Node 24 and pins pnpm in `package.json`. Local verification on this Mac used Node 22.23.2. [Local setup for the API and web app](../../README.md#start-paysplit-locally)
 
 ### What passed
 
