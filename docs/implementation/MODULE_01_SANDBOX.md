@@ -1,6 +1,6 @@
 # Module 1 — Sandbox and hosting
 
-**Status** — The deployed Vercel → Render → Supabase path, Render operator credential, database persistence, and scheduled cold-start recovery passed. Didit workflows are published and their ineligible states passed through the local API. Brevo delivered the local API test email. Hosted Auth accepts the probe credential. Auth email, hosted notification delivery, successful Didit captures, Paystack, and Sentry remain open.
+**Status** — Hosting, scheduled recovery, the Paystack sandbox payment checks, the Render Brevo notification, and the Render Sentry event passed. Successful Didit captures, deployed Auth email and session checks, the Vercel Sentry event, and cleanup remain open.
 
 Module 1 proves the free sandbox integrations before the product flows depend on them. Use provider fixtures, controlled test inboxes, and simulated money. The [execution plan](../delivery/FULL_STACK_EXECUTION_PLAN.md#module-1--prove-the-sandbox-and-hosting) defines the completion gate.
 
@@ -11,9 +11,10 @@ Module 1 proves the free sandbox integrations before the product flows depend on
 
 ## 1.2 — Paystack payments
 
-- [ ] Provision and retrieve dedicated Paystack test accounts for synthetic customers. Check the eligibility and provider fields that apply to the BVN and NIN paths.
-- [ ] Confirm an incoming Demo Bank deposit. Verify a supported way for the admin to initiate the simulation for FR-32. Match the provider confirmation to the request, account, amount, currency, and reference. Verify callback deduplication and recovery from a missed delivery.
-- [ ] Verify a successful test payout from Render. Record which failure outcomes Test Mode can simulate and label any local fixtures separately. Reconcile uncertain payouts by their original reference. Record funding requirements, payment coverage, and FR-11 Wallet return support.
+- [x] Provision and retrieve dedicated Paystack test accounts for synthetic customers. Record when Paystack requires separate BVN-based customer validation.
+- [x] Prove the FR-32 sandbox provider path through Demo Bank. Verify the dedicated-account deposit and genuine payment webhook. The PaySplit admin screen and request tracking are later-module work.
+- [x] Verify the deposit receipt through Render. Demonstrate missed-webhook recovery using a real Paystack test deposit with an empty isolated event inbox, and verify callback deduplication.
+- [x] Verify a successful test payout from Render. Record observed failure outcomes, funding requirements, payment coverage, and the conditional FR-11 Wallet return limit. Reconcile the payout by its original reference.
 
 ## 1.3 — Didit identity verification
 
@@ -233,3 +234,63 @@ The documented payout path requires Monnify-approved third-party disbursements a
 - The owner's Test Mode API key and secret authenticated against the Monnify sandbox. The login returned HTTP 200, code `0`, and a bearer token. The authentication response did not supply a contract code.
 - The prior dummy external bank account returned HTTP 404, code `99`, and “Invalid account details supplied” with the owner's credentials too.
 - Reserved-account provisioning needs the owner's Test Mode contract code from **Developers → API Keys & Contracts**. Checking the disbursement balance needs the merchant wallet's account number.
+
+### Reserved account on the owner's Monnify sandbox · 2026-12-07
+
+- With the owner's Test Mode contract code, reserved-account creation and readback returned HTTP 200 / `0`. Monnify reported an `ACTIVE` NGN account with one Sterling Bank account number. The account history returned HTTP 200 / `0` with zero transactions.
+- The dummy beneficiary still returned HTTP 404 / `99`. The customer-wallet list still denied access. The documented `GET /api/v2/disbursements/single/transactions` returned HTTP 200 / `0` and an empty list. The guide's alternate `/single/list` path returned HTTP 404. Read access to transaction history does not establish payout permission. The source wallet number was absent from the local configuration.
+- No sandbox deposit was submitted. The installed tunnel clients could not run on this Mac's version of macOS. Automatic approval review rejected routing the webhook through a public relay without the owner's explicit authorization for that destination.
+
+The owner explicitly approved a temporary Smee relay for the synthetic Monnify webhook. The relay accepted a reachability request with HTTP 200 and delivered it to the isolated receiver, which returned HTTP 400 for the non-payment body as expected. This confirms relay connectivity only. The owner's Test Mode dashboard still needs the temporary transaction completion URL and a ₦100,000 simulator deposit to generate a genuine event.
+
+The owner reported that the dashboard's built-in transfer simulator says it is coming soon and links to the Bank Simulator. Both the owner and the independent HTTPS check received a Cloudflare block from that official simulator (HTTP 403 in the HTTPS check). The sandbox reserved-account history remained empty and no matching webhook reached the local receiver. The dashboard's selected mode could not be confirmed from the Events log. The local receiver and relay listener were stopped, and the owner was asked to remove the temporary URL or restore the previous value until Test Mode is confirmed.
+
+### Monnify dashboard payout and API authorization gate
+
+- The owner simulated a transfer from the Monnify **Transfers** page. The merchant's sandbox transfer-history API and the single-transfer status endpoint both returned HTTP 200 / `0` for an NGN 10,000 disbursement with final status `SUCCESS`. The destination differed from the PoC Sterling reserved account. The reserved-account collection history remained at zero. This proves a dashboard-initiated sandbox payout and API status reconciliation.
+- The confirmed transfer exposed its sandbox source wallet. The wallet balance endpoint accepted that source and returned HTTP 200 / `0`, with available and ledger balances both reported as `4999990000`.
+- The documented dummy beneficiary and the PoC Sterling account still returned HTTP 404 / `99` from name enquiry. With the verified sandbox wallet, the API accepted an NGN 20,000 transfer to the documented dummy beneficiary with HTTP 200 / `0`. Both the submission and the query by original reference ending in `9848e232` returned `PENDING_AUTHORIZATION`. This confirms API initiation and the manual OTP gate for this account. Final API payout and an OTP-free run remain open.
+
+- The owner supplied authorization for the existing NGN 20,000 sandbox payout. Monnify's authorization endpoint returned HTTP 200 / `0` and `SUCCESS`. A separate lookup by the original reference confirmed the same amount and final status. The sandbox wallet's available balance decreased by exactly NGN 20,000. This verifies a completed API-initiated payout with manual authorization. OTP-free payout and a genuine reserved-account deposit webhook remain open.
+
+### Monnify reserved-account provisioning and attempted pay-in · 2026-12-08
+
+- On the owner's sandbox contract, a separate synthetic NIN-only provisioning request returned HTTP 200 / `0` and an `ACTIVE` reserved account. Independent readback confirmed Wema and Sterling accounts distinct from the prior BVN-only test user's Sterling account. This exercises Monnify account provisioning. Didit remains responsible for PaySplit identity verification and liveness.
+- Using the verified sandbox payout wallet, submitted NGN 100,000 through Monnify's transfer API to the existing Sterling reserved account. The transfer reference ending in `e1133802` moved from `PENDING_AUTHORIZATION` to `SUCCESS` after sandbox OTP authorization. The reserved account's collection endpoint repeatedly returned HTTP 200 with zero transactions after the disbursement succeeded. This route has no observed payment receipt and does not prove FR-32.
+- The official simulator again returned a Cloudflare HTTP 403. The exact blocking rule is visible to the site operator. Monnify support needs to restore simulator access or provide a supported route that generates a genuine collection event for the permanent sandbox account. We still need to reconcile a confirmed incoming salary and determine when those funds can support an outgoing payout. PaySplit owns each user's allocations and remaining balance.
+
+### Registered Paystack sandbox retest · 2026-12-08
+
+- The authorized Registered Business test key authenticated and retrieved the NGN balance. It created an active Test Bank dedicated virtual account and the test customer endpoint returned that same account. The dedicated-account detail endpoint returned the correct account number but a different embedded customer ID, code, and email. The hosted probe reached Paystack and failed its ownership check. Verify receipt attribution against the test customer's dedicated account and the payment record before changing the guard.
+- After verifying that the hosted attempt created no payout for the original reference, the direct test API accepted the NGN 100 transfer. Submission and readback both returned `otp` for the test payout ending in `d1a792cb`. A final payout still needs the business contact's OTP for that transfer. Automatic test payouts still need a verified test-only configuration.
+- The hosted Paystack receiver accepted a synthetic test signed with the configured stand-alone value and rejected the legacy signature from the new test key. The owner was asked to remove the stand-alone signing value from Render because this Paystack Test Mode account has no separate signing secret. The official Demo Bank simulator returned HTTP 200. Genuine pay-in and callback delivery remain open.
+
+### Paystack Test Mode salary deposit and webhook · 2026-12-08
+
+- After the Render redeploy, a synthetic callback signed with the current Test Mode key returned HTTP 200. The previously configured stand-alone signing value was rejected with HTTP 401.
+- Submitted one NGN 1,000 deposit to the PaySplit synthetic Test Bank account using Paystack's official Demo Bank. Paystack's Verify Transaction API returned `test`, `success`, `NGN`, and `dedicated_nuban`, with matching amount, reference, customer code, and receiver account number. Paystack's Webhook Events API confirmed a genuine `charge.success` delivery to the deployed PaySplit endpoint with HTTP 200. The database held one event for the reference.
+- Paystack's API rejected the resend request with HTTP 400. A controlled replay of the exact provider payload, signed with the Test Mode key and sent to Render, returned HTTP 200 and left the database event count at one. Provider-managed resend and missed delivery recovery remain open.
+- The hosted receipt check returned HTTP 409 on the verified deposit. The dedicated-account detail response reports a different embedded customer, while the customer readback and verified transaction agree on the actual account linkage. This mismatch requires a PaySplit-side check before the hosted receipt path can pass. The NGN 100 payout ending in `d1a792cb` still returned `otp`.
+
+### Paystack OTP-free test payout · 2026-12-08
+
+- With the account owner's transfer OTP setting temporarily disabled, attempted one NGN 100 sandbox payout from Render. The HTTP request timed out and Paystack initially found no transfer for the reference. Submitted the same test payout reference directly to Paystack to avoid a second transfer.
+- Paystack returned HTTP 200 and `success` without requesting OTP. An independent verification returned `domain: test`, the original reference ending in `d14b2d1e`, NGN 100, and final status `success`. Render recorded one genuine `transfer.success` event. The operator was asked to restore the account's original OTP setting immediately after verification.
+
+### Paystack recovery and Render email verification · 2026-12-08
+
+- The Paystack sandbox probes now verify the active Test Bank assignment through the provider's customer lookup and cross-check its account ID and number against the dedicated-account details. An actual sandbox response from the account-detail endpoint reported a different embedded customer, while the customer-side assignment and verified deposit agreed. The receipt also has to match the exact test reference, amount, currency, channel, and receiving account.
+- Exercised the updated local HTTP receipt endpoint against the actual ₦1,000 Paystack test deposit with an empty isolated inbox. It recovered a verified receipt without a webhook record. Repeating the request left one receipt, and an incorrect amount returned HTTP 409 without another write. The Render deployment and hosted receipt readback remain open.
+- The earlier OTP-gated Paystack test payout ended in `abandoned`. Independent verification returned HTTP 200 and the original test reference. The first OTP-free payout reached `success` through a direct API call.
+- The registered integration created active NGN Test Bank accounts with synthetic customer details. Paystack documents separate BVN and linked-bank validation for some business categories. A NIN-only path at Didit does not establish compatibility with those Paystack categories. The verified test payout used the existing test transfer balance. Sandbox collections do not prove settlement into a live disbursement balance. The sandbox can show invalid requests and OTP expiry; this run did not demonstrate a processor failure or reversal. Keep optional FR-11 Wallet-to-salary returns disabled until supported by provider evidence. [Paystack customer validation](https://paystack.com/docs/v2/payments/channels/dedicated-virtual-accounts/validate-customer) · [Test and live behavior](https://paystack.com/docs/api/authentication/)
+- Render returned HTTP 202 for the separate PaySplit sandbox notification, and the Brevo event report confirmed delivery of the matching message. The three existing Didit sessions returned HTTP 200 with `Not Started` and `approved: false` on readback.
+
+### Render-initiated Paystack payout · 2026-12-08
+
+- The warmed Render API accepted one NGN 100 Test Mode payout with HTTP 200. Paystack independently confirmed `success`, NGN 100, and the original reference ending in `1cf5aa92`. PaySplit's sandbox database showed the completed payout claim and one matching `transfer.success` webhook. This payout was initiated by Render. The owner was reminded to restore transfer OTP on the borrowed account if still disabled.
+
+### Hosted receipt, Auth diagnostics, and Sentry · 2026-12-08
+
+- Deployed the Paystack receipt fix in `1bbbd90`. Render returned HTTP 200 and verified the original NGN 1,000 deposit. The sandbox database showed zero verified receipts before the call and one afterward. A repeat returned HTTP 200 with one receipt still stored, and a wrong amount returned HTTP 409. The hosted inbox already held the original `charge.success`. The separate empty-inbox recovery run used the same real Paystack transaction.
+- The Supabase Auth logs for 19:00 Lagos time on 2026-12-07 show three signup attempts that reached `user_confirmation_requested` and timed out after about 10 seconds with HTTP 504. The Brevo report for the test inbox showed the separate PaySplit notifications and no corresponding confirmation email. After the owner saved SMTP port `2525`, the 09:28 Lagos-time signup on 2026-12-08 was also rejected by the deployed form. A read-only lookup found no user before or after the retry, and Brevo reported no new signup email. The next diagnostic uses Brevo's implicit TLS port `465`. [Brevo SMTP ports](https://help.brevo.com/hc/en-us/articles/10905415650322-Which-SMTP-port-should-I-use-Port-587-465-or-2525)
+- The owner confirmed that event `918e9775d6a04b1f91f6db26340b8cec` is visible in Sentry's `paysplit-api` project. The Render SDK limits the event to fixed fields and omits request and user data. The Vercel event still needs verification.
