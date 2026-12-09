@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { resolve } from "node:path";
-import AxeBuilder from "@axe-core/playwright";
 import { expect as browserExpect, test, type Page } from "@playwright/test";
+import { accessibilityViolations } from "./accessibility";
 
 const password = "PaySplit1!";
 const expect = browserExpect.configure({ timeout: 15_000 });
@@ -68,8 +68,7 @@ test("an email-verified customer can save, edit and remove a Wallet at mobile wi
   await capture(page, "wallet-detail-desktop");
   await page.setViewportSize({ width: 320, height: 800 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
-  const axe = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
-  expect(axe.violations).toEqual([]);
+  expect(await accessibilityViolations(page)).toEqual([]);
 
   await page.getByRole("link", { name: "Back to Wallets" }).click();
   const carousel = page.getByRole("list", { name: "Wallets" });

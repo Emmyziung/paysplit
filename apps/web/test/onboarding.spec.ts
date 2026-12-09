@@ -1,4 +1,4 @@
-import AxeBuilder from "@axe-core/playwright";
+import { accessibilityViolations } from "./accessibility";
 import { expect, test } from "@playwright/test";
 import { createHash, randomUUID } from "node:crypto";
 
@@ -28,8 +28,7 @@ test("saves and resumes onboarding across Didit, verifies server status and reta
 
   await page.setViewportSize({ width: 320, height: 760 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
-  const axe = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
-  expect(axe.violations).toEqual([]);
+  expect(await accessibilityViolations(page)).toEqual([]);
 
   await page.getByLabel("Country", { exact: true }).selectOption("US");
   await page.getByLabel("Mobile phone number").fill("+2348023456789");

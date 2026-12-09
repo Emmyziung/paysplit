@@ -44,9 +44,7 @@
 
 @layer components {
   .primary-action {
-    --label-shadow: rgb(16 46 64 / 70%);
     background-color: var(--color-primary);
     color: var(--color-primary-foreground);
-    text-shadow: 0 -1px var(--label-shadow), -1px 0 var(--label-shadow), 1px 0 var(--label-shadow), 0 1px var(--label-shadow);
   }
 }

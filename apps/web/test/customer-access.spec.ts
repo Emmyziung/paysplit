@@ -1,6 +1,6 @@
-import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { createHash, randomUUID } from "node:crypto";
+import { accessibilityViolations } from "./accessibility";
 
 const password = "PaySplit1!";
 const newPassword = "NewPass2!";
@@ -103,14 +103,14 @@ test("auth screens reflow at 320px and retain keyboard access", async ({ page })
   const getStarted = page.getByRole("link", { name: "Get Started", exact: true });
   await expect(getStarted).toHaveCSS("background-color", "rgb(51, 167, 245)");
   await expect(getStarted).toHaveCSS("color", "rgb(255, 255, 255)");
+  await expect(getStarted).toHaveCSS("text-shadow", "none");
   await expect(getStarted.locator("img")).toHaveCount(0);
   for (const path of ["/sign-up", "/sign-in", "/verify-email", "/forgot-password", "/reset-password"]) {
     await page.goto(path);
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth);
     expect(overflow, path).toBe(false);
-    const axe = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
-    expect(axe.violations, path).toEqual([]);
+    expect(await accessibilityViolations(page), path).toEqual([]);
   }
   await page.goto("/sign-in");
   await page.keyboard.press("Tab");
