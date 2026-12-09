@@ -16,6 +16,8 @@ The repo targets Node 24 and pins pnpm in `package.json`. Local verification on 
 
 After a Render redeploy, Vercel displayed **Database round trip verified**. The database marker survived the redeploy, and the hosting route denied unauthenticated reads. [Web hosting check](../../apps/web/app/page.tsx) · [API routes](../../apps/api/src/app.ts)
 
+The public landing page streams independently of the hosting check. In a December 9 local production-build check, the landing content arrived in 139 ms and the deliberately delayed diagnostic arrived in 3.1 seconds.
+
 ## 1.2 Paystack payments
 
 ### Setup
