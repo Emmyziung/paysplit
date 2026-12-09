@@ -2,9 +2,15 @@ import "server-only";
 
 import { redirect } from "next/navigation";
 import { accountApi } from "./auth-api";
+import { salaryAccountApi } from "./salary-account-api";
 
-export async function requireCustomer() {
+export async function requireCustomer({ allowSalaryReview = false } = {}) {
   const result = await accountApi.readSession();
   if (result.status === "signed-out") redirect("/sign-in");
-  return result.status === "signed-in" ? result.session.customer : null;
+  if (result.status !== "signed-in") return null;
+  if (!allowSalaryReview) {
+    const salary = await salaryAccountApi.overview();
+    if (salary.status === "ok" && salary.value.monthReview) redirect("/salary-account/review");
+  }
+  return result.session.customer;
 }

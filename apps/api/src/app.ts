@@ -13,16 +13,26 @@ import { createOnboardingRouter } from "./modules/onboarding/onboarding.routes.t
 import type { OnboardingService } from "./modules/onboarding/onboarding.service.ts";
 import type { SplitRuleReviews } from "./modules/split-rules/split-rule-reviews.service.ts";
 import { createSplitRulesRouter, type SplitRulesService } from "./modules/split-rules/split-rules.routes.ts";
+import type { salaryProvisioning } from "./modules/salary/salary-account.service.ts";
+import type { salaryDeposits } from "./modules/salary/salary-deposits.service.ts";
+import type { salaryRepository } from "./modules/salary/salary.repository.ts";
+import { createSalaryRouter } from "./modules/salary/salary.routes.ts";
 import { requireToken, verifyPaystackSignature } from "./security.ts";
 
 const reference = z.string().regex(/^[a-zA-Z0-9_-]{1,100}$/);
 const paystackEvent = z.object({
   event: z.enum(["charge.success", "transfer.success", "transfer.failed", "transfer.reversed"]),
-  data: z.object({ reference, domain: z.literal("test").optional() }),
+  data: z.object({
+    reference, domain: z.literal("test").optional(),
+    channel: z.string().optional(), authorization: z.object({ channel: z.string().optional() }).nullish(), amount: z.int().positive().max(999_999_999_999_999).optional(),
+  }),
 });
 
 type AppOptions = {
   auth?: AuthService;
+  salary?: ReturnType<typeof salaryRepository>;
+  salaryProvisioning?: ReturnType<typeof salaryProvisioning>;
+  salaryDeposits?: ReturnType<typeof salaryDeposits>;
   onboarding?: OnboardingService;
   destinations?: DestinationsService;
   bankChanges?: BankChangesService;
@@ -67,6 +77,8 @@ export function createApp(db: Pick<PrismaClient, "check" | "providerEvent">, opt
   if (options.splitRules) app.use(createSplitRulesRouter(options.splitRules, options.auth, options.bffToken, options.ruleReviews));
   if (options.destinations) app.use(createDestinationsRouter(options.destinations, options.auth, options.bffToken, options.bankChanges));
 
+  if (options.salary) app.use(createSalaryRouter(options.salary, Boolean(options.salaryProvisioning), options.auth, options.bffToken));
+
   const callbackBody = express.raw({ type: "application/json", limit: "64kb", inflate: false });
   app.post("/webhooks/paystack", callbackBody, async (req, res) => {
     if (!Buffer.isBuffer(req.body) ||
@@ -83,10 +95,16 @@ export function createApp(db: Pick<PrismaClient, "check" | "providerEvent">, opt
     }
     const event = paystackEvent.safeParse(parseJson(req.body));
     if (event.success) {
-      await db.providerEvent.createMany({
-        data: { provider: "paystack", type: event.data.event, reference: event.data.data.reference },
-        skipDuplicates: true,
-      });
+      const { event: type, data } = event.data;
+      if (type === "charge.success" && options.salaryDeposits) {
+        if (data.domain === "test" && (data.channel === "dedicated_nuban" || data.authorization?.channel === "dedicated_nuban")) {
+          await options.salaryDeposits.enqueue(data.reference, data.amount ?? null);
+        }
+      } else {
+        await db.providerEvent.createMany({
+          data: { provider: "paystack", type, reference: data.reference }, skipDuplicates: true,
+        });
+      }
     }
     res.sendStatus(200);
   });
@@ -114,7 +132,9 @@ export function createApp(db: Pick<PrismaClient, "check" | "providerEvent">, opt
       data: { completedAt: new Date() },
     });
     const onboarding = options.onboarding ? { verificationChecks: await options.onboarding.recover() } : {};
-    res.json({ completed: result.count, instanceStartedAt, ...onboarding });
+    const salaryAccounts = await options.salaryProvisioning?.();
+    const salaryDeposits = await options.salaryDeposits?.recover();
+    res.json({ completed: result.count, instanceStartedAt, ...onboarding, salaryAccounts, salaryDeposits });
   });
 
   const onError: ErrorRequestHandler = (error: unknown, _req, res, _next) => {

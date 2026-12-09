@@ -48,7 +48,7 @@ export function CustomerShell({ page, children }: { page: "dashboard" | "onboard
   );
 }
 
-export function AccountUnavailable({ path }: { path: "/dashboard" | "/onboarding" | "/welcome" | "/wallets" | "/beneficiaries" | "/split-rules" }) {
+export function AccountUnavailable({ path }: { path: "/dashboard" | "/onboarding" | "/welcome" | "/wallets" | "/beneficiaries" | "/split-rules" | "/salary-account" | "/salary-account/review" }) {
   return (
     <main className="mx-auto max-w-lg px-5 py-12">
       <h1 className="text-2xl font-semibold">Account access is temporarily unavailable</h1>

@@ -1,0 +1,64 @@
+import { z } from "zod";
+import { resourceId } from "@paysplit/contracts/destinations";
+
+export const salaryMonth = z.string().regex(/^20\d{2}-(0[1-9]|1[0-2])$/);
+export const salaryDay = z.number().int().min(1).max(31);
+export const salaryAmountMinor = z.string().regex(/^[1-9]\d{0,14}$/);
+const balanceMinor = z.string().regex(/^\d+$/);
+
+export const salaryPreferences = z.strictObject({
+  expectedDay: salaryDay.nullable(),
+  expectedAmountMinor: salaryAmountMinor.nullable(),
+});
+
+export const salaryAccountDetails = z.object({
+  accountName: z.string().min(1).max(160),
+  accountNumber: z.string().regex(/^\d{10}$/),
+  bankName: z.string().min(1).max(160),
+});
+
+export const salaryDepositReview = z.discriminatedUnion("kind", [
+  z.strictObject({ kind: z.literal("classification"), isSalary: z.boolean() }),
+  z.strictObject({ kind: z.literal("month"), month: salaryMonth }),
+]);
+export const salaryDepositParams = z.object({ receiptId: resourceId });
+export const salaryOverviewQuery = z.strictObject({ after: resourceId.optional() });
+
+export const salaryDeposit = z.object({
+  id: resourceId,
+  reference: z.string().min(1).max(100),
+  amountMinor: salaryAmountMinor,
+  paidAt: z.iso.datetime(),
+  classification: z.enum(["unclassified", "not_salary", "salary"]),
+  suggestedSalary: z.boolean(),
+  selectedMonth: salaryMonth.nullable(),
+  splitQueued: z.boolean(),
+  monthChoices: z.array(salaryMonth).max(2),
+});
+
+export const salaryAccountView = z.object({
+  status: z.enum(["restricted", "pending", "active", "failed", "unavailable"]),
+  preferences: salaryPreferences,
+  currency: z.literal("NGN"),
+  account: z.object({ bankName: z.string(), last4: z.string().regex(/^\d{4}$/) }).nullable(),
+  balanceMinor,
+  nextExpectedDate: z.iso.date().nullable(),
+  awaitingDate: z.iso.date().nullable(),
+  noSplitMonth: salaryMonth.nullable(),
+  monthReview: salaryDeposit.nullable(),
+  deposits: z.array(salaryDeposit),
+  nextCursor: resourceId.nullable(),
+});
+
+export type SalaryPreferences = z.infer<typeof salaryPreferences>;
+export type SalaryDepositReview = z.infer<typeof salaryDepositReview>;
+export type SalaryDeposit = z.infer<typeof salaryDeposit>;
+export type SalaryAccountView = z.infer<typeof salaryAccountView>;
+
+export const salaryPaths = {
+  overview: "/v1/salary-account",
+  details: "/v1/salary-account/details",
+  preferences: "/v1/salary-account/preferences",
+  retry: "/v1/salary-account/retry",
+  review: "/v1/salary-account/deposits/{receiptId}/review",
+} as const;

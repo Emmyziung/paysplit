@@ -56,6 +56,9 @@ model Customer {
   recipientLookups      RecipientLookup[]
   configurationReviews  ConfigurationReview[]
   configurationAudits   ConfigurationAudit[]
+  salaryAccount         SalaryAccount?
+  salaryPreference      SalaryPreference?
+  salaryCycles          SalaryCycle[]
 
   @@schema("sandbox")
 }
@@ -243,5 +246,127 @@ model ConfigurationAudit {
   createdAt  DateTime @default(now()) @db.Timestamptz(3)
 
   @@index([customerId, createdAt])
+  @@schema("sandbox")
+}
+
+model SalaryPreference {
+  customerId          String   @id @db.Uuid
+  customer            Customer @relation(fields: [customerId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  expectedDay         Int?
+  expectedAmountMinor BigInt?
+  updatedAt           DateTime @updatedAt @db.Timestamptz(3)
+
+  @@schema("sandbox")
+}
+
+model SalaryAccount {
+  customerId           String          @id @db.Uuid
+  customer             Customer        @relation(fields: [customerId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  status               String          @default("pending")
+  providerEmail        String          @unique
+  providerCustomerCode String?         @unique
+  providerAccountId    String?         @unique
+  activatedAt DateTime? @db.Timestamptz(3)
+  accountDetails       String?
+  accountLast4         String?         @db.VarChar(4)
+  bankName             String?
+  attempts             Int             @default(0)
+  dueAt                DateTime        @default(now()) @db.Timestamptz(3)
+  receipts             SalaryReceipt[]
+  entries              LedgerEntry[]
+
+  @@index([status, dueAt])
+  @@schema("sandbox")
+}
+
+
+model SalaryDepositCheck {
+  reference           String   @id
+  expectedAmountMinor BigInt?
+  status              String   @default("pending")
+  attempts            Int      @default(0)
+  dueAt               DateTime @default(now()) @db.Timestamptz(3)
+  reason              String?
+
+  @@index([status, dueAt])
+  @@schema("sandbox")
+}
+
+model SalaryReceipt {
+  id                  String         @id @default(uuid()) @db.Uuid
+  customerId          String         @db.Uuid
+  account             SalaryAccount  @relation(fields: [customerId], references: [customerId], onDelete: Restrict, onUpdate: Restrict)
+  providerPaymentId   String         @unique
+  reference           String         @unique
+  amountMinor         BigInt
+  currency            String         @db.VarChar(3)
+  paidAt              DateTime       @db.Timestamptz(3)
+  receivedAt          DateTime       @default(now()) @db.Timestamptz(3)
+  classification      String         @default("unclassified")
+  suggestedSalary     Boolean        @default(false)
+  arrivalMonth        String         @db.VarChar(7)
+  previousMonth       String?        @db.VarChar(7)
+  previousMonthCutoff DateTime?      @db.Timestamptz(3)
+  selectedMonth       String?        @db.VarChar(7)
+  reviewedAt          DateTime?      @db.Timestamptz(3)
+  journal             LedgerJournal?
+  cycle               SalaryCycle?
+
+  @@unique([id, customerId])
+  @@index([customerId, paidAt, id])
+  @@index([customerId, classification, selectedMonth])
+  @@schema("sandbox")
+}
+
+model LedgerJournal {
+  receiptId  String        @id @db.Uuid
+  customerId String        @db.Uuid
+  receipt    SalaryReceipt @relation(fields: [receiptId, customerId], references: [id, customerId], onDelete: Restrict, onUpdate: Restrict)
+  currency   String        @db.VarChar(3)
+  postedAt   DateTime      @default(now()) @db.Timestamptz(3)
+  entries    LedgerEntry[]
+
+  @@unique([receiptId, customerId])
+  @@unique([receiptId, customerId, currency])
+  @@schema("sandbox")
+}
+
+model LedgerEntry {
+  receiptId   String        @db.Uuid
+  customerId  String        @db.Uuid
+  currency    String        @db.VarChar(3)
+  account     String
+  side        String
+  amountMinor BigInt
+  journal     LedgerJournal @relation(fields: [receiptId, customerId, currency], references: [receiptId, customerId, currency], onDelete: Restrict, onUpdate: Restrict)
+  owner       SalaryAccount @relation(fields: [customerId], references: [customerId], onDelete: Restrict, onUpdate: Restrict)
+
+  @@id([receiptId, account])
+  @@index([customerId, account])
+  @@schema("sandbox")
+}
+
+model SalaryCycle {
+  customerId String         @db.Uuid
+  customer   Customer       @relation(fields: [customerId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  month      String         @db.VarChar(7)
+  status     String
+  receiptId  String?        @unique @db.Uuid
+  receipt    SalaryReceipt? @relation(fields: [receiptId, customerId], references: [id, customerId], onDelete: Restrict, onUpdate: Restrict)
+  createdAt  DateTime       @default(now()) @db.Timestamptz(3)
+
+  @@id([customerId, month])
+  @@unique([receiptId, customerId])
+  @@index([status, createdAt])
+  @@schema("sandbox")
+}
+
+model SalaryScan {
+  id          Int      @id
+  through     DateTime @db.Timestamptz(3)
+  windowEnd   DateTime? @db.Timestamptz(3)
+  page        Int      @default(1)
+  dueAt       DateTime @default(now()) @db.Timestamptz(3)
+
   @@schema("sandbox")
 }

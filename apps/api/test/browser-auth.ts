@@ -14,6 +14,8 @@ import { destinationsRepository } from "../src/modules/destinations/destinations
 import { createDestinationsService } from "../src/modules/destinations/destinations.service.ts";
 import { onboardingRepository } from "../src/modules/onboarding/onboarding.repository.ts";
 import { createOnboardingService } from "../src/modules/onboarding/onboarding.service.ts";
+import { paymentMonth, shiftMonth } from "../src/modules/salary/salary-calendar.ts";
+import { salaryEncryptionScope, salaryRepository } from "../src/modules/salary/salary.repository.ts";
 import { createSplitRuleReviews } from "../src/modules/split-rules/split-rule-reviews.service.ts";
 import { createSplitRulesService } from "../src/modules/split-rules/split-rules.service.ts";
 import { fixtureRecipients } from "./configuration-fixture.ts";
@@ -101,10 +103,42 @@ const encryption = recipientEncryption(randomBytes(32).toString("base64url"));
 if (!encryption) throw Error("Missing fixture encryption");
 const app = createApp(db, {
   bffToken: BFF_TOKEN, auth, onboarding,
+  salary: salaryRepository(db, eligibility, encryption),
+  salaryProvisioning: async () => ({ activated: 0, failed: 0 }),
   destinations: createDestinationsService(destinations, { encryption, limit, provider: fixtureRecipients }),
   bankChanges: createBankChangesService(destinations, encryption, eligibility, auth),
   splitRules: createSplitRulesService(db, onboarding),
   ruleReviews: createSplitRuleReviews(db, eligibility, auth),
+});
+app.post("/fixture/salary-deposit/:email", async (req, res) => {
+  const email = req.params.email;
+  const account = accounts.get(email);
+  if (!account?.confirmed || !/^salary-[0-9a-f-]{36}@example\.test$/.test(email)) {
+    res.sendStatus(404);
+    return;
+  }
+  const now = new Date();
+  const month = paymentMonth(now);
+  await db.$transaction(async (tx) => {
+    const customer = await tx.customer.update({
+      where: { email }, data: { country: "NG", phone: "+2348030000042" },
+    });
+    await tx.verificationAttempt.create({ data: {
+      customerId: customer.id, country: "NG", workflowId: eligibility.workflows.NG, status: "approved", method: "nin",
+    } });
+    await tx.salaryAccount.create({ data: {
+      customerId: customer.id, providerEmail: email, status: "active", activatedAt: now, bankName: "Test Bank",
+      providerCustomerCode: `CUS_${randomUUID()}`, providerAccountId: randomUUID(), accountLast4: "0042",
+      accountDetails: encryption.encrypt(customer.id, salaryEncryptionScope, { accountName: "Browser Salary", accountNumber: "1000000042" }),
+    } });
+    const receipt = await tx.salaryReceipt.create({ data: {
+      customerId: customer.id, providerPaymentId: randomUUID(), reference: randomUUID(), amountMinor: 100_000n,
+      currency: "NGN", paidAt: now, arrivalMonth: month, previousMonth: shiftMonth(month, -1),
+      previousMonthCutoff: new Date(now.getTime() + 60 * 60_000), suggestedSalary: true,
+    } });
+    await tx.$executeRaw`SELECT "sandbox"."post_salary_receipt"(${receipt.id}::uuid)`;
+  });
+  res.sendStatus(204);
 });
 const server = app.listen(4911, "127.0.0.1");
 for (const signal of ["SIGTERM", "SIGINT"]) process.once(signal, () => server.close(() => void db.$disconnect()));

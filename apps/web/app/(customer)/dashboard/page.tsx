@@ -4,6 +4,8 @@ import Link from "next/link";
 import { buttonVariants } from "../../../components/ui/button";
 import { AccountUnavailable, CustomerShell } from "../../../features/customer/customer-shell";
 import { verificationCopy } from "../../../features/onboarding/verification-status";
+import { SalarySummary } from "../../../features/salary-account/salary-summary";
+import { salaryAccountApi } from "../../../lib/server/salary-account-api";
 import { onboardingApi } from "../../../lib/server/onboarding-api";
 import { requireCustomer } from "../../../lib/server/require-customer";
 import styles from "./dashboard.module.css";
@@ -14,7 +16,7 @@ export const maxDuration = 90;
 export default async function DashboardPage() {
   const customer = await requireCustomer();
   if (!customer) return <AccountUnavailable path="/dashboard" />;
-  const result = await onboardingApi.overview();
+  const [result, salary] = await Promise.all([onboardingApi.overview(), salaryAccountApi.overview()]);
   const view = result.status === "ok" ? result.value : undefined;
   const verified = view?.verification.status === "approved" && !view.verification.checking;
   const status = view?.profile.country ? verificationCopy(view) : null;
@@ -46,6 +48,7 @@ export default async function DashboardPage() {
           </Link>
         </div>
       </section>
+      <SalarySummary view={salary.status === "ok" ? salary.value : undefined} />
     </CustomerShell>
   );
 }

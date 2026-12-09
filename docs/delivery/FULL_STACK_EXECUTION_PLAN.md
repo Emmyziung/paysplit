@@ -78,6 +78,8 @@ Use each **Done when** gate to verify what works, what is rejected, and what rec
 - [ ] **Backend** — Verify incoming events and match them to the right account. Commit the receipt, balanced journal, and downstream work together.
 - [ ] **Frontend** — Show provisioning status, account details and copy/share controls, expected salary, confirmed receipts, and the ledger-backed balance.
 
+[Module 5 detailed plan](MODULE_05_SALARY_ACCOUNT_AND_LEDGER.md) · [Implementation record](../implementation/MODULE_05_SALARY_ACCOUNT_AND_LEDGER.md)
+
 **Done when** — A real sandbox deposit appears once in the correct customer’s account. Duplicate delivery cannot create a second posting. An unconfirmed deposit or an expected salary date cannot make funds available.
 
 ## Module 6 — Automatic splits and Run Now

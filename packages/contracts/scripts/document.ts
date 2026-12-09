@@ -14,6 +14,11 @@ import {
   splitRuleQuery, splitRuleReview, splitRuleView,
 } from "../src/split-rules.ts";
 
+import {
+  salaryAccountDetails, salaryAccountView, salaryDepositParams, salaryDepositReview, salaryOverviewQuery, salaryPaths,
+  salaryPreferences,
+} from "../src/salary-account.ts";
+
 const security = [{ bff: [] }];
 const sessionSecurity = [{ bff: [], customerSession: [] }];
 const empty = { description: "Completed" };
@@ -69,7 +74,7 @@ function post(operationId: string, schema: ZodType, status: number, result: type
 function configurationOperation(
   operationId: string,
   { result, path, query, body, status = 200, throttled = false }: {
-    result?: ZodType; path?: typeof destinationParams | typeof splitRuleParams;
+    result?: ZodType; path?: typeof destinationParams | typeof splitRuleParams | typeof salaryDepositParams;
     query?: typeof destinationQuery | typeof splitRuleQuery;
     body?: ZodType; status?: number; throttled?: boolean;
   },
@@ -101,6 +106,7 @@ function configurationOperation(
 
 const destination = destinationView.meta({ id: "Destination" });
 const rule = splitRuleView.meta({ id: "SplitRule" });
+const salary = salaryAccountView.meta({ id: "SalaryAccount" });
 
 export const document = createDocument({
   openapi: "3.1.0",
@@ -164,6 +170,21 @@ export const document = createDocument({
     },
     [splitRulePaths.confirm]: {
       post: configurationOperation("confirmSplitRule", { result: rule, path: splitRuleParams, body: confirmReview, throttled: true }),
+    },
+    [salaryPaths.overview]: {
+      get: configurationOperation("readSalaryAccount", { result: salary, query: salaryOverviewQuery }),
+    },
+    [salaryPaths.details]: {
+      get: configurationOperation("readSalaryAccountDetails", { result: salaryAccountDetails }),
+    },
+    [salaryPaths.preferences]: {
+      put: configurationOperation("saveSalaryPreferences", { result: salary, body: salaryPreferences }),
+    },
+    [salaryPaths.retry]: {
+      post: configurationOperation("retrySalaryAccount", { result: salary }),
+    },
+    [salaryPaths.review]: {
+      post: configurationOperation("reviewSalaryDeposit", { result: salary, path: salaryDepositParams, body: salaryDepositReview }),
     },
     [onboardingPaths.overview]: {
       get: { operationId: "readOnboarding", security: sessionSecurity, responses: { 200: overview, ...onboardingResponses } },

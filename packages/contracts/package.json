@@ -7,6 +7,7 @@
     "./onboarding": "./src/onboarding.ts",
     "./destinations": "./src/destinations.ts",
     "./split-rules": "./src/split-rules.ts",
+    "./salary-account": "./src/salary-account.ts",
     "./api": "./src/generated/api.ts"
   },
   "scripts": {

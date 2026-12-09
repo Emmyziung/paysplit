@@ -7,7 +7,7 @@ import { paystackTestKey, verifyPaystackSignature } from "./security.ts";
 
 const sandboxKey = "sk_test_module_one_fixture";
 
-function harness() {
+function harness(options: Parameters<typeof createApp>[1] = {}) {
   const check = {
     findUnique: vi.fn(),
     updateMany: vi.fn().mockResolvedValue({ count: 0 }),
@@ -15,7 +15,7 @@ function harness() {
   const providerEvent = { createMany: vi.fn().mockResolvedValue({ count: 1 }) };
   const db = { check, providerEvent } as unknown as Parameters<typeof createApp>[0];
   return { check, providerEvent, app: createApp(db, {
-    bffToken: "bff-fixture", cronToken: "cron-fixture", paystackKey: sandboxKey,
+    bffToken: "bff-fixture", cronToken: "cron-fixture", paystackKey: sandboxKey, ...options,
   }) };
 }
 
@@ -60,6 +60,23 @@ describe("Module 1 sandbox boundaries", () => {
       data: { provider: "paystack", type: "charge.success", reference: "salary-test-1" },
       skipDuplicates: true,
     });
+  });
+
+  it("queues only authenticated Test Mode virtual account deposits for readback", async () => {
+    const salaryDeposits = { enqueue: vi.fn(), recover: vi.fn() };
+    const { app, providerEvent } = harness({ salaryDeposits });
+    const notify = (domain: string, channel: string, authenticated: boolean) => {
+      const body = JSON.stringify({ event: "charge.success", data: { reference: "salary-fixture", domain, channel, amount: 100_000 } });
+      const signature = authenticated ? createHmac("sha512", sandboxKey).update(body).digest("hex") : "invalid";
+      return request(app).post("/webhooks/paystack").type("json").set("X-Paystack-Signature", signature).send(body);
+    };
+    await notify("test", "dedicated_nuban", false).expect(401);
+    await notify("live", "dedicated_nuban", true).expect(200);
+    await notify("test", "card", true).expect(200);
+    expect(salaryDeposits.enqueue).not.toHaveBeenCalled();
+    await notify("test", "dedicated_nuban", true).expect(200);
+    expect(salaryDeposits.enqueue).toHaveBeenCalledExactlyOnceWith("salary-fixture", 100_000);
+    expect(providerEvent.createMany).not.toHaveBeenCalled();
   });
 
   it("accepts a fresh webhook signing secret and refuses a stale signature or live key", () => {

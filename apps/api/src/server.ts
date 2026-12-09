@@ -4,6 +4,7 @@ import pino from "pino";
 import { createApp } from "./app.ts";
 import { sandboxDatabaseUrl, validateDatabaseTarget } from "./database-config.ts";
 import { PrismaClient } from "./generated/prisma/client.ts";
+import { paystackSalary } from "./infrastructure/payments/paystack-salary.ts";
 import { paystackRecipients } from "./infrastructure/payments/paystack-recipients.ts";
 import { configureAuth } from "./modules/auth/auth.config.ts";
 import { createAuthRateLimit } from "./modules/auth/rate-limit.ts";
@@ -12,6 +13,9 @@ import { recipientEncryption } from "./modules/destinations/recipient-encryption
 import { destinationsRepository } from "./modules/destinations/destinations.repository.ts";
 import { createDestinationsService } from "./modules/destinations/destinations.service.ts";
 import { configureOnboarding, onboardingSettings } from "./modules/onboarding/onboarding.config.ts";
+import { salaryProvisioning } from "./modules/salary/salary-account.service.ts";
+import { salaryDeposits } from "./modules/salary/salary-deposits.service.ts";
+import { salaryRepository } from "./modules/salary/salary.repository.ts";
 import { createSplitRuleReviews } from "./modules/split-rules/split-rule-reviews.service.ts";
 import { createSplitRulesService } from "./modules/split-rules/split-rules.service.ts";
 import { paystackTestKey } from "./security.ts";
@@ -50,7 +54,12 @@ const limit = env.BFF_TOKEN ? createAuthRateLimit(db, env.BFF_TOKEN) : undefined
 const destinations = destinationsRepository(db);
 const encryption = recipientEncryption(env.PAY_SPLIT_RECIPIENT_ENCRYPTION_KEY);
 const provider = paystackRecipients(env.PAYSTACK_TEST_SECRET_KEY);
+const salaryProvider = paystackSalary(env.PAYSTACK_TEST_SECRET_KEY);
+const salary = salaryRepository(db, eligibility, encryption);
 const app = createApp(db, {
+  salary,
+  salaryProvisioning: salaryProvider && encryption ? salaryProvisioning(db, eligibility, salaryProvider, encryption) : undefined,
+  salaryDeposits: salaryProvider && encryption ? salaryDeposits(db, salary, salaryProvider) : undefined,
   auth,
   onboarding,
   splitRules: createSplitRulesService(db, onboarding),

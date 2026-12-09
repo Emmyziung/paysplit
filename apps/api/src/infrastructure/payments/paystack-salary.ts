@@ -1,0 +1,154 @@
+import { z } from "zod";
+import { paystackTestKey } from "../../security.ts";
+
+const providerId = z.int().positive();
+const boundedText = z.string().trim().min(1).max(160);
+const reference = z.string().regex(/^[A-Za-z0-9_-]{1,100}$/);
+const customerCode = z.string().regex(/^CUS_[A-Za-z0-9_]{1,80}$/);
+const virtualAccount = z.object({
+  id: providerId,
+  account_number: z.string().regex(/^\d{10}$/),
+  account_name: boundedText,
+  bank: z.object({ name: boundedText, slug: z.literal("test-bank") }),
+  active: z.literal(true),
+  assigned: z.literal(true),
+});
+const paystackCustomer = z.object({
+  id: providerId,
+  email: z.email(),
+  customer_code: customerCode,
+  dedicated_account: virtualAccount.nullish(),
+});
+const paymentState = z.object({
+  id: providerId,
+  reference,
+  domain: z.string(),
+  status: z.string(),
+  channel: z.string().optional(),
+  amount: z.int().positive().max(999_999_999_999_999),
+  currency: z.string(),
+  paid_at: z.iso.datetime({ offset: true }).nullish(),
+  paidAt: z.iso.datetime({ offset: true }).nullish(),
+  customer: z.object({ customer_code: customerCode }).optional(),
+  authorization: z.object({
+    channel: z.string().optional(),
+    receiver_bank_account_number: z.string().regex(/^\d{10}$/).nullish(),
+  }).nullish(),
+});
+
+export class SalaryProviderError extends Error {
+  readonly outcome: "transient" | "rejected" | "mismatch";
+
+  constructor(outcome: SalaryProviderError["outcome"]) {
+    super("Paystack salary operation could not be confirmed");
+    this.outcome = outcome;
+  }
+}
+
+export type VerifiedSalaryTransfer = {
+  providerPaymentId: string;
+  reference: string;
+  amountMinor: bigint;
+  paidAt: Date;
+  providerCustomerCode: string;
+  receiverAccountNumber: string;
+};
+
+export function paystackSalary(testKey: string | undefined, request = fetch) {
+  if (!testKey) return undefined;
+  if (!paystackTestKey(testKey)) throw new Error("PaySplit requires a Paystack test secret key.");
+
+  async function get<T extends z.ZodType>(path: string, schema: T, body?: object): Promise<z.infer<T> | null> {
+    let response: Response;
+    try {
+      response = await request(new URL(path, "https://api.paystack.co"), {
+        method: body ? "POST" : "GET",
+        headers: { Authorization: `Bearer ${testKey}`, "Content-Type": "application/json" },
+        body: body ? JSON.stringify(body) : undefined,
+        redirect: "error",
+        signal: AbortSignal.timeout(5_000),
+      });
+    } catch {
+      throw new SalaryProviderError("transient");
+    }
+    if (response.status === 404 && !body) return null;
+    if (response.status === 429 || response.status >= 500) throw new SalaryProviderError("transient");
+    if (!response.ok) throw new SalaryProviderError("rejected");
+    const envelope = z.object({ status: z.literal(true), data: z.unknown() }).safeParse(await response.json().catch(() => null));
+    if (!envelope.success) throw new SalaryProviderError("mismatch");
+    const result = schema.safeParse(envelope.data.data);
+    if (!result.success) throw new SalaryProviderError("mismatch");
+    return result.data;
+  }
+
+  function readCustomer(id: string) {
+    return get(`/customer/${encodeURIComponent(id)}`, paystackCustomer);
+  }
+
+  return {
+    async provision(input: { email: string; firstName: string; lastName: string; phone: string }) {
+      let customer = await readCustomer(input.email);
+      if (!customer) {
+        const created = await get("/customer", paystackCustomer, {
+          email: input.email, first_name: input.firstName, last_name: input.lastName, phone: input.phone,
+        });
+        if (!created) throw new SalaryProviderError("transient");
+        customer = await readCustomer(created.customer_code);
+        if (!customer || customer.id !== created.id || customer.customer_code !== created.customer_code) {
+          throw new SalaryProviderError("mismatch");
+        }
+      }
+      if (customer.email.toLowerCase() !== input.email.toLowerCase()) throw new SalaryProviderError("mismatch");
+      let assignment = customer.dedicated_account;
+      if (!assignment) {
+        const created = await get("/dedicated_account", virtualAccount, { customer: customer.id, preferred_bank: "test-bank" });
+        const after = await readCustomer(customer.customer_code);
+        assignment = after?.dedicated_account;
+        if (!created || !assignment || after?.id !== customer.id || after.customer_code !== customer.customer_code ||
+            assignment.id !== created.id || assignment.account_number !== created.account_number) {
+          throw new SalaryProviderError("mismatch");
+        }
+      }
+      const account = await get(`/dedicated_account/${assignment.id}`, virtualAccount);
+      if (!account || account.id !== assignment.id || account.account_number !== assignment.account_number) {
+        throw new SalaryProviderError("mismatch");
+      }
+      return {
+        providerCustomerCode: customer.customer_code,
+        providerAccountId: String(account.id),
+        accountName: account.account_name,
+        accountNumber: account.account_number,
+        bankName: account.bank.name,
+      };
+    },
+    async listDeposits(from: Date, to: Date, page: number) {
+      const query = new URLSearchParams({
+        status: "success", from: from.toISOString(), to: to.toISOString(), perPage: "50", page: String(page),
+      });
+      const rows = await get(`/transaction?${query}`, z.array(z.object({
+        domain: z.string(), channel: z.string(), reference, amount: z.int().positive().max(999_999_999_999_999),
+      })));
+      if (!rows) throw new SalaryProviderError("transient");
+      return {
+        deposits: rows.filter((item) => item.domain === "test" && item.channel === "dedicated_nuban"),
+        hasMore: rows.length === 50,
+      };
+    },
+    async verify(ref: string): Promise<VerifiedSalaryTransfer | "pending" | "unrelated"> {
+      const payment = await get(`/transaction/verify/${encodeURIComponent(ref)}`, paymentState);
+      if (!payment) return "pending";
+      if (payment.domain !== "test" || payment.reference !== ref) throw new SalaryProviderError("mismatch");
+      if (payment.channel !== "dedicated_nuban" && payment.authorization?.channel !== "dedicated_nuban") return "unrelated";
+      if (payment.status !== "success") return "pending";
+      const paidAt = payment.paid_at ?? payment.paidAt;
+      if (payment.currency !== "NGN" || !payment.customer || !payment.authorization?.receiver_bank_account_number || !paidAt) {
+        throw new SalaryProviderError("mismatch");
+      }
+      return {
+        providerPaymentId: String(payment.id), reference: payment.reference, amountMinor: BigInt(payment.amount),
+        paidAt: new Date(paidAt), providerCustomerCode: payment.customer.customer_code,
+        receiverAccountNumber: payment.authorization.receiver_bank_account_number,
+      };
+    },
+  };
+}

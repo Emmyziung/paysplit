@@ -1,0 +1,55 @@
+"use server";
+
+import { resourceId } from "@paysplit/contracts/destinations";
+import { salaryDepositReview, salaryPreferences } from "@paysplit/contracts/salary-account";
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { salaryAccountApi } from "../../lib/server/salary-account-api";
+import { isSameOrigin } from "../../lib/server/web-origin";
+import { minorFromDecimal } from "../destinations/money";
+
+type ActionState = { error?: string; saved?: boolean };
+
+export async function saveSalaryPreferences(_state: ActionState, form: FormData): Promise<ActionState> {
+  if (!await isSameOrigin()) return { error: "Open PaySplit directly and try again." };
+  const day = String(form.get("day") ?? "").trim();
+  const amount = String(form.get("amount") ?? "").trim();
+  const parsed = salaryPreferences.safeParse({
+    expectedDay: day === "" ? null : /^\d{1,2}$/.test(day) ? Number(day) : undefined,
+    expectedAmountMinor: amount === "" ? null : minorFromDecimal(amount),
+  });
+  if (!parsed.success) return { error: "Enter a day from 1 to 31 and a positive salary amount with up to two decimal places." };
+  const result = await salaryAccountApi.preferences(parsed.data);
+  if (result.status === "signed-out") redirect("/sign-in");
+  if (result.status !== "ok") return { error: "Could not save your salary settings. Try again." };
+  revalidatePath("/salary-account");
+  return { saved: true };
+}
+
+export async function retrySalaryAccount(_state: ActionState, _form: FormData): Promise<ActionState> {
+  if (!await isSameOrigin()) return { error: "Open PaySplit directly and try again." };
+  const result = await salaryAccountApi.retry();
+  if (result.status === "signed-out") redirect("/sign-in");
+  if (result.status !== "ok") return { error: "Could not retry setup. Try again shortly." };
+  revalidatePath("/salary-account");
+  return { saved: true };
+}
+
+export async function resolveSalaryDeposit(
+  id: string, _state: ActionState, form: FormData,
+): Promise<ActionState> {
+  if (!await isSameOrigin()) return { error: "Open PaySplit directly and try again." };
+  if (!resourceId.safeParse(id).success) return { error: "This deposit is unavailable." };
+  const choice = form.get("choice");
+  const parsed = salaryDepositReview.safeParse(choice === "yes" || choice === "no"
+    ? { kind: "classification", isSalary: choice === "yes" }
+    : { kind: "month", month: choice });
+  if (!parsed.success) return { error: "Choose an available option." };
+  const result = await salaryAccountApi.review(id, parsed.data);
+  if (result.status === "signed-out") redirect("/sign-in");
+  if (result.status === "failed" && result.problem?.code === "STALE_CONFIGURATION") redirect("/salary-account/review?changed=1");
+  if (result.status === "failed" && result.problem?.code === "REVIEW_REQUIRED") redirect("/salary-account/review");
+  if (result.status !== "ok") return { error: "Could not save your choice. Refresh and try again." };
+  revalidatePath("/salary-account", "layout");
+  redirect(result.value.monthReview ? "/salary-account/review" : "/salary-account");
+}

@@ -19,9 +19,9 @@ See the [financial invariants](../controls/FINANCIAL_INVARIANTS.md) and [Postgre
 
 **Receipt and cycle**
 
-- Qualify a unique confirmed, available local-currency receipt using the provider’s trusted effective timestamp.
-- For the Nigerian demo, use the `Africa/Lagos` calendar month and the first qualifying receipt claimed atomically per user and cycle.
-- Reconcile additional credits to the correct account and review before allocating them. Expected dates and callback order do not establish source identity.
+- Record a unique verified and available local-currency deposit. Classify it as salary through customer confirmation or verified sender evidence and the expected amount. Store unknown or rejected credits in the ledger and exclude them from split eligibility.
+- For the Nigerian demo, derive the arrival month from the provider payment timestamp in `Africa/Lagos`. An unresolved previous month can be chosen before the expected payday of the arrival month. At midnight on payday, the previous-month option closes. A pending choice still requires an explicit answer. The date itself creates no work.
+- Reserve one receipt for each customer and month. Additional deposits can credit the account without creating another instruction for an assigned month. [Module 5 plan](../delivery/MODULE_05_SALARY_ACCOUNT_AND_LEDGER.md)
 - Set production policies for split paychecks, late salary, and adjustments separately.
 
 **Run Now**
