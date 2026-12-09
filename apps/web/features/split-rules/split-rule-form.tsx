@@ -69,7 +69,7 @@ export function SplitRuleForm({ destinations, selected, rule, canActivate = fals
           <label key={choice.value} className="flex min-h-14 min-w-0 cursor-pointer items-center gap-2 rounded-lg bg-field px-2 py-2 text-sm">
             <Image src={choice.icon} alt="" width={42} height={42} className="shrink-0" />
             <span className="min-w-0 flex-1"><strong className="block font-medium">{choice.title}</strong><span className="text-xs text-muted-foreground">{choice.detail}</span></span>
-            <input type="radio" name="destinationType" value={choice.value} className="size-5 shrink-0 accent-primary" checked={kind === choice.value}
+            <input type="radio" name="destinationType" value={choice.value} className="size-5 shrink-0 accent-ring" checked={kind === choice.value}
               onChange={() => { setKind(choice.value); setDestination(""); }} />
           </label>
         ))}

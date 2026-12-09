@@ -99,6 +99,11 @@ test("registers, confirms, protects both sessions, and requires fresh login afte
 
 test("auth screens reflow at 320px and retain keyboard access", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 760 });
+  await page.goto("/");
+  const getStarted = page.getByRole("link", { name: "Get Started", exact: true });
+  await expect(getStarted).toHaveCSS("background-color", "rgb(51, 167, 245)");
+  await expect(getStarted).toHaveCSS("color", "rgb(255, 255, 255)");
+  await expect(getStarted.locator("img")).toHaveCount(0);
   for (const path of ["/sign-up", "/sign-in", "/verify-email", "/forgot-password", "/reset-password"]) {
     await page.goto(path);
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
@@ -125,6 +130,7 @@ test("shows live password requirements and toggles the password by touch at both
       const checklist = page.getByRole("list", { name: "Password requirements" });
       await expect(checklist.locator('[data-status="pending"]')).toHaveCount(5);
       await input.fill("lower");
+      await expect(input).toHaveCSS("box-shadow", "rgb(8, 110, 176) 0px 0px 0px 2px inset");
       await expect(checklist.locator('[data-status="met"]')).toHaveCount(1);
       await page.getByLabel("Confirm password", { exact: true }).focus();
       await expect(checklist.locator('[data-status="unmet"]')).toHaveCount(4);

@@ -26,4 +26,4 @@ The December 9 review comparison places the saved design on the left and the res
 
 The December 9 follow-up exports the active Home icon from node `6260:6092` and the Wallet and Beneficiary rule icons from nodes `6370:15707` and `6370:15714`. Destination choices sit side by side above the mobile breakpoint. The mobile Wallet create action sits below the carousel.
 
-Filled blue buttons use the shared primary blue with white labels for readable contrast.
+Filled blue buttons use the logo’s `#33A7F5` with white labels and a thin dark text edge for contrast. Create Wallet is a shorter button with a plus sign, with extra space below the mobile carousel.

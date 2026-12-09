@@ -12,6 +12,7 @@ import { formatAllocation } from "../../../../features/split-rules/split-rule-su
 import { destinationsApi } from "../../../../lib/server/destinations-api";
 import { requireCustomer } from "../../../../lib/server/require-customer";
 import { splitRulesApi } from "../../../../lib/server/split-rules-api";
+import { cn } from "../../../../lib/utils";
 
 async function LinkedRule({ ruleId, name }: { ruleId: string; name: string }) {
   const result = await splitRulesApi.read(ruleId);
@@ -23,7 +24,7 @@ async function LinkedRule({ ruleId, name }: { ruleId: string; name: string }) {
         <dt className="text-xs text-muted-foreground">Allocation method and value</dt>
         <dd className="text-xl font-medium">{formatAllocation(result.value.allocation)}</dd>
       </dl>}
-      <Link href={`/split-rules/${ruleId}/edit`} className="flex min-h-10 items-center justify-center rounded-lg bg-[#e8f5fe] text-link">Reconfigure rule</Link>
+      <Link href={`/split-rules/${ruleId}/edit`} className={cn(buttonVariants(), "min-h-10 w-full")}>Reconfigure rule</Link>
     </div>
   );
 }

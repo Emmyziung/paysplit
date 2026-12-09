@@ -80,7 +80,10 @@ test("an email-verified customer can save, edit and remove a Wallet at mobile wi
   const listRect = await carousel.boundingBox();
   if (!rect || !listRect) throw Error("Expected the Wallet carousel and create action to be laid out.");
   expect(Math.abs(rect.x + rect.width / 2 - 160)).toBeLessThan(1);
-  expect(rect.y).toBeGreaterThan(listRect.y + listRect.height);
+  expect(rect.height).toBeLessThan(44);
+  expect(rect.y - listRect.y - listRect.height).toBeGreaterThanOrEqual(24);
+  await expect(create).toHaveCSS("background-color", "rgb(51, 167, 245)");
+  await expect(create.locator('[aria-hidden="true"]')).toHaveText("+");
   await page.getByRole("link", { name: "View Wallet Rainy day" }).click();
   await page.getByRole("link", { name: "Edit Wallet", exact: true }).click();
   await page.getByLabel("Target amount").clear();

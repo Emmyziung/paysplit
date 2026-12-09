@@ -60,8 +60,8 @@ export function LandingPage({ interactive = true }: { interactive?: boolean }) {
           <AccountLink href="/sign-in" className={`${styles.accountLink} ${styles.login}`} interactive={interactive}>
             Login <Image src={`${landingAssets}/login-arrow.svg`} width={16} height={16} alt="" />
           </AccountLink>
-          <AccountLink href="/sign-up" className={`${styles.accountLink} ${styles.getStarted}`} interactive={interactive}>
-            Get Started <Image src={`${landingAssets}/get-started-arrow.svg`} width={16} height={16} alt="" />
+          <AccountLink href="/sign-up" className={`${styles.accountLink} ${styles.getStarted} primary-action`} interactive={interactive}>
+            Get Started
           </AccountLink>
         </nav>
       </TopBar>

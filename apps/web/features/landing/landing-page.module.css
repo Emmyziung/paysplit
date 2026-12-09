@@ -56,8 +56,6 @@
 
 .getStarted {
   width: 133px;
-  background: var(--color-primary);
-  color: var(--color-primary-foreground);
   font-size: 13.846px;
   line-height: 1.3;
 }
