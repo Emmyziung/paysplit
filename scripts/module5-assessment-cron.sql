@@ -1,0 +1,36 @@
+-- Run on the Supabase assessment project after the Module 5 migration.
+-- Preserve the existing job, provider callback, and Vault credential.
+SELECT cron.alter_job(jobid, command := $command$
+SELECT net.http_post(
+  url := 'https://paysplit-sandbox-api.onrender.com/internal/cron',
+  headers := jsonb_build_object('Authorization', 'Bearer ' || decrypted_secret, 'Content-Type', 'application/json'),
+  body := '{}'::jsonb, timeout_milliseconds := 75000
+)
+FROM vault.decrypted_secrets
+WHERE name = 'paysplit_module1_cron_token'
+  AND (
+    EXISTS (
+      SELECT FROM sandbox."VerificationAttempt"
+      WHERE "providerSessionId" IS NOT NULL AND "supersededAt" IS NULL AND "refreshAt" <= now()
+        AND ("claimUntil" IS NULL OR "claimUntil" <= now())
+    )
+    OR EXISTS (
+      SELECT FROM sandbox."Customer" customer
+      JOIN sandbox."VerificationAttempt" attempt ON attempt."customerId" = customer.id
+      LEFT JOIN sandbox."SalaryAccount" account ON account."customerId" = customer.id
+      WHERE customer.country = 'NG' AND customer."disabledAt" IS NULL AND customer."recoveryPendingAt" IS NULL
+        AND customer."firstName" IS NOT NULL AND customer."lastName" IS NOT NULL AND customer.phone IS NOT NULL
+        AND attempt.country = 'NG' AND attempt.status = 'approved' AND attempt."supersededAt" IS NULL AND attempt."refreshAt" IS NULL
+        AND (account."customerId" IS NULL OR (account.status = 'pending' AND account."dueAt" <= now()))
+    )
+    OR EXISTS (
+      SELECT FROM sandbox."SalaryDepositCheck" WHERE status = 'pending' AND "dueAt" <= now()
+    )
+    OR (
+      EXISTS (SELECT FROM sandbox."SalaryAccount" WHERE status = 'active')
+      AND EXISTS (SELECT FROM sandbox."SalaryScan" WHERE id = 1 AND "dueAt" <= now())
+    )
+  );
+$command$)
+FROM cron.job
+WHERE jobname = 'paysplit-kyc-reconcile';

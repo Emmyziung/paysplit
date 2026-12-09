@@ -30,4 +30,6 @@ Paystack listed Titan as a provider but returned HTTP 400 when the Test Mode key
 
 ### Hosted verification
 
-The assessment database had migrations through Module 4 and the existing KYC schedule when checked. Module 5 requires the additive migration, salary-aware cron wakeups, and the deployed two-deposit Demo Bank acceptance check. The existing design references guided the customer screens. Figma MCP access and visual comparison remain unverified.
+- Supabase accepted the additive Module 5 migration over a temporary loopback connection that verified the upstream TLS hostname and certificate. Prisma's direct connection returned a schema engine error. The temporary connection was closed after apply.
+- The existing Supabase cron job now checks for due salary work and KYC work using the same Vault credential. The hosted salary API returned 401 without credentials. The hosted salary page redirected signed-out users to sign-in. [Cron deployment SQL](../../scripts/module5-assessment-cron.sql)
+- The hosted synthetic Nigerian customer signed in, received an active Test Bank account and saved its salary settings. The Demo Bank deposit and duplicate-delivery checks are in progress. [Design references](../design/MODULE_05_SALARY_ACCOUNT_AND_LEDGER.md)
