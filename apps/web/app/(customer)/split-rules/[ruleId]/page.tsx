@@ -13,7 +13,7 @@ import { splitRulesApi } from "../../../../lib/server/split-rules-api";
 export const metadata: Metadata = { title: "Split rule" };
 
 export default async function SplitRulePage({ params }: { params: Promise<{ ruleId: string }> }) {
-  if (!await requireCustomer()) return <AccountUnavailable path="/wallets" />;
+  if (!await requireCustomer()) return <AccountUnavailable path="/split-rules" />;
   const id = resourceId.safeParse((await params).ruleId).data;
   if (!id) notFound();
   const result = await splitRulesApi.read(id);
@@ -22,7 +22,8 @@ export default async function SplitRulePage({ params }: { params: Promise<{ rule
   if (result.status !== "ok") return <WalletScreen area="split-rules" title="Split rule"><p role="alert">Could not load this split rule.</p></WalletScreen>;
   const rule = result.value;
   return (
-    <WalletScreen area="split-rules" title={rule.name} action={<Link className={buttonVariants({ variant: "outline" })} href={`/split-rules/${id}/edit`}>Edit rule</Link>}>
+    <WalletScreen area="split-rules" title={rule.name} action={<Link className={buttonVariants({ variant: "outline" })} href={`/split-rules/${id}/edit`}>Edit rule</Link>}
+      back={{ href: "/split-rules", label: "Back to Split Rules", breadcrumb: "Split Rules" }}>
       <div className="grid max-w-[678px] gap-4">
       <section className="grid gap-4 rounded-2xl border border-border bg-card p-5" aria-label="Rule details">
         <dl className="grid gap-3">

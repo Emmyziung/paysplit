@@ -2,10 +2,12 @@
 
 import { beneficiaryCategory, type DestinationView } from "@paysplit/contracts/destinations";
 import { useActionState, useState } from "react";
+import { BrandLoader } from "../../components/ui/brand-loader";
 import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
 import { Label } from "../../components/ui/label";
 import { changeBeneficiaryBank, removeBeneficiary, saveBeneficiary } from "./beneficiary-actions";
+import styles from "./wallet-view.module.css";
 
 export type Beneficiary = Extract<DestinationView, { kind: "beneficiary" }>;
 export type Bank = Beneficiary["bank"];
@@ -44,7 +46,7 @@ export function BeneficiaryForm({ banks, beneficiary }: { banks: Bank[]; benefic
   const [category, setCategory] = useState<string>(beneficiary?.category ?? "");
   const [narration, setNarration] = useState(beneficiary?.narration ?? "");
   return (
-    <form className={panel} action={action} aria-busy={pending} onReset={(event) => event.preventDefault()}>
+    <form className={beneficiary ? panel : "grid gap-5"} action={action} aria-busy={pending} onReset={(event) => event.preventDefault()}>
       {beneficiary && <input type="hidden" name="revision" value={beneficiary.revision} />}
       <div className="grid gap-5 sm:grid-cols-2">
         <div className="space-y-2">
@@ -69,12 +71,15 @@ export function BeneficiaryForm({ banks, beneficiary }: { banks: Bank[]; benefic
         <input type="hidden" name="lookupId" value={state.lookup.lookupId} />
         <div role="status"><AccountSummary recipient={state.lookup} /></div>
         <Button type="submit" name="intent" value="reset" variant="link" disabled={pending} formNoValidate>Use another account</Button>
-      </> : <><AccountFields banks={banks} /><Button type="submit" disabled={pending} name="intent" value="lookup">Look up account</Button></>)}
+      </> : <><AccountFields banks={banks} /><Button type="submit" disabled={pending} name="intent" value="lookup" className={styles.brandButton}>
+        {pending && <BrandLoader label="Looking up account…" inline />}Look up account
+      </Button></>)}
       {state.error && <p role="alert" className="text-sm text-destructive">{state.error}</p>}
       {(beneficiary || state.lookup) && <div className={beneficiary ? "grid gap-3 sm:flex sm:justify-end" : "grid grid-cols-2 gap-3"}>
         <Button type="submit" name="intent" value="save" disabled={pending} variant="outline">Save Beneficiary</Button>
-        {!beneficiary && <Button type="submit" name="intent" value="rule" disabled={pending}>Save and create rule</Button>}
+        {!beneficiary && <Button type="submit" className={styles.brandButton} name="intent" value="rule" disabled={pending}>Save and create rule</Button>}
       </div>}
+      {pending && (beneficiary || state.lookup) && <BrandLoader label="Updating Beneficiary…" inline />}
     </form>
   );
 }
@@ -104,6 +109,7 @@ export function BankChangeForm({ banks, beneficiary }: { banks: Bank[]; benefici
       </>}
       {(state.lookup || state.review) && <Button type="submit" name="intent" value="reset" variant="link" formNoValidate disabled={pending}>Use another account</Button>}
       {state.error && <p role="alert" className="text-sm text-destructive">{state.error}</p>}
+      {pending && <BrandLoader label="Checking bank details…" inline />}
     </form>
   );
 }

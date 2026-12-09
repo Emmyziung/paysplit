@@ -2,11 +2,13 @@
 
 import { type DestinationView, walletCategory } from "@paysplit/contracts/destinations";
 import { useActionState } from "react";
+import { BrandLoader } from "../../components/ui/brand-loader";
 import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
 import { Label } from "../../components/ui/label";
 import { decimalFromMinor } from "./money";
 import { removeWallet, saveWallet } from "./wallet-actions";
+import styles from "./wallet-view.module.css";
 
 type Wallet = Extract<DestinationView, { kind: "wallet" }>;
 
@@ -60,11 +62,12 @@ export function WalletForm({ wallet }: { wallet?: Wallet }) {
         <FieldError name="description" error={errors?.description?.[0]} />
       </div>
       {state.error && <p role="alert" className="text-sm text-destructive">{state.error}</p>}
+      {pending && <BrandLoader label="Saving Wallet…" inline />}
       <div className={wallet ? "grid gap-3 sm:flex sm:justify-end" : "grid grid-cols-2 gap-3"}>
         <Button type="submit" variant={wallet ? "default" : "outline"} name="intent" value="save" disabled={pending}>
-          {pending ? "Saving…" : "Save Wallet"}
+          Save Wallet
         </Button>
-        {!wallet && <Button type="submit" name="intent" value="rule" disabled={pending}>Save and create rule</Button>}
+        {!wallet && <Button type="submit" className={styles.brandButton} name="intent" value="rule" disabled={pending}>Save and create rule</Button>}
       </div>
     </form>
   );
@@ -73,7 +76,7 @@ export function WalletForm({ wallet }: { wallet?: Wallet }) {
 export function RemoveWalletForm({ wallet }: { wallet: Wallet }) {
   const [state, action, pending] = useActionState(removeWallet.bind(null, wallet.id), {});
   return (
-    <details className="rounded-xl border border-border bg-card p-5">
+    <details className="rounded-xl bg-white p-5">
       <summary className="cursor-pointer font-medium text-destructive">Remove Wallet</summary>
       <form action={action} className="mt-4 flex flex-col items-start gap-3" aria-busy={pending}>
         <p className="text-sm text-muted-foreground">
@@ -85,7 +88,9 @@ export function RemoveWalletForm({ wallet }: { wallet: Wallet }) {
           <input type="hidden" name="ruleRevision" value={wallet.linkedRule.revision} />
         </>}
         {state.error && <p role="alert" className="text-sm text-destructive">{state.error}</p>}
-        <Button type="submit" variant="outline" className="border-destructive text-destructive" disabled={pending}>{pending ? "Removing…" : "Confirm removal"}</Button>
+        <Button type="submit" variant="outline" className="border-destructive text-destructive" disabled={pending}>
+          {pending && <BrandLoader label="Removing Wallet…" inline />}Confirm removal
+        </Button>
       </form>
     </details>
   );

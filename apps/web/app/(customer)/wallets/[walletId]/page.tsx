@@ -24,11 +24,13 @@ export default async function WalletPage({ params }: { params: Promise<{ walletI
   }
   const wallet = result.value;
   return (
-    <WalletScreen title={wallet.name} action={<WalletEditLink wallet={wallet} />}>
-      <div className={styles.panel}>
+    <WalletScreen title={wallet.name} action={<WalletEditLink wallet={wallet} />}
+      back={{ href: "/wallets", label: "Back to Wallets", breadcrumb: "Destinations" }}>
+      <div className={`${styles.panel} ${styles.detailPanel}`}>
         <p className="text-sm text-muted-foreground">{wallet.category}</p>
         {wallet.description && <p className="whitespace-pre-wrap break-words">{wallet.description}</p>}
-        <section className={styles.stats} aria-label="Wallet overview">
+        {/* biome-ignore lint/a11y/noNoninteractiveTabindex: The mobile stats carousel must be keyboard scrollable. */}
+        <section className={styles.stats} aria-label="Wallet overview" tabIndex={0}>
           <div className={styles.stat}>
             <h2 className="text-sm text-muted-foreground">Available balance</h2>
             <p className="mt-2 break-words text-2xl font-semibold">{formatNaira(wallet.balanceMinor)}</p>
@@ -38,8 +40,8 @@ export default async function WalletPage({ params }: { params: Promise<{ walletI
             <WalletTarget wallet={wallet} />
           </div>}
         </section>
-        <section className="rounded-2xl border border-border bg-card p-5" aria-label="Linked split rule">
-          <h2 className="mb-2 font-semibold">Split rule</h2>
+        <section className="rounded-2xl bg-white p-5" aria-label="Linked split rule">
+          <h2 className="mb-2 font-medium">Split rule</h2>
           {wallet.linkedRule ? (
             <Link href={`/split-rules/${wallet.linkedRule.id}`} className="text-link">{wallet.linkedRule.name}</Link>
           ) : (

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { BrandLoader } from "../../../components/ui/brand-loader";
 import { AccountUnavailable, CustomerShell } from "../../../features/customer/customer-shell";
 import { ProfileForm } from "../../../features/onboarding/profile-form";
 import { VerificationControls } from "../../../features/onboarding/verification-controls";
@@ -64,11 +65,12 @@ export default async function OnboardingPage({ searchParams }: { searchParams: P
               <ProfileForm profile={view.profile} editing={hasProfile} />
             </> : <>
               <div role="status" className="mt-8 rounded-xl border border-[#e4e7ec] p-4 sm:p-6">
-                <h3 className="text-lg font-semibold">{status.title}</h3>
-                <p className="mt-2 text-muted-foreground">{status.detail}</p>
+                <h3 className="text-base font-semibold sm:text-lg">{status.title}</h3>
+                <p className="mt-2 text-sm text-muted-foreground sm:text-base">{status.detail}</p>
+                {view.verification.checking && <span className="mt-3 block"><BrandLoader label="Checking the latest Didit result…" inline /></span>}
               </div>
               {!approved && view.verification.nextAction !== "unavailable" && (
-                <p className="mt-5 text-muted-foreground">
+                <p className="mt-5 text-sm text-muted-foreground sm:text-base">
                   {view.profile.country === "NG"
                     ? "Choose either BVN or NIN in Didit, then follow the camera instructions."
                     : "Have your passport ready and allow camera access when Didit asks."}

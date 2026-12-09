@@ -1,56 +1,96 @@
 "use client";
 
 import type { SplitRuleView } from "@paysplit/contracts/split-rules";
+import Link from "next/link";
 import { useActionState, useState } from "react";
-import { Button } from "../../components/ui/button";
+import { BrandLoader } from "../../components/ui/brand-loader";
+import { Button, buttonVariants } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
 import { Label } from "../../components/ui/label";
+import { CustomerDialog } from "../customer/customer-dialog";
 import { decimalFromMinor } from "../destinations/money";
+import styles from "../destinations/wallet-view.module.css";
 import { saveSplitRule } from "./split-rule-actions";
 import { SplitRuleConfirmation } from "./split-rule-confirmation";
 
 const priorities = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
-const selectClass = "h-11 w-full rounded-lg border border-border bg-background px-3 text-base focus-visible:outline-2 focus-visible:outline-ring";
+const selectClass = "min-h-12 w-full min-w-0 rounded-lg border border-border bg-background px-3 text-base focus-visible:outline-2 focus-visible:outline-ring";
+const kinds = [
+  { value: "wallet", title: "Move to Wallet", detail: "Internal budget or savings." },
+  { value: "beneficiary", title: "Send to Beneficiary", detail: "External bank payout." },
+] as const;
 
-export function SplitRuleForm({ destinations, selected, rule }: {
-  destinations: { id: string; name: string; kind: "wallet" | "beneficiary" }[]; selected?: string; rule?: SplitRuleView;
+export function SplitRuleForm({ destinations, selected, rule, canActivate = false }: {
+  destinations: { id: string; name: string; kind: "wallet" | "beneficiary" }[];
+  selected?: string;
+  rule?: SplitRuleView;
+  canActivate?: boolean;
 }) {
   const [state, action, pending] = useActionState(saveSplitRule.bind(null, rule?.id ?? null), {});
   const [name, setName] = useState(rule?.name ?? "");
   const [destination, setDestination] = useState(rule?.destination.id ?? selected ?? "");
+  const [kind, setKind] = useState(() => rule?.destination.kind ?? destinations.find((choice) => choice.id === selected)?.kind
+    ?? destinations[0]?.kind ?? "wallet");
   const [method, setMethod] = useState<string>(rule?.allocation.method ?? "fixed");
   const [amount, setAmount] = useState(rule ? decimalFromMinor(rule.allocation.method === "fixed"
     ? rule.allocation.amountMinor : String(rule.allocation.basisPoints)) : "");
   const [priority, setPriority] = useState(String(rule?.priority ?? 1));
-  if (state.review) return <SplitRuleConfirmation review={state.review} />;
-  return (
-    <form action={action} onReset={(event) => event.preventDefault()} className="grid gap-5 rounded-2xl border border-border bg-card p-5 sm:p-8" aria-busy={pending}>
+
+  if (state.review) {
+    return rule ? <SplitRuleConfirmation review={state.review} /> : (
+      <CustomerDialog key="review" title="Review split rule" closeHref="/split-rules">
+        <SplitRuleConfirmation review={state.review} cancelHref="/split-rules" inDialog />
+      </CustomerDialog>
+    );
+  }
+
+  if (state.savedDraftId) {
+    return (
+      <CustomerDialog key="saved" title="Draft saved" closeHref="/split-rules">
+        <p role="alert">{state.error}</p>
+        <div className="mt-5 flex flex-wrap justify-end gap-3">
+          <Link href="/split-rules" className={buttonVariants({ variant: "outline" })}>Back to Split Rules</Link>
+          <Link href={`/split-rules/${state.savedDraftId}`} className={buttonVariants({ className: styles.brandButton })}>Open saved draft</Link>
+        </div>
+      </CustomerDialog>
+    );
+  }
+
+  const form = (
+    <form action={action} onReset={(event) => event.preventDefault()} className={rule ? "grid gap-5 rounded-2xl bg-card p-5 sm:p-8" : "grid gap-5"} aria-busy={pending}>
       {rule && <input type="hidden" name="revision" value={rule.revision} />}
       <div className="space-y-2">
         <Label htmlFor="rule-name">Rule name</Label>
-        <Input id="rule-name" name="name" required maxLength={80} value={name} onChange={(event) => setName(event.target.value)} />
+        <Input id="rule-name" name="name" required maxLength={80} placeholder="e.g. Monthly savings" value={name} onChange={(event) => setName(event.target.value)} />
       </div>
+      <fieldset className="grid gap-2">
+        <legend className="mb-2 text-sm font-medium">Destination type</legend>
+        {kinds.map((choice) => (
+          <label key={choice.value} className="flex min-h-14 items-center justify-between gap-2 rounded-lg bg-[#f1f4f7] px-3 py-2 text-sm">
+            <span><strong className="block font-medium">{choice.title}</strong><span className="text-xs text-muted-foreground">{choice.detail}</span></span>
+            <input type="radio" name="destinationType" value={choice.value} className="size-5 shrink-0 accent-primary" checked={kind === choice.value}
+              onChange={() => { setKind(choice.value); setDestination(""); }} />
+          </label>
+        ))}
+      </fieldset>
       <div className="space-y-2">
         <Label htmlFor="rule-destination">Destination</Label>
         <select id="rule-destination" name="destination" required className={selectClass} value={destination}
           onChange={(event) => setDestination(event.target.value)}>
-          <option value="">Select a destination</option>
-          {destinations.map((item) => <option key={item.id} value={item.id}>{item.name} ({item.kind})</option>)}
+          <option value="">{kind === "wallet" ? "Select Wallet" : "Select Beneficiary"}</option>
+          {destinations.filter((item) => item.kind === kind).map((item) => <option key={item.id} value={item.id}>{item.name} ({item.kind})</option>)}
         </select>
       </div>
-      <div className="grid gap-5 sm:grid-cols-2">
-        <div className="space-y-2">
-          <Label htmlFor="rule-method">Allocation method</Label>
-          <select id="rule-method" name="method" className={selectClass} value={method} onChange={(event) => setMethod(event.target.value)}>
-            <option value="fixed">Fixed amount</option><option value="percentage">Percentage</option>
-          </select>
-        </div>
-        <div className="space-y-2">
-          <Label htmlFor="rule-amount">{method === "fixed" ? "Amount (₦)" : "Percentage (%)"}</Label>
-          <Input id="rule-amount" name="amount" inputMode="decimal" required maxLength={24} value={amount}
-            onChange={(event) => setAmount(event.target.value)} />
-        </div>
-      </div>
+      <fieldset className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] gap-2">
+        <legend className="mb-2 text-sm font-medium">Allocation method &amp; value</legend>
+        <Label htmlFor="rule-method" className="sr-only">Allocation method</Label>
+        <select id="rule-method" name="method" className={`${selectClass} max-sm:px-2 max-sm:text-sm`} value={method} onChange={(event) => setMethod(event.target.value)}>
+          <option value="fixed">Fixed</option><option value="percentage">Percentage</option>
+        </select>
+        <Label htmlFor="rule-amount" className="sr-only">{method === "fixed" ? "Amount (₦)" : "Percentage (%)"}</Label>
+        <Input id="rule-amount" name="amount" inputMode="decimal" required maxLength={24}
+          placeholder={method === "fixed" ? "Amount in naira" : "Percentage"} value={amount} onChange={(event) => setAmount(event.target.value)} />
+      </fieldset>
       <div className="space-y-2">
         <Label htmlFor="rule-priority">Priority</Label>
         <select id="rule-priority" name="priority" className={selectClass} value={priority} onChange={(event) => setPriority(event.target.value)}>
@@ -58,7 +98,12 @@ export function SplitRuleForm({ destinations, selected, rule }: {
         </select>
       </div>
       {state.error && <p role="alert" className="text-sm text-destructive">{state.error}</p>}
-      <Button disabled={pending} className="justify-self-start">{pending ? "Saving…" : rule ? "Save changes" : "Save draft"}</Button>
+      {pending && <BrandLoader label="Preparing split rule…" inline />}
+      <div className="flex flex-wrap justify-end gap-3">
+        <Button name="intent" value="draft" variant={!rule && canActivate ? "outline" : "default"} disabled={pending}>{rule ? "Save changes" : "Save draft"}</Button>
+        {!rule && canActivate && <Button name="intent" value="review" disabled={pending} className={styles.brandButton}>Review &amp; activate</Button>}
+      </div>
     </form>
   );
+  return rule ? form : <CustomerDialog title="Create split rule" closeHref="/split-rules">{form}</CustomerDialog>;
 }

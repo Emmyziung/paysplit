@@ -1,7 +1,11 @@
 .shell {
-  min-height: 100dvh;
+  min-height: 100vh;
   background: #fbfdff;
   color: #171918;
+}
+
+@supports (height: 100dvh) {
+  .shell { min-height: 100dvh; }
 }
 
 .header {
@@ -85,16 +89,16 @@
     background: #f6f6f6;
   }
 
-  .financial .navigation {
+  .withBottomNavigation .navigation {
     grid-template-columns: 1fr auto;
     min-height: 54px;
   }
 
-  .financial .tabs {
+  .withBottomNavigation .tabs {
     display: none;
   }
 
-  .financial main {
+  .withBottomNavigation main {
     padding-bottom: calc(78px + env(safe-area-inset-bottom));
   }
 

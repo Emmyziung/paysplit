@@ -1,0 +1,60 @@
+.dialog {
+  box-sizing: border-box;
+  position: fixed;
+  inset: 0;
+  width: min(678px, calc(100% - 24px));
+  max-width: none;
+  max-height: calc(100vh - 32px);
+  margin: auto;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 0;
+  border-radius: 20px;
+  background: #fff;
+  color: #101828;
+  box-shadow: 0 20px 50px rgb(16 24 40 / 24%);
+}
+
+@supports (height: 100dvh) {
+  .dialog { max-height: calc(100dvh - 32px); }
+}
+
+.dialog::backdrop {
+  background: rgb(16 24 40 / 34%);
+  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
+}
+
+.header {
+  position: relative;
+  padding: 24px 62px 12px;
+  text-align: center;
+}
+
+.header h2 { font-size: 22px; font-weight: 600; }
+
+.close {
+  position: absolute;
+  inset: 12px 12px auto auto;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+}
+
+.close:hover { background: #f2f4f7; }
+
+.content { padding: 16px 24px 24px; }
+
+.content :is(input:not([type="radio"], [type="checkbox"]), select, textarea) {
+  border: 0;
+  background-color: #f1f4f7;
+}
+
+@media (max-width: 600px) {
+  .header { padding-top: 18px; }
+  .header h2 { font-size: 19px; }
+  .close { inset: 7px 7px auto auto; }
+  .content { padding: 12px 16px 18px; }
+}

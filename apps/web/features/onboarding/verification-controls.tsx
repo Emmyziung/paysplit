@@ -3,6 +3,7 @@
 import type { OnboardingView } from "@paysplit/contracts/onboarding";
 import { useRouter } from "next/navigation";
 import { useActionState, useEffect, useState } from "react";
+import { BrandLoader } from "../../components/ui/brand-loader";
 import { Button } from "../../components/ui/button";
 import { refreshVerification, startVerification } from "./onboarding-actions";
 
@@ -65,13 +66,13 @@ export function VerificationControls({ verification, returned }: {
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
       {canOpen && (
         <form action={start}>
-          <Button type="submit" disabled={launching} className="min-h-[52px] w-full rounded-xl sm:min-h-[60px]">
-            {launching ? "Opening Didit…" : startLabels[action]}
+          <Button type="submit" disabled={launching} className="min-h-11 w-full rounded-xl text-xs sm:min-h-12 sm:text-sm">
+            {launching && <BrandLoader label="Opening Didit…" inline />}{startLabels[action]}
           </Button>
         </form>
       )}
-      {canRefresh && <Button type="button" variant="outline" onClick={() => void refresh()} disabled={refreshing}>
-        {refreshing ? "Checking…" : "Refresh verification status"}
+      {canRefresh && <Button type="button" variant="outline" className="text-xs sm:text-sm" onClick={() => void refresh()} disabled={refreshing}>
+        {refreshing && <BrandLoader label="Checking verification…" inline />}Refresh verification status
       </Button>}
     </div>
   );

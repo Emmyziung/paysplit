@@ -41,3 +41,13 @@ The local development database is migrated. The ignored development configuratio
 node scripts/with-env.mjs .env.paysplit-dev pnpm api
 node scripts/with-env.mjs .env.paysplit-dev pnpm web
 ```
+
+## 6. Customer review updates
+
+Create Wallet, Add Beneficiary, and Create Split Rule use a centered dialog over the corresponding list. The dialog traps focus, supports Escape, and scrolls on short screens. Wallets use one horizontal row, and Wallet and Split Rule details show a mobile Back link. Beneficiary detail uses the provider-verified name and masked bank details. [Design references](../design/MODULE_04_DESTINATIONS_AND_RULES.md)
+
+**Review & activate** creates a draft and immediately requests the existing activation review. The backend still checks the saved version, eligibility, and the allocation budget. **Confirm activation** sends the review reference and the current password when required. **Cancel** returns to the rules list and leaves the draft. If review creation fails after save, the form links to the saved draft so a retry can continue there.
+
+Data panels and individual forms use the PaySplit mark to indicate work in progress. Motion stops when the browser requests reduced motion.
+
+The Chromium checks confirmed the modal flow, keyboard access to the Wallet overview at 320 px, direct activation review, wrong-password rejection, and cancellation back to the saved draft. All 20 PostgreSQL cases passed.

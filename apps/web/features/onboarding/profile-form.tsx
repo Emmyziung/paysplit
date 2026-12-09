@@ -2,6 +2,7 @@
 
 import type { OnboardingView } from "@paysplit/contracts/onboarding";
 import { useActionState, useState } from "react";
+import { BrandLoader } from "../../components/ui/brand-loader";
 import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
 import { Label } from "../../components/ui/label";
@@ -48,8 +49,8 @@ export function ProfileForm({ profile, editing }: { profile: OnboardingView["pro
       </div>
       {editing && <p className="text-sm text-muted-foreground">Changing your country restarts identity verification.</p>}
       {state.error && <p role="alert" className="text-sm text-destructive">{state.error}</p>}
-      <Button type="submit" disabled={pending} className="mt-auto min-h-[52px] w-full rounded-xl sm:min-h-[60px]">
-        {pending ? "Saving…" : editing ? "Save profile" : "Continue"}
+      <Button type="submit" disabled={pending} className="mt-auto min-h-11 w-full rounded-xl sm:min-h-12">
+        {pending && <BrandLoader label="Saving profile…" inline />}{editing ? "Save profile" : "Continue"}
       </Button>
     </form>
   );

@@ -1,0 +1,81 @@
+.summaryPanel {
+  display: grid;
+  gap: 16px;
+  padding: 15px;
+  border: 1px solid #e0e3e5;
+  border-radius: 30px;
+  background: #fff;
+}
+
+.allocation {
+  display: grid;
+  gap: 12px;
+  padding: 26px 30px;
+  border-radius: 20px;
+  background: linear-gradient(#e7f4fd, #fff);
+  font-size: 14px;
+}
+
+.allocationHeading, .progressLabel { display: flex; justify-content: space-between; gap: 12px; }
+.allocationHeading h2 { font-size: 13px; color: var(--color-muted-foreground); }
+.allocationHeading strong { font-size: 24px; font-weight: 500; }
+.progressLabel { margin-top: 12px; }
+.progressLabel > span:first-child { color: var(--color-muted-foreground); }
+.progress { display: block; width: 100%; height: 24px; appearance: none; border: 0; border-radius: 8px; background: #e9edf0; }
+.progress::-webkit-progress-bar { border-radius: 8px; background: #e9edf0; }
+.progress::-webkit-progress-value { border-radius: 8px; background: #33a7f5; }
+.progress::-moz-progress-bar { border-radius: 8px; background: #33a7f5; }
+
+.savedRules { display: grid; gap: 10px; min-width: 0; padding: 8px; border-radius: 22px; background: #f6f6f6; }
+.tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 0 8px; }
+.tools h2 { margin-right: auto; font-weight: 500; }
+.filters { display: flex; gap: 2px; padding: 3px; border: 1px solid #e0e3e5; border-radius: 12px; background: #eef0f2; }
+.filters a { display: inline-flex; align-items: center; min-height: 34px; padding-inline: 9px; border-radius: 9px; font-size: 13px; }
+.filters a[aria-current="page"] { background: #fff; font-weight: 500; }
+.tableCard { min-width: 0; overflow-x: auto; border: 1px solid #e0e3e5; border-radius: 19px; background: #fff; }
+.table { width: 100%; min-width: 710px; text-align: left; font-size: 14px; }
+.table :is(th, td) { padding: 12px; border-bottom: 1px solid #e0e3e5; }
+.table thead th { color: var(--color-muted-foreground); font-size: 12px; font-weight: 500; }
+.table tbody th { font-weight: 500; }
+.table tbody tr:last-child > * { border-bottom: 0; }
+.ruleLink { color: #101828; text-decoration: underline; text-decoration-color: transparent; text-underline-offset: 3px; overflow-wrap: anywhere; }
+.ruleLink:hover { text-decoration-color: currentColor; }
+.destination { overflow-wrap: anywhere; }
+.created { white-space: nowrap; }
+.badge { display: inline-block; padding: 3px 11px; border-radius: 20px; background: #e9edf1; color: #475467; font-size: 12px; text-transform: capitalize; }
+.badge[data-status="active"] { background: #e9f4ed; color: #18623c; }
+.badge[data-status="paused"] { background: #fff2d9; color: #715018; }
+.restricted { display: block; margin-top: 4px; color: var(--color-muted-foreground); font-size: 12px; }
+.edit { min-width: 56px; }
+.edit a { display: inline-flex; align-items: center; min-height: 32px; }
+.empty { padding: 14px 9px; font-size: 14px; color: var(--color-muted-foreground); }
+.mobileOnly { display: none; }
+
+@media (max-width: 600px) {
+  .summaryPanel, .savedRules { padding: 0; border: 0; background: transparent; }
+  .summaryPanel { gap: 24px; }
+  .allocation { padding: 14px 12px; }
+  .allocationHeading { order: 1; }
+  .allocationHeading > div { flex: 1; padding: 10px; border-radius: 12px; background: #fff; }
+  .allocationHeading strong { font-size: 18px; }
+  .progressLabel { margin: 0; font-size: 12px; }
+  .tools { padding: 0; }
+  .tools h2 { flex-basis: 100%; font-size: 14px; }
+  .mobileOnly { display: inline; }
+  .tools > .mobileOnly { margin-left: auto; }
+  .filters a { padding-inline: 6px; }
+  .tools .addRule { min-height: 38px; padding-inline: 8px; font-size: 12px; }
+  .tableCard { border: 0; overflow: visible; background: transparent; }
+  .table, .table tbody { display: block; min-width: 0; }
+  .table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .table tr { display: grid; grid-template-columns: minmax(0, 1fr) max-content; gap: 2px 10px; margin-bottom: 10px; padding: 12px; border-radius: 15px; background: #fff; }
+  .table :is(th, td) { padding: 0; border: 0; }
+  .table th { grid-area: 1 / 1; }
+  .destination { grid-area: 2 / 1; }
+  .method { grid-area: 3 / 1; }
+  .priority { grid-area: 4 / 1; }
+  .status { grid-area: 1 / 2 / span 2; justify-self: end; text-align: right; }
+  .edit { grid-area: 3 / 2 / span 2; justify-self: end; min-width: auto; }
+  .destination, .priority { color: var(--color-muted-foreground); font-size: 12px; }
+  .created { display: none; }
+}

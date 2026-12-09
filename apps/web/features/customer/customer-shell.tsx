@@ -13,8 +13,9 @@ const mobileDestinations = [
 
 export function CustomerShell({ page, children }: { page: "dashboard" | "onboarding" | "wallets" | "split-rules"; children: ReactNode }) {
   const financial = page === "wallets" || page === "split-rules";
+  const bottomNavigation = financial || page === "dashboard";
   return (
-    <div className={financial ? `${styles.shell} ${styles.financial}` : styles.shell}>
+    <div className={`${styles.shell} ${financial ? styles.financial : ""} ${bottomNavigation ? styles.withBottomNavigation : ""}`}>
       <header className={styles.header}>
         <nav aria-label="Account navigation" className={styles.navigation}>
           <Link href="/dashboard" className={styles.brand} aria-label="PaySplit dashboard">
@@ -35,7 +36,7 @@ export function CustomerShell({ page, children }: { page: "dashboard" | "onboard
         </nav>
       </header>
       <main>{children}</main>
-      {financial && <nav aria-label="Mobile navigation" className={styles.mobileNavigation}>
+      {bottomNavigation && <nav aria-label="Mobile navigation" className={styles.mobileNavigation}>
         {mobileDestinations.map(({ page: item, href, icon, label }) => (
           <Link key={item} href={href} aria-current={page === item ? "page" : undefined} className={styles.mobileTab}>
             <Image src={`/customer/navigation/${icon}${page === item ? "-active" : ""}.png`} alt="" width={24} height={24} unoptimized />

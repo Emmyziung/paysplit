@@ -18,10 +18,29 @@
   background: #fff;
 }
 
+.detailPanel { border: 0; background: transparent; }
+
 .cards {
   display: grid;
   gap: 20px;
 }
+
+.walletCarousel {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(270px, calc((100% - 40px) / 3));
+  gap: 20px;
+  overflow-x: auto;
+  padding: 4px 4px 8px;
+  scroll-snap-type: x proximity;
+}
+
+.walletCarousel > li, .stats > * { scroll-snap-align: start; }
+.carouselControls { display: flex; justify-content: flex-end; gap: 6px; margin-bottom: 4px; }
+.carouselControls > button { width: 38px; height: 38px; border-radius: 10px; background: #eef2f5; }
+.carouselControls > button:disabled { opacity: 0.45; }
+.brandButton { background: #33a7f5; color: #101828; }
+.brandButton:hover { background: #66bdfa; }
 
 .walletCard {
   display: flex;
@@ -52,11 +71,13 @@
   gap: 16px;
 }
 
+.stats:focus-visible { outline: 2px solid var(--color-ring); outline-offset: 3px; border-radius: 12px; }
+
 .stat {
   min-width: 0;
   border-radius: 20px;
   padding: 20px;
-  background: linear-gradient(#e9f6ff, #fff);
+  background: #fff;
 }
 
 @media (min-width: 640px) {
@@ -97,6 +118,16 @@
   .walletCard {
     padding: 16px;
   }
+
+  .walletCarousel { gap: 12px; grid-auto-columns: minmax(245px, 88%); }
+  .carouselControls { display: none; }
+  .stats {
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(225px, 85%);
+    overflow-x: auto;
+    padding: 4px 4px 8px;
+    scroll-snap-type: x proximity;
+  }
 }
 
 .titleRow {
@@ -129,8 +160,9 @@
 }
 
 .progress::-webkit-progress-bar { background: #e7ebee; }
-.progress::-webkit-progress-value { border-radius: 8px; background: #147cac; }
-.progress::-moz-progress-bar { border-radius: 8px; background: #147cac; }
+.progress::-webkit-progress-value { border-radius: 8px; background: #33a7f5; }
+.progress::-moz-progress-bar { border-radius: 8px; background: #33a7f5; }
+.mobileBack { display: none; }
 
 @media (max-width: 600px) {
   .page {
@@ -153,9 +185,17 @@
     display: none;
   }
 
+  .mobileBack {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex-basis: 100%;
+    min-height: 40px;
+    color: var(--color-link);
+    font-size: 13px;
+  }
+
   .stat {
     padding: 18px;
-    border: 1px solid #dceefa;
-    background: #e9f6ff;
   }
 }

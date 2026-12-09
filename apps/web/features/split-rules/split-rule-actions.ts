@@ -8,7 +8,7 @@ import { splitRulesApi } from "../../lib/server/split-rules-api";
 import { isSameOrigin } from "../../lib/server/web-origin";
 import { minorFromDecimal } from "../destinations/money";
 
-type RuleState = { error?: string; review?: z.infer<typeof splitRuleReview> };
+type RuleState = { error?: string; review?: z.infer<typeof splitRuleReview>; savedDraftId?: string };
 const rejected = { error: "Open PaySplit directly and try again." };
 
 export async function saveSplitRule(id: string | null, _previous: RuleState, form: FormData): Promise<RuleState> {
@@ -33,9 +33,14 @@ export async function saveSplitRule(id: string | null, _previous: RuleState, for
     }
     return { error: result.problem?.title ?? "Could not save your rule. Try again." };
   }
-  redirect(`/split-rules/${result.value.id}`);
+  const saved = result.value;
+  if (!id && form.get("intent") === "review") {
+    const review = await openReview(saved.id, { operation: "activate", revision: saved.revision });
+    if (review.review) return review;
+    return { savedDraftId: saved.id, error: `Your draft was saved. ${review.error ?? "Open the draft to review it again."}` };
+  }
+  redirect(`/split-rules/${saved.id}`);
 }
-
 
 async function openReview(id: string, input: z.infer<typeof reviewSplitRule>): Promise<RuleState> {
   const result = await splitRulesApi.review(id, input);
