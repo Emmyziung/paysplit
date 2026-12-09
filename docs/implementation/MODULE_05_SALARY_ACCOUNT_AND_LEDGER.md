@@ -2,7 +2,7 @@
 
 ## 1. Requirements and scope
 
-In progress. Module 5 delivers salary account provisioning, deposit verification, customer salary identification and month selection, and an atomic handoff for Module 6. [Delivery plan](../delivery/MODULE_05_SALARY_ACCOUNT_AND_LEDGER.md)
+Completed and verified on December 9, 2026. Module 5 delivers salary account provisioning, deposit verification, customer salary identification and month selection, and an atomic handoff for Module 6. [Delivery plan](../delivery/MODULE_05_SALARY_ACCOUNT_AND_LEDGER.md)
 
 ## 2. Provider evidence
 
@@ -25,11 +25,14 @@ Paystack listed Titan as a provider but returned HTTP 400 when the Test Mode key
 ### Local verification
 
 - Clean PostgreSQL migrations passed. The upgrade from Module 4 retained the fixture customer and historical provider event and produced zero product receipts.
-- The focused salary integration tests passed for duplicate posting, the Lagos cutoff, cross-customer access, and ledger immutability. The browser passed the customer workflow and accessibility checks at 320 CSS pixels.
-- The workspace build and generated contract check passed using the documented Node 22 fallback. The full PostgreSQL integration suite passed on a serial rerun after concurrent runs timed out or returned intermittent local HTTP errors.
+- The serial PostgreSQL suite passed 26 checks, including provisioning recovery, duplicate posting, missed-callback recovery across worker instances, the Lagos cutoff, two separate months paid in February, cross-customer access, and ledger immutability. The browser passed salary confirmation, the persistent month review, keyboard copy, sharing and clipboard fallbacks, and accessibility at 320 CSS pixels.
+- The workspace build and generated contract check passed using the documented Node 22 fallback. Earlier concurrent runs timed out or returned intermittent local HTTP errors. The serial rerun passed.
 
 ### Hosted verification
 
 - Supabase accepted the additive Module 5 migration over a temporary loopback connection that verified the upstream TLS hostname and certificate. Prisma's direct connection returned a schema engine error. The temporary connection was closed after apply.
 - The existing Supabase cron job now checks for due salary work and KYC work using the same Vault credential. The hosted salary API returned 401 without credentials. The hosted salary page redirected signed-out users to sign-in. [Cron deployment SQL](../../scripts/module5-assessment-cron.sql)
-- The hosted synthetic Nigerian customer signed in, received an active Test Bank account and saved its salary settings. The Demo Bank deposit and duplicate-delivery checks are in progress. [Design references](../design/MODULE_05_SALARY_ACCOUNT_AND_LEDGER.md)
+- On December 9, 2026, revision `df3d4ac` provisioned a Test Bank account for a previously approved synthetic Nigerian customer. Vercel showed the account details and saved the expected payday and amount. [Design references](../design/MODULE_05_SALARY_ACCOUNT_AND_LEDGER.md)
+- The first genuine Demo Bank transfer, reference ending in `xgektqs`, increased the confirmed balance by 100,000 kobo with no instruction before salary confirmation. Confirming it in Vercel queued one instruction. Paystack recorded the genuine webhook delivery as HTTP 200.
+- Paystack returned HTTP 400 from its resend endpoint. The assessment worker independently reverified the same test transaction after requeueing its existing verification item. The receipt count, journal count, balance, and queued instruction count stayed at one receipt, one journal, 100,000 kobo, and one instruction.
+- A second genuine transfer, reference ending in `xgeoumu`, added its own receipt and journal. The deployed user confirmed it as salary in the same month. The final assessment query showed two receipts and two journals, 200,000 kobo each in debits and credits, one split instruction, and zero ledger credits for another customer.

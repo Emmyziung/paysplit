@@ -74,9 +74,9 @@ Use each **Done when** gate to verify what works, what is rejected, and what rec
 
 **Goal** — Turn a verified provider deposit into one authoritative salary receipt and balance.
 
-- [ ] **Backend** — Provision dedicated accounts for eligible customers. Store expected salary dates separately from confirmed funds.
-- [ ] **Backend** — Verify incoming events and match them to the right account. Commit the receipt, balanced journal, and downstream work together.
-- [ ] **Frontend** — Show provisioning status, account details and copy/share controls, expected salary, confirmed receipts, and the ledger-backed balance.
+- [x] **Backend** — Provision dedicated accounts for eligible customers. Store expected salary dates separately from confirmed funds.
+- [x] **Backend** — Verify incoming events and match them to the right account. Commit the receipt, balanced journal, and downstream work together.
+- [x] **Frontend** — Show provisioning status, account details and copy/share controls, expected salary, confirmed receipts, and the ledger-backed balance.
 
 [Module 5 detailed plan](MODULE_05_SALARY_ACCOUNT_AND_LEDGER.md) · [Implementation record](../implementation/MODULE_05_SALARY_ACCOUNT_AND_LEDGER.md)
 

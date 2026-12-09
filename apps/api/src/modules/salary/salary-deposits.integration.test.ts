@@ -6,6 +6,7 @@ import { PrismaClient } from "../../generated/prisma/client.ts";
 import { createSessionRepository } from "../auth/session.repository.ts";
 import { createSessionService, sessionDigest } from "../auth/session.service.ts";
 import { recipientEncryption } from "../destinations/recipient-encryption.ts";
+import { salaryDeposits } from "./salary-deposits.service.ts";
 import { salaryEncryptionScope, salaryRepository } from "./salary.repository.ts";
 
 const url = process.env.DATABASE_URL;
@@ -74,6 +75,18 @@ describe("salary deposits on PostgreSQL", () => {
     expect(after.deposits[0]).toMatchObject({ selectedMonth: "2027-01", splitQueued: true });
     expect(await db.salaryCycle.findMany({ where: { customerId: actor.customerId }, select: { month: true } }))
       .toEqual([{ month: "2027-01" }]);
+
+    vi.setSystemTime(new Date("2027-02-26T10:00:00Z"));
+    const fresh = await sessionStore.issue(actor.customerId, 0);
+    actor.sessionDigest = sessionDigest(fresh.credential);
+    const february = { ...transfer(), paidAt: new Date("2027-02-26T09:00:00Z") };
+    expect(await repository.postDeposit(february, 100_000n)).toBe("posted");
+    const februaryReceipt = (await repository.overview(actor.customerId, true)).deposits.find((item) => item.reference === february.reference);
+    if (!februaryReceipt) throw new Error("February receipt is missing");
+    await repository.review(actor, februaryReceipt.id, { kind: "classification", isSalary: true });
+    expect(await db.salaryCycle.findMany({
+      where: { customerId: actor.customerId, status: "queued" }, select: { month: true }, orderBy: { month: "asc" },
+    })).toEqual([{ month: "2027-01" }, { month: "2027-02" }]);
   });
 
   it("closes January exactly at payday and waits for explicit February confirmation", async () => {
@@ -117,6 +130,36 @@ describe("salary deposits on PostgreSQL", () => {
     expect(after).toMatchObject({ balanceMinor: "100000", monthReview: null });
     expect(after.deposits[0]).toMatchObject({ classification: "not_salary", splitQueued: false });
     await expect(db.ledgerEntry.deleteMany({ where: { receiptId: receipt.id } })).rejects.toThrow(/immutable/i);
+  });
+
+  it("recovers a missing callback and retries a pending provider result with one posting", async () => {
+    const { actor, transfer } = await owner();
+    const payment = transfer();
+    await db.salaryScan.update({
+      where: { id: 1 }, data: { dueAt: new Date(0), through: payment.paidAt, windowEnd: null, page: 1 },
+    });
+    const provider = {
+      provision: vi.fn(),
+      listDeposits: vi.fn().mockResolvedValue({
+        deposits: [{ reference: payment.reference, amount: Number(payment.amountMinor) }], hasMore: false,
+      }),
+      verify: vi.fn().mockResolvedValueOnce("pending").mockResolvedValue(payment),
+    };
+    const firstWorker = salaryDeposits(db, repository, provider);
+    await firstWorker.recover();
+    const pending = await db.salaryDepositCheck.findUniqueOrThrow({ where: { reference: payment.reference } });
+    expect(pending).toMatchObject({ status: "pending", attempts: 1 });
+    expect((await repository.overview(actor.customerId, true)).balanceMinor).toBe("0");
+
+    vi.setSystemTime(new Date(pending.dueAt.getTime() + 1));
+    const restartedWorker = salaryDeposits(db, repository, provider);
+    await restartedWorker.recover();
+    await restartedWorker.enqueue(payment.reference, 100_000);
+    await restartedWorker.recover();
+    expect(provider.verify).toHaveBeenCalledTimes(2);
+    expect((await repository.overview(actor.customerId, true))).toMatchObject({ balanceMinor: "100000" });
+    expect(await db.salaryReceipt.count({ where: { reference: payment.reference } })).toBe(1);
+    expect(await db.salaryCycle.count({ where: { customerId: actor.customerId } })).toBe(0);
   });
 
   it("rejects a journal with no balanced entries at commit", async () => {

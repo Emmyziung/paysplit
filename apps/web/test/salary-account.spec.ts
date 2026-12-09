@@ -43,7 +43,20 @@ test("a funded customer confirms salary then explicitly resolves the month acros
   await expect(page).toHaveURL(/\/salary-account$/);
   await expect(page.getByText("Split queued", { exact: true })).toBeVisible();
   await expect(page.getByText(/No split for/)).toBeVisible();
-  await expect(page.getByRole("button", { name: "Copy account details" })).toBeVisible();
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  const copy = page.getByRole("button", { name: "Copy account details" });
+  await copy.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByText("Account details copied.", { exact: true })).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("Browser Salary\n1000000042\nTest Bank");
+  await page.evaluate(() => { Object.defineProperty(navigator, "share", { configurable: true, value: undefined }); });
+  await page.getByRole("button", { name: "Share account details" }).click();
+  await expect(page.getByText("Account details copied.", { exact: true })).toBeVisible();
+  await page.evaluate(() => {
+    Object.defineProperty(navigator.clipboard, "writeText", { configurable: true, value: async () => { throw Error("disabled"); } });
+  });
+  await copy.click();
+  await expect(page.getByText(/select the account details above/i)).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
   expect(await accessibilityViolations(page)).toEqual([]);
 });
