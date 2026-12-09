@@ -36,11 +36,11 @@ function LaptopArtwork() {
   return (
     <div className={styles.artwork} role="img" aria-label="PaySplit dashboard on a laptop">
       <Image src={`${landingAssets}/laptop.png`} width={3792} height={2303} alt="" loading="eager"
-        unoptimized className={styles.laptop} />
+        sizes="(max-width: 400px) 520px, (max-width: 760px) 640px, (max-width: 1100px) 760px, 1010px" className={styles.laptop} />
       <Image src={`${landingAssets}/laptop-screen.png`} width={2446} height={2105} alt="" loading="eager"
-        unoptimized className={styles.screen} />
+        sizes="(max-width: 400px) 335px, (max-width: 760px) 415px, (max-width: 1100px) 490px, 652px" className={styles.screen} />
       <Image src={`${landingAssets}/platform.png`} width={4096} height={955} alt="" loading="eager"
-        unoptimized className={styles.platform} />
+        sizes="(max-width: 400px) 820px, (max-width: 760px) 1010px, (max-width: 1100px) 1200px, 1597px" className={styles.platform} />
     </div>
   );
 }
@@ -55,9 +55,6 @@ export function LandingPage({ interactive = true }: { interactive?: boolean }) {
         <div className={styles.brand}>
           <Image src={`${landingAssets}/brand-mark.svg`} width={30} height={30} alt="" />
           <span>Paysplit</span>
-        </div>
-        <div className={styles.navLabels}>
-          <span>About PaySplit</span><span>Blog</span><span>Contact</span>
         </div>
         <nav aria-label="Account access" className={styles.accountLinks}>
           <AccountLink href="/sign-in" className={`${styles.accountLink} ${styles.login}`} interactive={interactive}>

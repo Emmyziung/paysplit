@@ -3,7 +3,7 @@
 import { emailInput, registerInput, resetPasswordInput, signInInput } from "@paysplit/contracts";
 import { redirect } from "next/navigation";
 import { accountApi, type Problem } from "../../lib/server/auth-api";
-import { clearProof, clearSessionCookie, readProof, setSessionCookie } from "../../lib/server/auth-cookies";
+import { clearProof, clearSessionCookie, confirmationFingerprint, readEmailVerification, readProof, setEmailVerification, setSessionCookie } from "../../lib/server/auth-cookies";
 import { isSameOrigin } from "../../lib/server/web-origin";
 import type { AuthFormState } from "./form-state";
 import { readAuthForm } from "./form-validation";
@@ -29,16 +29,30 @@ export async function registerAction(_state: AuthFormState, form: FormData): Pro
   if (!input.ok) return input.state;
   const result = await accountApi.register(input.value);
   if (!result.ok) return failed(result.problem);
+  await clearProof("email");
+  await setEmailVerification({ pendingEmail: input.value.email });
   redirect("/verify-email?result=sent");
 }
 
-export async function resendAction(_state: AuthFormState, form: FormData): Promise<AuthFormState> {
+async function sendConfirmationEmail(email: string): Promise<AuthFormState> {
+  const result = await accountApi.resend({ email });
+  if (!result.ok) return failed(result.problem);
+  await setEmailVerification({ pendingEmail: email });
+  return { status: "success", message: "If this address needs confirmation, a new link is on its way." };
+}
+
+export async function resendAction(): Promise<AuthFormState> {
+  if (!await allowed()) return requestRejected;
+  const state = await readEmailVerification();
+  if (!state || !("pendingEmail" in state)) redirect("/resend-confirmation");
+  return sendConfirmationEmail(state.pendingEmail);
+}
+
+export async function resendFromAddressAction(_state: AuthFormState, form: FormData): Promise<AuthFormState> {
   if (!await allowed()) return requestRejected;
   const input = readAuthForm(emailInput, form, ["email"]);
   if (!input.ok) return input.state;
-  const result = await accountApi.resend(input.value);
-  if (!result.ok) return failed(result.problem);
-  return { status: "success", message: "If this address needs confirmation, a new link is on its way." };
+  return sendConfirmationEmail(input.value.email);
 }
 
 export async function confirmAction(_state: AuthFormState): Promise<AuthFormState> {
@@ -54,6 +68,7 @@ export async function confirmAction(_state: AuthFormState): Promise<AuthFormStat
     return failed(result.problem);
   }
   await clearProof("email");
+  await setEmailVerification({ confirmedProof: confirmationFingerprint(tokenHash) });
   redirect("/sign-in?result=confirmed");
 }
 

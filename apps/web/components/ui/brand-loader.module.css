@@ -1,0 +1,35 @@
+.panel {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  padding: 24px;
+}
+
+.inline {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  padding: 2px;
+  border-radius: 50%;
+  background: #fff;
+}
+
+.mark {
+  animation: logo-cycle 1.8s ease-in-out infinite;
+}
+
+.label {
+  color: var(--color-muted-foreground);
+  font-size: 14px;
+}
+
+@keyframes logo-cycle {
+  0% { transform: scale(1) rotate(0deg); }
+  22% { transform: scale(1.2) rotate(0deg); }
+  43% { transform: scale(1) rotate(0deg); }
+  88%, 100% { transform: scale(1) rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mark { animation: none; }
+}

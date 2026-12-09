@@ -52,3 +52,10 @@ For the hosted assessment migration, use `PAY_SPLIT_DATABASE_TARGET=assessment n
 ```
 
 The callback stages the link in a short-lived cookie and redirects to the form. An explicit form submission verifies the link with Supabase. The deployed checkpoint requires opening real signup and recovery emails for a controlled sandbox account and verifying that old sessions and used links fail.
+
+## 5. Signup review updates
+
+- The signup password checklist shares the server’s character checks. It marks each requirement as it is met and shows unmet requirements after blur or a submit attempt.
+- The inbox screen resends to the email remembered in a signed, HTTP-only cookie. The API allows one confirmation request per address per minute, shared with signup, and ten resend attempts per IP per 15 minutes.
+- The confirmation screen offers a single Verify email action. The same browser remembers the confirmed link and redirects repeat visits to Sign in or Dashboard. A different browser still rejects a consumed proof. A separate recovery form can request a fresh confirmation email when the signup context is unavailable.
+- Chromium passed signup, rate-limited resend, confirmation and replay, recovery, and the password checklist. Chromium and a local WebKit touch check both passed reveal and hide at 375 × 667 and 414 × 896. The local WebKit driver needed a temporary adjustment for this Mac’s frozen build. The original page-load error on a physical iPhone 7 remains unverified.

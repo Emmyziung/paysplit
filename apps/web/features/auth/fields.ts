@@ -6,6 +6,9 @@ export const passwordField: Field = { name: "password", label: "Password", type:
 export const newPasswordFields: readonly Field[][] = [[{
   ...passwordField, autoComplete: "new-password", hint: passwordRequirements,
 }], [{ name: "confirmPassword", label: "Confirm password", type: "password", autoComplete: "new-password" }]];
+export const signupPasswordFields: readonly Field[][] = [[{
+  ...passwordField, autoComplete: "new-password", passwordChecklist: true,
+}], newPasswordFields[1]];
 export const nameFields: readonly Field[] = [
   { name: "firstName", label: "First Name", autoComplete: "given-name", placeholder: "Enter first name" },
   { name: "lastName", label: "Last Name", autoComplete: "family-name", placeholder: "Enter last name" },

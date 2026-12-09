@@ -3,18 +3,24 @@ import { z } from "zod";
 export const passwordRequirements = "Use at least 8 characters, including an uppercase letter, a lowercase letter, a number, and a special character. Maximum 72 UTF-8 bytes.";
 
 const passwordBytes = (value: string) => new TextEncoder().encode(value).length;
-const credentialPassword = z.string().min(1).max(72).refine(
+const credentialPassword = z.string().min(1).max(72, "Password is too long.").refine(
   (value) => passwordBytes(value) <= 72,
-  "Use a password at most 72 UTF-8 bytes long.",
+  "Password is too long.",
 );
+export const newPasswordChecks = [
+  { label: "At least 8 characters", meets: (value: string) => [...value].length >= 8 },
+  { label: "An uppercase letter", meets: (value: string) => /\p{Lu}/u.test(value) },
+  { label: "A lowercase letter", meets: (value: string) => /\p{Ll}/u.test(value) },
+  { label: "A number", meets: (value: string) => /\p{Nd}/u.test(value) },
+  { label: "A special character", meets: (value: string) => /[\p{P}\p{S}]/u.test(value) },
+];
 const newPassword = credentialPassword.refine(
-  (value) => [...value].length >= 8 && /\p{Lu}/u.test(value) && /\p{Ll}/u.test(value) &&
-    /\p{Nd}/u.test(value) && /[\p{P}\p{S}]/u.test(value),
-  passwordRequirements,
+  (value) => newPasswordChecks.every(({ meets }) => meets(value)),
+  "Meet each password requirement.",
 ).describe(passwordRequirements);
 const email = z.string().trim().toLowerCase().max(254).pipe(z.email());
 const name = z.string().trim().min(1, "Enter your name.").max(80);
-const confirmation = { password: newPassword, confirmPassword: z.string().max(72) };
+const confirmation = { password: newPassword, confirmPassword: z.string().max(72, "Password is too long.") };
 const passwordsMatch = { path: ["confirmPassword"], message: "Passwords must match." };
 
 export const registerInput = z.strictObject({ firstName: name, lastName: name, email, ...confirmation })

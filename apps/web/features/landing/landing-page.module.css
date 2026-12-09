@@ -31,15 +31,6 @@
   line-height: normal;
 }
 
-.navLabels {
-  display: flex;
-  gap: 40px;
-  font-size: 16px;
-  line-height: 24px;
-  color: #faf9f6;
-  white-space: nowrap;
-}
-
 .accountLinks {
   display: flex;
   justify-content: space-between;
@@ -51,7 +42,7 @@
   align-items: center;
   justify-content: center;
   gap: 8px;
-  height: 60px;
+  height: 50px;
   padding-inline: 16px;
   border-radius: 12px;
   white-space: nowrap;
@@ -187,7 +178,6 @@
 @media (max-width: 760px) {
   .topBar { flex-wrap: wrap; gap: 12px; padding: 13px 16px; }
   .accountLink { width: auto; height: 44px; padding-inline: 10px; }
-  .navLabels { gap: 18px; order: 1; width: 100%; font-size: 14px; justify-content: center; }
   .hero { height: 710px; }
   .message { top: 54px; left: 20px; width: min(493px, calc(100% - 40px)); gap: 27px; }
   .headline { font-size: clamp(40px, 8vw, 60px); line-height: .94; }

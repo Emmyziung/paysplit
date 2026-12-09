@@ -29,15 +29,22 @@ test("registers, confirms, protects both sessions, and requires fresh login afte
   await page.getByLabel("Confirm password", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Create account" }).click();
   await expect(page).toHaveURL(/\/verify-email\?result=sent$/);
+  await expect(page.getByRole("textbox")).toHaveCount(0);
+  await page.getByRole("button", { name: "Resend confirmation link" }).click();
+  await expect(page.getByRole("main").getByRole("alert")).toContainText("Too many attempts");
 
   await page.goto(link("email", email));
   await expect(page).toHaveURL(/\/verify-email$/);
+  await expect(page.getByRole("textbox")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Resend confirmation link" })).toHaveCount(0);
   await page.goto("/sign-in");
   await submitLogin(page, email, password);
   await expect(page.getByRole("main").getByRole("alert")).toContainText("could not be verified");
 
   await page.goto(link("email", email));
   await page.getByRole("button", { name: "Verify email" }).click();
+  await expect(page).toHaveURL(/\/sign-in\?result=confirmed$/);
+  await page.goto("/verify-email");
   await expect(page).toHaveURL(/\/sign-in\?result=confirmed$/);
   await submitLogin(page, email, password);
   await expect(page).toHaveURL(/\/welcome$/);
@@ -48,12 +55,15 @@ test("registers, confirms, protects both sessions, and requires fresh login afte
   await page.getByRole("link", { name: "Continue onboarding" }).click();
   await expect(page.getByRole("heading", { name: "Onboarding", exact: true })).toBeVisible();
   await page.goto(link("email", email));
-  await page.getByRole("button", { name: "Verify email" }).click();
-  await expect(page.getByRole("main").getByRole("alert")).toContainText("already used");
+  await expect(page).toHaveURL(/\/dashboard$/);
 
   const otherContext = await browser.newContext({ baseURL });
   try {
     const other = await otherContext.newPage();
+    await other.goto(link("email", email));
+    await other.getByRole("button", { name: "Verify email" }).click();
+    await expect(other.getByRole("main").getByRole("alert")).toContainText("already used");
+    await expect(other.getByRole("link", { name: "Request a fresh confirmation link" })).toBeVisible();
     await other.goto("/sign-in");
     await submitLogin(other, email, password);
     await expect(other).toHaveURL(/\/dashboard$/);
@@ -102,6 +112,31 @@ test("auth screens reflow at 320px and retain keyboard access", async ({ page })
   await expect(page.getByLabel("Back to PaySplit home")).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(page.getByLabel("Email")).toBeFocused();
+});
+
+test("shows live password requirements and toggles the password by touch at both iPhone sizes", async ({ browser, baseURL }) => {
+  for (const viewport of [{ width: 375, height: 667 }, { width: 414, height: 896 }]) {
+    const page = await browser.newPage({ baseURL, viewport, hasTouch: true });
+    try {
+      await page.goto("/sign-up");
+      const input = page.getByLabel("Password", { exact: true });
+      const checklist = page.getByRole("list", { name: "Password requirements" });
+      await expect(checklist.locator('[data-status="pending"]')).toHaveCount(5);
+      await input.fill("lower");
+      await expect(checklist.locator('[data-status="met"]')).toHaveCount(1);
+      await page.getByLabel("Confirm password", { exact: true }).focus();
+      await expect(checklist.locator('[data-status="unmet"]')).toHaveCount(4);
+      await input.fill(password);
+      await expect(checklist.locator('[data-status="met"]')).toHaveCount(5);
+      await page.getByRole("button", { name: "Show password", exact: true }).tap();
+      await expect(input).toHaveAttribute("type", "text");
+      await expect(input).toHaveValue(password);
+      await page.getByRole("button", { name: "Hide password", exact: true }).tap();
+      await expect(input).toHaveAttribute("type", "password");
+    } finally {
+      await page.context().close();
+    }
+  }
 });
 
 test("rejects an account command from a foreign browser origin", async ({ page }) => {
