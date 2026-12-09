@@ -10,7 +10,6 @@ import { Input } from "../../components/ui/input";
 import { Label } from "../../components/ui/label";
 import { CustomerDialog } from "../customer/customer-dialog";
 import { decimalFromMinor } from "../destinations/money";
-import styles from "../destinations/wallet-view.module.css";
 import { saveSplitRule } from "./split-rule-actions";
 import { SplitRuleConfirmation } from "./split-rule-confirmation";
 
@@ -51,7 +50,7 @@ export function SplitRuleForm({ destinations, selected, rule, canActivate = fals
         <p role="alert">{state.error}</p>
         <div className="mt-5 flex flex-wrap justify-end gap-3">
           <Link href="/split-rules" className={buttonVariants({ variant: "outline" })}>Back to Split Rules</Link>
-          <Link href={`/split-rules/${state.savedDraftId}`} className={buttonVariants({ className: styles.brandButton })}>Open saved draft</Link>
+          <Link href={`/split-rules/${state.savedDraftId}`} className={buttonVariants()}>Open saved draft</Link>
         </div>
       </CustomerDialog>
     );
@@ -103,7 +102,7 @@ export function SplitRuleForm({ destinations, selected, rule, canActivate = fals
       {pending && <BrandLoader label="Preparing split rule…" inline />}
       <div className="flex flex-wrap justify-end gap-3">
         <Button name="intent" value="draft" variant={!rule && canActivate ? "outline" : "default"} disabled={pending}>{rule ? "Save changes" : "Save draft"}</Button>
-        {!rule && canActivate && <Button name="intent" value="review" disabled={pending} className={styles.brandButton}>Review &amp; activate</Button>}
+        {!rule && canActivate && <Button name="intent" value="review" disabled={pending}>Review &amp; activate</Button>}
       </div>
     </form>
   );

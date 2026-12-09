@@ -25,3 +25,5 @@ The comparison keeps the web controls and uses valid test data. The saved Figma 
 The December 9 review comparison places the saved design on the left and the responsive browser page on the right. [Wallet desktop](.references/module-04-review-wallet-detail-desktop.png), [Wallet mobile](.references/module-04-review-wallet-detail-mobile.png), [Beneficiary detail mobile](.references/module-04-review-beneficiary-detail-mobile.png), [Split Rules desktop](.references/module-04-review-split-rules-desktop.png), [Split Rules mobile](.references/module-04-review-split-rules-mobile.png)
 
 The December 9 follow-up exports the active Home icon from node `6260:6092` and the Wallet and Beneficiary rule icons from nodes `6370:15707` and `6370:15714`. Destination choices sit side by side above the mobile breakpoint. The mobile Wallet create action sits below the carousel.
+
+Filled blue buttons use the shared primary blue with white labels for readable contrast.

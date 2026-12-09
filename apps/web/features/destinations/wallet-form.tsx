@@ -8,7 +8,6 @@ import { Input } from "../../components/ui/input";
 import { Label } from "../../components/ui/label";
 import { decimalFromMinor } from "./money";
 import { removeWallet, saveWallet } from "./wallet-actions";
-import styles from "./wallet-view.module.css";
 
 type Wallet = Extract<DestinationView, { kind: "wallet" }>;
 
@@ -67,7 +66,7 @@ export function WalletForm({ wallet }: { wallet?: Wallet }) {
         <Button type="submit" variant={wallet ? "default" : "outline"} name="intent" value="save" disabled={pending}>
           {wallet ? "Save Wallet" : "Save"}
         </Button>
-        {!wallet && <Button type="submit" className={`${styles.brandButton} whitespace-nowrap`} name="intent" value="rule" disabled={pending}>Save and create rule</Button>}
+        {!wallet && <Button type="submit" className="whitespace-nowrap" name="intent" value="rule" disabled={pending}>Save and create rule</Button>}
       </div>
     </form>
   );

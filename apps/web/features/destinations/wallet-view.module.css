@@ -39,8 +39,6 @@
 .carouselControls { display: flex; justify-content: flex-end; gap: 6px; margin-bottom: 4px; }
 .carouselControls > button { width: 38px; height: 38px; border-radius: 10px; background: #eef2f5; }
 .carouselControls > button:disabled { opacity: 0.45; }
-.brandButton { background: #33a7f5; color: #101828; }
-.brandButton:hover { background: #66bdfa; }
 
 .walletCard {
   display: flex;

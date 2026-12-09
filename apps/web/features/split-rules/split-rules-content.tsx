@@ -4,7 +4,6 @@ import { redirect } from "next/navigation";
 import { buttonVariants } from "../../components/ui/button";
 import { splitRulesApi } from "../../lib/server/split-rules-api";
 import { formatNaira } from "../destinations/money";
-import destinationStyles from "../destinations/wallet-view.module.css";
 import { formatAllocation } from "./split-rule-summary";
 import styles from "./split-rules-content.module.css";
 
@@ -17,7 +16,7 @@ type Status = typeof filters[number]["status"];
 const date = new Intl.DateTimeFormat("en-NG", { dateStyle: "medium", timeZone: "Africa/Lagos" });
 
 export function AddRuleLink() {
-  return <Link className={buttonVariants({ className: `${styles.addRule} ${destinationStyles.brandButton}` })} href="/split-rules/new">
+  return <Link className={buttonVariants({ className: styles.addRule })} href="/split-rules/new">
     <span aria-hidden="true">+</span> Add new rule
   </Link>;
 }

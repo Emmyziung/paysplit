@@ -10,7 +10,6 @@ import { Input } from "../../components/ui/input";
 import { Label } from "../../components/ui/label";
 import { confirmSplitRule } from "./split-rule-actions";
 import { ActiveBudget, formatAllocation } from "./split-rule-summary";
-import styles from "../destinations/wallet-view.module.css";
 
 export function SplitRuleConfirmation({ review, cancelHref, inDialog = false }: {
   review: z.infer<typeof splitRuleReview>; cancelHref?: string; inDialog?: boolean;
@@ -43,7 +42,7 @@ export function SplitRuleConfirmation({ review, cancelHref, inDialog = false }: 
       {state.error && <p role="alert" className="text-sm text-destructive">{state.error}</p>}
       <div className="flex flex-wrap items-center justify-end gap-4">
         <Link href={cancelHref ?? `/split-rules/${id}`} className="inline-flex min-h-11 items-center px-2 text-link">Cancel</Link>
-        <Button type="submit" className={inDialog ? styles.brandButton : undefined} disabled={pending}>
+        <Button type="submit" disabled={pending}>
           {pending && <BrandLoader label="Confirming…" inline />}{button}
         </Button>
       </div>

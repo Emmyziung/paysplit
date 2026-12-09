@@ -11,7 +11,7 @@ export async function WalletsContent({ after }: { after?: string }) {
   const result = await destinationsApi.list("wallet", after);
   if (result.status === "signed-out") redirect("/sign-in");
   if (result.status === "not-found" && after) redirect("/wallets");
-  const create = <Link href="/wallets/new" className={buttonVariants({ className: styles.brandButton })}>Create Wallet</Link>;
+  const create = <Link href="/wallets/new" className={buttonVariants()}>Create Wallet</Link>;
   return result.status === "ok" ? (
     <div className={styles.panel}>
       <div className="flex flex-wrap items-center justify-between gap-3">
