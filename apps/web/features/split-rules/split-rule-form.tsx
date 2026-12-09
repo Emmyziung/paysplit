@@ -1,6 +1,7 @@
 "use client";
 
 import type { SplitRuleView } from "@paysplit/contracts/split-rules";
+import Image from "next/image";
 import Link from "next/link";
 import { useActionState, useState } from "react";
 import { BrandLoader } from "../../components/ui/brand-loader";
@@ -14,10 +15,10 @@ import { saveSplitRule } from "./split-rule-actions";
 import { SplitRuleConfirmation } from "./split-rule-confirmation";
 
 const priorities = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
-const selectClass = "min-h-12 w-full min-w-0 rounded-lg border border-border bg-background px-3 text-base focus-visible:outline-2 focus-visible:outline-ring";
+const selectClass = "min-h-12 w-full min-w-0 rounded-lg px-3 text-base";
 const kinds = [
-  { value: "wallet", title: "Move to Wallet", detail: "Internal budget or savings." },
-  { value: "beneficiary", title: "Send to Beneficiary", detail: "External bank payout." },
+  { value: "wallet", title: "Move to Wallet", detail: "Internal budget or savings.", icon: "/customer/rule-wallet.png" },
+  { value: "beneficiary", title: "Send to Beneficiary", detail: "External bank payout.", icon: "/customer/rule-beneficiary.png" },
 ] as const;
 
 export function SplitRuleForm({ destinations, selected, rule, canActivate = false }: {
@@ -63,11 +64,12 @@ export function SplitRuleForm({ destinations, selected, rule, canActivate = fals
         <Label htmlFor="rule-name">Rule name</Label>
         <Input id="rule-name" name="name" required maxLength={80} placeholder="e.g. Monthly savings" value={name} onChange={(event) => setName(event.target.value)} />
       </div>
-      <fieldset className="grid gap-2">
+      <fieldset className="grid gap-2 sm:grid-cols-2">
         <legend className="mb-2 text-sm font-medium">Destination type</legend>
         {kinds.map((choice) => (
-          <label key={choice.value} className="flex min-h-14 items-center justify-between gap-2 rounded-lg bg-[#f1f4f7] px-3 py-2 text-sm">
-            <span><strong className="block font-medium">{choice.title}</strong><span className="text-xs text-muted-foreground">{choice.detail}</span></span>
+          <label key={choice.value} className="flex min-h-14 min-w-0 cursor-pointer items-center gap-2 rounded-lg bg-field px-2 py-2 text-sm">
+            <Image src={choice.icon} alt="" width={42} height={42} className="shrink-0" />
+            <span className="min-w-0 flex-1"><strong className="block font-medium">{choice.title}</strong><span className="text-xs text-muted-foreground">{choice.detail}</span></span>
             <input type="radio" name="destinationType" value={choice.value} className="size-5 shrink-0 accent-primary" checked={kind === choice.value}
               onChange={() => { setKind(choice.value); setDestination(""); }} />
           </label>

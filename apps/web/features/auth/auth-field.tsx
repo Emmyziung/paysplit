@@ -38,11 +38,11 @@ export function AuthField({ field, errors, attempted }: { field: Field; errors?:
             value, onChange: (event: React.ChangeEvent<HTMLInputElement>) => setValue(event.currentTarget.value),
             onBlur: () => setTouched(true),
           } : {})}
-          className={password ? "min-h-[60px] rounded-xl pr-12 shadow-xs" : "min-h-[60px] rounded-xl shadow-xs"} />
+          className={password ? "min-h-[60px] rounded-xl pr-12" : "min-h-[60px] rounded-xl"} />
         {password && (
           <button type="button" aria-controls={id} aria-label={visible ? `Hide ${field.label.toLowerCase()}` : `Show ${field.label.toLowerCase()}`}
             onClick={() => setVisible((current) => !current)} aria-pressed={visible}
-            className="absolute top-1/2 right-1 z-10 grid size-11 -translate-y-1/2 touch-manipulation place-items-center rounded-lg bg-background focus-visible:outline-2 focus-visible:outline-ring">
+            className="absolute top-1/2 right-1 z-10 grid size-11 -translate-y-1/2 touch-manipulation place-items-center rounded-lg focus-visible:outline-2 focus-visible:outline-ring">
             <Image className="pointer-events-none" src="/brand/show-password.svg" alt="" width={24} height={24} />
           </button>
         )}

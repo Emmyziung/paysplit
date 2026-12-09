@@ -120,6 +120,8 @@ test("shows live password requirements and toggles the password by touch at both
     try {
       await page.goto("/sign-up");
       const input = page.getByLabel("Password", { exact: true });
+      await expect(input).toHaveCSS("border-top-width", "0px");
+      await expect(input).toHaveCSS("background-color", "rgb(241, 244, 247)");
       const checklist = page.getByRole("list", { name: "Password requirements" });
       await expect(checklist.locator('[data-status="pending"]')).toHaveCount(5);
       await input.fill("lower");

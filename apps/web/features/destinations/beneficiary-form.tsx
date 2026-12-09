@@ -13,7 +13,7 @@ export type Beneficiary = Extract<DestinationView, { kind: "beneficiary" }>;
 export type Bank = Beneficiary["bank"];
 
 const panel = "grid gap-5 rounded-2xl border border-border bg-card p-5 sm:p-8";
-const select = "h-11 w-full rounded-lg border border-border bg-background px-3 text-base focus-visible:outline-2 focus-visible:outline-ring";
+const select = "h-11 w-full rounded-lg px-3 text-base";
 
 function AccountFields({ banks }: { banks: Bank[] }) {
   const [bank, setBank] = useState("");

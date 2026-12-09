@@ -67,6 +67,7 @@ Apply WCAG 2.2 AA to customer and admin journeys, provider handoffs, and support
 | 4.1.2, 4.1.3 | Accessible names and states, plus status announcements without unexpected focus changes |
 
 - Use consistent forms, currency displays, alerts, and status components. Label expected, confirmed, available, held, successful, and reversed values from backend DTOs.
+- Use the shared filled, borderless styling for text fields, selects, and text areas. Keep the bottom indicator visible for keyboard focus and invalid fields.
 - Provide loading, empty, validation, provider-delay, and failure states with the next safe action.
 - For activation and Run Now, show destinations, rules or amounts, applicable fees, and estimate limits. Allow edit or cancel before explicit confirmation.
 - Handle camera denial and provider timeouts. Offer provider-supported recovery or support guidance and keep verification checks in force.

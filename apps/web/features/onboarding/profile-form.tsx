@@ -29,7 +29,7 @@ export function ProfileForm({ profile, editing }: { profile: OnboardingView["pro
         <select id="profile-country" name="country" required autoComplete="country" value={country}
           onChange={(event) => setCountry(event.target.value)}
           aria-invalid={Boolean(countryError)} aria-describedby={countryError ? "country-error" : undefined}
-          className="min-h-12 w-full rounded-xl border border-border bg-background px-3 text-base text-foreground focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring aria-invalid:border-destructive sm:min-h-[60px]">
+          className="min-h-12 w-full rounded-xl px-3 text-base text-foreground sm:min-h-[60px]">
           <option value="" disabled>Choose your country</option>
           {countries.map(({ code, name }) => <option value={code} key={code}>{name}</option>)}
         </select>
@@ -38,7 +38,7 @@ export function ProfileForm({ profile, editing }: { profile: OnboardingView["pro
       <div className="space-y-1.5">
         <Label htmlFor="profile-phone">Mobile phone number</Label>
         <div className="flex rounded-xl">
-          {market && <span aria-hidden="true" className="grid shrink-0 place-items-center rounded-l-xl border border-r-0 border-border bg-background px-3 text-sm text-muted-foreground">{market.prefix}</span>}
+          {market && <span aria-hidden="true" className="grid shrink-0 place-items-center rounded-l-xl bg-field px-3 text-sm text-muted-foreground">{market.prefix}</span>}
           <Input id="profile-phone" name="phone" type="tel" autoComplete="tel" required maxLength={40}
             value={phone} onChange={(event) => setPhone(event.target.value)}
             placeholder="Enter your phone number"

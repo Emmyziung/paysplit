@@ -37,6 +37,9 @@ test("an email-verified customer can save, edit and remove a Wallet at mobile wi
   await page.goto("/wallets");
   await expect(page).toHaveURL(/\/sign-in$/);
   await registerCustomer(page);
+  await page.goto("/dashboard");
+  const homeIcon = page.getByRole("navigation", { name: "Mobile navigation" }).getByRole("link", { name: "Home" }).locator("img");
+  await expect.poll(() => homeIcon.evaluate((icon: HTMLImageElement) => icon.naturalWidth)).toBeGreaterThan(0);
 
   await page.goto("/wallets");
   await expect(page.getByText("No Wallets yet.")).toBeVisible();
@@ -46,12 +49,13 @@ test("an email-verified customer can save, edit and remove a Wallet at mobile wi
   await page.getByLabel("Wallet name").fill("Rainy day");
   await page.getByLabel("Category").selectOption("Emergency");
   await page.getByLabel("Target amount").fill("0.001");
-  await page.getByRole("button", { name: "Save Wallet", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Save and create rule", exact: true })).toHaveCSS("white-space", "nowrap");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByText("Enter a positive amount with up to two decimal places.")).toBeVisible();
   await expect(page.getByLabel("Wallet name")).toHaveValue("Rainy day");
   await expect(page.getByLabel("Category")).toHaveValue("Emergency");
   await page.getByLabel("Target amount").fill("10000.50");
-  await page.getByRole("button", { name: "Save Wallet", exact: true }).click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
 
   await expect(page.getByRole("heading", { name: "Rainy day" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Back to Wallets" })).toBeVisible();
@@ -67,6 +71,17 @@ test("an email-verified customer can save, edit and remove a Wallet at mobile wi
   const axe = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
   expect(axe.violations).toEqual([]);
 
+  await page.getByRole("link", { name: "Back to Wallets" }).click();
+  const carousel = page.getByRole("list", { name: "Wallets" });
+  const create = page.getByRole("link", { name: "Create Wallet", exact: true });
+  await expect(carousel).toBeVisible();
+  await expect(create).toBeVisible();
+  const rect = await create.boundingBox();
+  const listRect = await carousel.boundingBox();
+  if (!rect || !listRect) throw Error("Expected the Wallet carousel and create action to be laid out.");
+  expect(Math.abs(rect.x + rect.width / 2 - 160)).toBeLessThan(1);
+  expect(rect.y).toBeGreaterThan(listRect.y + listRect.height);
+  await page.getByRole("link", { name: "View Wallet Rainy day" }).click();
   await page.getByRole("link", { name: "Edit Wallet", exact: true }).click();
   await page.getByLabel("Target amount").clear();
   await page.getByRole("button", { name: "Save Wallet", exact: true }).click();
@@ -109,6 +124,15 @@ test("reviews and confirms an external rule and pauses it when the Beneficiary b
   await expect(page.getByText("0001000042", { exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Save and create rule" }).click();
   await expect(page.getByLabel("Destination").locator("option:checked")).toHaveText("Family rent (beneficiary)");
+  const destinationTypes = page.getByRole("group", { name: "Destination type" });
+  await expect.poll(() => destinationTypes.locator("img").evaluateAll(images => images.filter(image => (image as HTMLImageElement).naturalWidth > 0).length)).toBe(2);
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  const walletType = await destinationTypes.getByRole("radio", { name: /Move to Wallet/ }).boundingBox();
+  const beneficiaryType = await destinationTypes.getByRole("radio", { name: /Send to Beneficiary/ }).boundingBox();
+  if (!walletType || !beneficiaryType) throw Error("Expected both destination options to be visible.");
+  expect(Math.abs(walletType.y - beneficiaryType.y)).toBeLessThan(1);
+  expect(beneficiaryType.x).toBeGreaterThan(walletType.x);
+  await page.setViewportSize({ width: 390, height: 844 });
   await page.getByLabel("Rule name").fill("Rent allocation");
   await page.getByLabel("Amount (₦)").fill("20000");
   await expect(page.getByRole("button", { name: "Review & activate" })).toHaveCount(0);

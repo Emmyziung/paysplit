@@ -6,6 +6,7 @@
   --color-foreground: #101828;
   --color-muted: #f0f1f5;
   --color-muted-foreground: #475467;
+  --color-field: #f1f4f7;
   --color-border: #818da0;
   --color-primary: #086eb0;
   --color-primary-foreground: #ffffff;
@@ -18,4 +19,24 @@
 @layer base {
   body { @apply bg-background font-sans text-foreground; }
   a:focus-visible { @apply outline-2 outline-offset-4 outline-ring; }
+
+  input:where(:not([type="hidden"], [type="radio"], [type="checkbox"])), select, textarea {
+    border: 0;
+    outline: none;
+    background-color: var(--color-field);
+  }
+
+  :where(input:not([type="radio"], [type="checkbox"]), select, textarea):focus-visible {
+    box-shadow: inset 0 -2px var(--color-ring);
+  }
+
+  :where(input:not([type="radio"], [type="checkbox"]), select, textarea)[aria-invalid="true"] {
+    box-shadow: inset 0 -2px var(--color-destructive);
+  }
+
+  @media (forced-colors: active) {
+    :where(input:not([type="radio"], [type="checkbox"]), select, textarea):focus-visible {
+      border-block-end: 2px solid Highlight;
+    }
+  }
 }

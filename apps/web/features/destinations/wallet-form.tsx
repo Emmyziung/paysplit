@@ -38,7 +38,7 @@ export function WalletForm({ wallet }: { wallet?: Wallet }) {
         <div className="min-w-0 space-y-2">
           <Label htmlFor="wallet-category">Category</Label>
           <select id="wallet-category" name="category" required key={values?.category ?? wallet?.category ?? ""} defaultValue={values?.category ?? wallet?.category ?? ""}
-            className="h-11 w-full rounded-lg border border-border bg-background px-3 text-base focus-visible:outline-2 focus-visible:outline-ring"
+            className="h-11 w-full rounded-lg px-3 text-base"
             {...descriptor("category", errors?.category?.[0])}>
             <option value="">Select category</option>
             {walletCategory.options.map((category) => <option key={category}>{category}</option>)}
@@ -57,17 +57,17 @@ export function WalletForm({ wallet }: { wallet?: Wallet }) {
         <Label htmlFor="wallet-description">Description (optional)</Label>
         <textarea id="wallet-description" name="description" rows={3} maxLength={240}
           defaultValue={values?.description ?? wallet?.description ?? ""}
-          className="w-full rounded-lg border border-border bg-background px-3 py-2 text-base focus-visible:outline-2 focus-visible:outline-ring"
+          className="w-full rounded-lg px-3 py-2 text-base"
           {...descriptor("description", errors?.description?.[0])} />
         <FieldError name="description" error={errors?.description?.[0]} />
       </div>
       {state.error && <p role="alert" className="text-sm text-destructive">{state.error}</p>}
       {pending && <BrandLoader label="Saving Wallet…" inline />}
-      <div className={wallet ? "grid gap-3 sm:flex sm:justify-end" : "grid grid-cols-2 gap-3"}>
+      <div className={wallet ? "grid gap-3 sm:flex sm:justify-end" : "grid grid-cols-[auto_1fr] gap-2 sm:gap-3"}>
         <Button type="submit" variant={wallet ? "default" : "outline"} name="intent" value="save" disabled={pending}>
-          Save Wallet
+          {wallet ? "Save Wallet" : "Save"}
         </Button>
-        {!wallet && <Button type="submit" className={styles.brandButton} name="intent" value="rule" disabled={pending}>Save and create rule</Button>}
+        {!wallet && <Button type="submit" className={`${styles.brandButton} whitespace-nowrap`} name="intent" value="rule" disabled={pending}>Save and create rule</Button>}
       </div>
     </form>
   );
