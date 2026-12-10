@@ -1,7 +1,7 @@
 import { createHmac, randomBytes, randomUUID } from "node:crypto";
 import request from "supertest";
 import { createApp } from "../../app.ts";
-import type { PayoutProvider, VerifiedPayout } from "../../infrastructure/payments/paystack-payouts.ts";
+import { PaystackPayoutError, type PayoutProvider, type VerifiedPayout } from "../../infrastructure/payments/paystack-payouts.ts";
 import { payoutWorker } from "../payouts/payout-worker.ts";
 import { salaryBalance } from "./ledger-balances.ts";
 import { PrismaPg } from "@prisma/adapter-pg";
@@ -450,4 +450,61 @@ it("posts an earlier Wallet rule before reserving a payout and shares the claim 
   expect(replay).toEqual(first);
   expect(await db.beneficiaryPayout.count({ where: { customerId: owner } })).toBe(2);
   expect(await salaryBalance(db, owner)).toEqual({ balance: 140_000n, held: 20_000n, available: 120_000n });
+});
+
+it("keeps settlement recoverable when a new success event arrives during an older failed read", async () => {
+  const t = await payoutFixture(100_000n);
+  vi.mocked(t.provider.verify).mockImplementationOnce(async () => {
+    await t.runner.enqueue("transfer.success", t.intent.reference);
+    return t.response("failed");
+  });
+  await t.runner.recover(t.owner);
+  expect((await salaryBalance(db, t.owner)).held).toBe(10_000n);
+  t.setOutcome(t.response("failed"));
+  await t.runner.recover(t.owner);
+  expect((await salaryBalance(db, t.owner)).held).toBe(10_000n);
+  t.setOutcome(t.response("success"));
+  await t.runner.enqueue("transfer.success", t.intent.reference);
+  vi.setSystemTime(Date.now() + 86_400_000);
+  await t.runner.recover(t.owner);
+  const payout = await db.beneficiaryPayout.findUniqueOrThrow({ where: { outcomeId: t.intent.outcomeId } });
+  const wallet = await db.walletAllocationEntry.count({where: {customerId:t.owner, side:"credit"}});
+  const postings = await db.payoutEntry.count({where:{customerId:t.owner}});
+  expect({status:payout.status, walletCredits:wallet, payoutEntries:postings, funds:await salaryBalance(db,t.owner), recheckAt:payout.dueAt})
+    .toMatchObject({status:"confirmed", walletCredits:0, payoutEntries:2, funds:{balance:90_000n}});
+});
+
+it("preserves a known settlement conflict through a temporary provider outage", async () => {
+  const t = await payoutFixture(100_000n);
+  t.setOutcome(t.response("failed"));
+  await t.runner.recover(t.owner);
+  t.setOutcome(t.response("success"));
+  await t.runner.enqueue("transfer.success",t.intent.reference);
+  await t.runner.recover(t.owner);
+  const get = () => db.beneficiaryPayout.findUniqueOrThrow({ where: {outcomeId:t.intent.outcomeId} });
+  const conflict = await get();
+  expect(conflict.issue).toBe("conflicting_provider_outcome");
+  vi.setSystemTime(conflict.dueAt!.getTime()+1);
+  vi.mocked(t.provider.verify).mockRejectedValueOnce(new PaystackPayoutError("uncertain"));
+  await t.runner.recover(t.owner);
+  expect((await get()).issue).toBe("conflicting_provider_outcome");
+  await expect(t.execution.receipts(t.actor, { limit: 10 })).rejects.toMatchObject({ code: "CAPABILITY_DENIED" });
+});
+
+it("twelve overlapping workers settle and advance once, and twelve deliveries credit one new receipt", async () => {
+  const t=await payoutFixture();
+  t.setOutcome(t.response("success"));
+  const secondWorker=payoutWorker(otherDb,settings,t.provider,t.encrypt,{enabled:true});
+  const settle=await Promise.all(Array.from({length:12},(_,i)=>(i%2?t.runner:secondWorker).recover(t.owner)));
+  expect(settle.reduce((sum,x)=>sum+x.errors,0)).toBe(0);
+  expect(t.provider.submit).toHaveBeenCalledTimes(1);
+  expect(await db.payoutEntry.count({where:{customerId:t.owner}})).toBe(2);
+  expect(await db.walletAllocationEntry.count({where:{customerId:t.owner}})).toBe(2);
+  expect(await salaryBalance(db,t.owner)).toEqual({balance:60_000n,held:0n,available:60_000n});
+  const payment={providerPaymentId:randomUUID(),reference:randomUUID(),amountMinor:100_000n,paidAt:new Date(),verifiedAt:new Date(),
+    providerCustomerCode:t.owner,receiverAccountNumber:"1000000042",payer:demoBankPayer};
+  const results=await Promise.all(Array.from({length:12},()=>salary.postDeposit(payment,100_000n)));
+  expect(results.every(x=>x==="posted")).toBe(true);
+  expect(await db.salaryReceipt.count({where:{reference:payment.reference}})).toBe(1);
+  expect(await salaryBalance(db,t.owner)).toEqual({balance:160_000n,held:0n,available:160_000n});
 });

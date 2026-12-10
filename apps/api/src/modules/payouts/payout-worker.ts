@@ -126,20 +126,30 @@ export function payoutWorker(
     return owned(work, async (tx, item) => {
       const stamp = now();
       const delay = Math.min(60, 2 ** Math.min(item.checks, 6)) * minute;
-      const dueAt = item.eventVersion !== version ? stamp : new Date(stamp.getTime() + delay);
+      const dueAt = new Date(stamp.getTime() + delay);
       const release = { leaseId: null, leasedUntil: null, checks: { increment: 1 } } as const;
       const where = { outcomeId: item.outcomeId };
+      if (item.eventVersion !== version) {
+        await tx.beneficiaryPayout.update({ where, data: { ...release, dueAt: stamp } });
+        return { state: "pending" } as const;
+      }
       let outcome = result;
       const checked = result.kind === "verified" ? result.result : null;
       const wasOpen = item.status === "pending" || item.status === "retrying";
       if (checked && !matches(item, checked)) {
         outcome = { kind: "defer", issue: "provider_mismatch" };
-      } else if (checked && rejected.has(checked.status) && wasOpen && !item.reversalSignalled) {
+      } else if (checked && rejected.has(checked.status) && wasOpen) {
         outcome = { kind: "failed", issue: checked.status === "failed" ? "provider_failed" : "provider_approval" };
-      } else if (result.kind === "failed" && item.eventVersion !== version) {
-        outcome = { kind: "defer" };
+
       } else if (checked && item.status === "failed" && ["success", "reversed"].includes(checked.status)) {
         outcome = { kind: "defer", issue: "conflicting_provider_outcome" };
+      }
+      if (outcome.kind === "failed" && item.eventVersion > 0) {
+        const success = await tx.providerEvent.findFirst({
+          where: { provider: "paystack", reference: item.reference, type: "transfer.success" },
+          select: { reference: true },
+        });
+        if (success || item.reversalSignalled) outcome = { kind: "defer", issue: "provider_mismatch" };
       }
       if (outcome.kind === "failed") {
         await tx.beneficiaryPayout.update({ where, data: {
@@ -168,7 +178,7 @@ export function payoutWorker(
           ? "provider_approval" : status && !["pending", "success", "reversed"].includes(status) ? "unexpected_status" : undefined;
         const report = issue ?? (item.checks >= 8 && wasOpen ? "payout_unresolved" : undefined);
         await tx.beneficiaryPayout.update({ where, data: {
-          ...release, dueAt, issue: report ?? null, status: wasOpen && item.attempts ? "retrying" : item.status,
+          ...release, dueAt, issue: item.issue === "conflicting_provider_outcome" ? item.issue : report ?? null, status: wasOpen && item.attempts ? "retrying" : item.status,
           ...(outcome.kind === "verified" ? { providerTransferCode: outcome.result.code, merchantFeeMinor: outcome.result.merchantFeeMinor } : {}),
         } });
         if (item.attempts && (item.checks === 0 || report && item.issue !== report)) {

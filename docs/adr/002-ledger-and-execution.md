@@ -51,3 +51,7 @@ See the [financial invariants](../controls/FINANCIAL_INVARIANTS.md) and [Postgre
 | Process lower rules during uncertainty | Faster runs. Needs a policy for funds released later. |
 
 Serial evaluation makes funding decisions deterministic and can leave a run pending longer.
+
+### Assessment recovery policy
+
+Check the current lease and event version before applying provider evidence. A recorded success or reversal signal requires reconciliation before releasing principal. A verified conflict after release blocks further spending until owner review. Retain the one-day settlement check and signed reversal callbacks. A missed later reversal requires owner reconciliation.
