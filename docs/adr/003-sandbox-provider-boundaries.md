@@ -33,6 +33,8 @@ FR-32 requires the admin to initiate a simulated pay-in through the provider for
 
 **Assessment decision approved by the project owner on 2026-12-10.** Use Paystack Demo Bank and the customer's existing Test Bank salary account. PaySplit records one pending request per account before opening Demo Bank. The operator completes the transfer there. The existing salary receipt flow verifies the incoming payment and matches it automatically by the assigned account, exact NGN amount, and provider payment time at or after the request. Store the verified provider reference with the receipt link before queuing any applicable split. Use synthetic accounts controlled for this assessment flow. [Module 8 acceptance checks](../delivery/MODULE_08_ADMIN_DASHBOARD_AND_SANDBOX_PAYINS.md#4-delivery-and-acceptance) · [Paystack test payments](https://paystack.com/docs/v2/developer-tools/integration/test-payments#dedicated-virtual-accounts)
 
+The existing transaction scan can also find a failed Test Mode virtual-account transaction. Independently verify the reference, receiving account, exact NGN amount, and provider creation time. A matching definitive failure closes the pending request and writes an admin audit event atomically with the verification result. Missing or incomplete evidence leaves the request pending. [Paystack transaction verification](https://paystack.com/docs/payments/verify-payments/#transaction-statuses)
+
 ## Alternatives and consequences
 
 - SDK calls in the split engine would couple financial policy to vendor statuses.

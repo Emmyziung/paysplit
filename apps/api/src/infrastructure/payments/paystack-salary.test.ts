@@ -55,6 +55,25 @@ describe("Paystack test salary adapter", () => {
     await expect(adapter?.verify(payment.reference)).rejects.toMatchObject({ outcome: "rejected" });
   });
 
+  it("finds definitive test-account failures in the scan without a failure webhook", async () => {
+    const failed = { ...payment, status: "failed", paid_at: null, created_at: "2027-02-03T06:00:00.000Z" };
+    const request = vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(respond([payment, failed, { ...failed, status: "abandoned" }, { ...failed, domain: "live" }, null]))
+      .mockResolvedValueOnce(respond(failed))
+      .mockResolvedValueOnce(respond({ ...failed, authorization: null }));
+    const adapter = paystackSalary(testKey, request);
+    const from = new Date("2027-02-03T05:00:00.000Z");
+    const to = new Date("2027-02-03T07:00:00.000Z");
+    const results = await adapter?.listDeposits(from, to, 1);
+    expect(results?.deposits.map(item => item.status)).toEqual(["success", "failed"]);
+    expect(new URL(String(request.mock.calls[0][0])).searchParams.has("status")).toBe(false);
+    await expect(adapter?.verify(payment.reference)).resolves.toMatchObject({
+      status: "failed", amountMinor: 100_000n, attemptedAt: new Date(failed.created_at),
+      providerCustomerCode: customer.customer_code, receiverAccountNumber: account.account_number,
+    });
+    await expect(adapter?.verify(payment.reference)).rejects.toMatchObject({ outcome: "rejected" });
+  });
+
   it("reads back an existing assignment without issuing another allocation request", async () => {
     const request = vi.fn<typeof fetch>().mockResolvedValueOnce(respond(customer)).mockResolvedValueOnce(respond(account));
     const adapter = paystackSalary(testKey, request);

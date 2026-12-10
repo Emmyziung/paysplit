@@ -61,6 +61,18 @@ export function salaryDeposits(
       let result: string;
       try {
         const payment = await provider.verify(item.reference);
+        if (typeof payment !== "string" && "status" in payment) {
+          const update = await db.$transaction(async (tx) => {
+            const evidence = await tx.salaryDepositCheck.updateMany({
+              where: { reference: item.reference, status: "pending", dueAt: lease },
+              data: { status: "exception", reason: "provider_rejected" },
+            });
+            if (evidence.count) await repository.recordFailedPayIn(tx, payment, item.expectedAmountMinor);
+            return evidence;
+          });
+          exceptions += update.count;
+          continue;
+        }
         result = typeof payment === "string" ? payment : await repository.postDeposit(payment, item.expectedAmountMinor);
       } catch (error) {
         result = "pending";

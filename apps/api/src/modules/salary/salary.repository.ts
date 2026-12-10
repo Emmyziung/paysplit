@@ -3,15 +3,16 @@ import {
   type SalaryAccountView, type SalaryDepositReview, type SalaryPreferences,
 } from "@paysplit/contracts/salary-account";
 import type { Prisma, PrismaClient, SalaryPreference, SalaryReceipt } from "../../generated/prisma/client.ts";
-import type { VerifiedSalaryTransfer } from "../../infrastructure/payments/paystack-salary.ts";
+import type { VerifiedSalaryFailure, VerifiedSalaryTransfer } from "../../infrastructure/payments/paystack-salary.ts";
 import { AuthError } from "../auth/auth.errors.ts";
-import { linkAdminPayIn } from "../admin/admin-payins.repository.ts";
+import { failAdminPayIn, linkAdminPayIn } from "../admin/admin-payins.repository.ts";
 import { lockedEligibility, type EligibilitySettings } from "../destinations/configuration-eligibility.ts";
 import { configurationWrite, type ConfigurationActor } from "../destinations/destinations.repository.ts";
 import type { recipientEncryption } from "../destinations/recipient-encryption.ts";
 import { awaitedPayday, paymentMonth, priorMonthCutoff, salaryForecast, shiftMonth, type PaydaySetting } from "./salary-calendar.ts";
 
 import { salaryBalance } from "../split-execution/ledger-balances.ts";
+import { lockSplitCustomer } from "../split-execution/split-progress.ts";
 import { salaryDecision, type PayerMatcher, type SalaryPayer } from "./salary-payer.ts";
 
 export const salaryEncryptionScope = "salary:test-bank";
@@ -231,6 +232,22 @@ export function salaryRepository(
           where: { customerId: actor.customerId, status: "failed" }, data: { status: "pending", dueAt: now, attempts: 0 },
         });
       });
+    },
+
+    async recordFailedPayIn(tx: Prisma.TransactionClient, failure: VerifiedSalaryFailure, expectedAmount: bigint | null) {
+      const now = new Date();
+      if (!encryption || failure.attemptedAt > now || (expectedAmount !== null && failure.amountMinor !== expectedAmount)) return;
+      const candidate = await tx.salaryAccount.findUnique({ where: { providerCustomerCode: failure.providerCustomerCode },
+        select: { customerId: true } });
+      if (!candidate || !await lockSplitCustomer(tx, candidate.customerId)) return;
+      const account = await tx.salaryAccount.findUniqueOrThrow({ where: { customerId: candidate.customerId } });
+      if (account.status !== "active" || account.providerCustomerCode !== failure.providerCustomerCode ||
+          !account.activatedAt || failure.attemptedAt < account.activatedAt || !account.accountDetails || !account.providerAccountId ||
+          encryption.decrypt(account.customerId, salaryEncryptionScope, account.accountDetails).accountNumber !== failure.receiverAccountNumber) return;
+      const receipt = await tx.salaryReceipt.findFirst({ where: {
+        OR: [{ providerPaymentId: failure.providerPaymentId }, { reference: failure.reference }],
+      }, select: { id: true } });
+      if (!receipt) await failAdminPayIn(tx, account.customerId, account.providerAccountId, failure, now);
     },
 
     postDeposit(payment: VerifiedSalaryTransfer, expectedAmount: bigint | null) {

@@ -30,11 +30,17 @@ const paymentState = z.object({
   currency: z.string(),
   paid_at: z.iso.datetime({ offset: true }).nullish(),
   paidAt: z.iso.datetime({ offset: true }).nullish(),
+  created_at: z.iso.datetime({ offset: true }).nullish().catch(null),
+  createdAt: z.iso.datetime({ offset: true }).nullish().catch(null),
   customer: z.object({ customer_code: customerCode }).optional(),
   authorization: z.object({
     channel: z.string().optional(),
     receiver_bank_account_number: z.string().regex(/^\d{10}$/).nullish(),
   }).nullish(),
+});
+const listedDeposit = z.object({
+  domain: z.literal("test"), channel: z.literal("dedicated_nuban"), status: z.enum(["success", "failed"]),
+  reference, amount: z.int().positive().max(999_999_999_999_999),
 });
 
 export class SalaryProviderError extends Error {
@@ -61,6 +67,10 @@ export type VerifiedSalaryTransfer = {
   providerCustomerCode: string;
   receiverAccountNumber: string;
 };
+
+export type VerifiedSalaryFailure = Pick<VerifiedSalaryTransfer,
+  "providerPaymentId" | "reference" | "amountMinor" | "providerCustomerCode" | "receiverAccountNumber"
+> & { status: "failed"; attemptedAt: Date };
 
 export function paystackSalary(testKey: string | undefined, request = fetch) {
   if (!testKey) return undefined;
@@ -132,33 +142,41 @@ export function paystackSalary(testKey: string | undefined, request = fetch) {
     },
     async listDeposits(from: Date, to: Date, page: number) {
       const query = new URLSearchParams({
-        status: "success", from: from.toISOString(), to: to.toISOString(), perPage: "50", page: String(page),
+        from: from.toISOString(), to: to.toISOString(), perPage: "50", page: String(page),
       });
-      const rows = await get(`/transaction?${query}`, z.array(z.object({
-        domain: z.string(), channel: z.string(), reference, amount: z.int().positive().max(999_999_999_999_999),
-      })));
+      const rows = await get(`/transaction?${query}`, z.array(z.unknown()));
       if (!rows) throw new SalaryProviderError("transient");
       return {
-        deposits: rows.filter((item) => item.domain === "test" && item.channel === "dedicated_nuban"),
+        deposits: rows.flatMap((item) => {
+          const result = listedDeposit.safeParse(item);
+          return result.success ? [result.data] : [];
+        }),
         hasMore: rows.length === 50,
       };
     },
-    async verify(ref: string): Promise<VerifiedSalaryTransfer | "pending" | "unrelated"> {
+    async verify(ref: string): Promise<VerifiedSalaryTransfer | VerifiedSalaryFailure | "pending" | "unrelated"> {
       const payment = await get(`/transaction/verify/${encodeURIComponent(ref)}`, paymentState);
       if (!payment) return "pending";
       if (payment.domain !== "test" || payment.reference !== ref) throw new SalaryProviderError("mismatch");
       if (payment.channel !== "dedicated_nuban" && payment.authorization?.channel !== "dedicated_nuban") return "unrelated";
-      if (["failed", "abandoned", "reversed"].includes(payment.status)) throw new SalaryProviderError("rejected");
-      if (payment.status !== "success") return "pending";
+      if (payment.status === "abandoned" || payment.status === "reversed") throw new SalaryProviderError("rejected");
+      if (payment.status !== "success" && payment.status !== "failed") return "pending";
       const paidAt = payment.paid_at ?? payment.paidAt;
-      if (payment.currency !== "NGN" || !payment.customer || !payment.authorization?.receiver_bank_account_number || !paidAt) {
-        throw new SalaryProviderError("mismatch");
+      const receiverAccountNumber = payment.authorization?.receiver_bank_account_number;
+      if (payment.currency !== "NGN" || !payment.customer || !receiverAccountNumber) {
+        throw new SalaryProviderError(payment.status === "failed" ? "rejected" : "mismatch");
       }
-      return {
+      const binding = {
         providerPaymentId: String(payment.id), reference: payment.reference, amountMinor: BigInt(payment.amount),
-        paidAt: new Date(paidAt), verifiedAt: new Date(), payer: demoBankPayer, providerCustomerCode: payment.customer.customer_code,
-        receiverAccountNumber: payment.authorization.receiver_bank_account_number,
+        providerCustomerCode: payment.customer.customer_code, receiverAccountNumber,
       };
+      if (payment.status === "failed") {
+        const attemptedAt = payment.created_at ?? payment.createdAt;
+        if (!attemptedAt || paidAt) throw new SalaryProviderError("rejected");
+        return { ...binding, status: "failed", attemptedAt: new Date(attemptedAt) };
+      }
+      if (!paidAt) throw new SalaryProviderError("mismatch");
+      return { ...binding, paidAt: new Date(paidAt), verifiedAt: new Date(), payer: demoBankPayer };
     },
   };
 }

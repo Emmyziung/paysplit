@@ -81,9 +81,10 @@ async function fixture(canPayIn = false) {
   const providerKey = `sk_test_fixture_${randomUUID()}`;
   const cronToken = randomBytes(32).toString("hex");
   const providerRecords = new Map<string, Record<string, unknown>>();
+  const listedReferences = new Set<string>();
   const paystack = paystackSalary(providerKey, async input => {
     const path = new URL(String(input)).pathname;
-    if (path === "/transaction") return Response.json({ status: true, data: [] });
+    if (path === "/transaction") return Response.json({ status: true, data: [...listedReferences].map(ref => providerRecords.get(ref)) });
     const reference = path.split("/").at(-1) ?? "";
     const payment = providerRecords.get(reference);
     return payment ? Response.json({ status: true, data: payment }) : new Response(null, { status: 404 });
@@ -125,12 +126,16 @@ async function fixture(canPayIn = false) {
     } });
     return { id, email, code, accountNumber };
   };
-  function payment(target: Awaited<ReturnType<typeof customer>>, options?: { amount?: number; paidAt?: Date; status?: string }) {
+  function payment(target: Awaited<ReturnType<typeof customer>>, options?: {
+    amount?: number; paidAt?: Date; attemptedAt?: Date; status?: string; receiver?: string; listed?: boolean;
+  }) {
     const reference = randomUUID();
     const amount = options?.amount ?? 100_000;
     providerRecords.set(reference, { id: randomInt(2 ** 46), reference, status: options?.status ?? "success", amount, currency: "NGN", domain: "test",
-      channel: "dedicated_nuban", paid_at: (options?.paidAt ?? new Date()).toISOString(),
-      customer: { customer_code: target.code }, authorization: { receiver_bank_account_number: target.accountNumber } });
+      channel: "dedicated_nuban", paid_at: options?.status === "failed" ? null : (options?.paidAt ?? new Date()).toISOString(),
+      created_at: options?.attemptedAt?.toISOString(), customer: { customer_code: target.code },
+      authorization: { receiver_bank_account_number: options?.receiver ?? target.accountNumber } });
+    if (options?.listed) listedReferences.add(reference);
     return { reference, amount };
   }
   const webhook = (data: ReturnType<typeof payment>, signature?: string) => {
@@ -270,5 +275,41 @@ describe("Module 8 admin pay-in and receipt", () => {
     expect(await db.salaryReceipt.count({ where: { reference: payment.reference, journal: { isNot: null } } })).toBe(1);
     expect(await owner.adminAudit.count({ where: { targetId: runId, action: "pay_in_attributed" } })).toBe(1);
     expect(await db.adminPayIn.count({ where: { customerId: customer.id } })).toBe(1);
+  });
+
+  it("records a matched Paystack failure in admin history only and ignores incomplete or unrelated evidence", async () => {
+    const f = await fixture(true);
+    const customer = await f.customer();
+    const credential = await f.signIn();
+    const review = async (token: string) => f.call("post", adminPaths.review, token)
+      .send({ customerId: customer.id, amountMinor: "100000" }).expect(201);
+    const initialReview = await review(credential);
+    const { body: { runId, session } } = await f.call("post", adminPaths.confirm, credential)
+      .send({ reviewId: initialReview.body.id, password: original, code: goodCode }).expect(200);
+    const path = adminPaths.run.replace("{id}", runId);
+    f.payment(customer, { status: "failed", listed: true });
+    f.payment(customer, { status: "failed", attemptedAt: new Date(Date.now() - 30_000), listed: true });
+    f.payment(customer, { status: "failed", attemptedAt: new Date(), amount: 99_900, listed: true });
+    f.payment(customer, { status: "failed", attemptedAt: new Date(), receiver: "0000000050", listed: true });
+    await db.salaryScan.update({ where: { id: 1 }, data: { dueAt: new Date(0), windowEnd: null, page: 1 } });
+    await f.cron().expect(200);
+    expect((await f.call("get", path, session.credential).expect(200)).body).toMatchObject({ status: "pending", receipt: null });
+
+    const failed = f.payment(customer, { status: "failed", attemptedAt: new Date(), listed: true });
+    await db.salaryScan.update({ where: { id: 1 }, data: { dueAt: new Date(0) } });
+    await f.cron().expect(200);
+    expect((await f.call("get", path, session.credential).expect(200)).body).toMatchObject({
+      status: "failed", receipt: null, failureReason: "Paystack confirmed that the test transfer failed.",
+    });
+    await review(session.credential);
+    await db.salaryScan.update({ where: { id: 1 }, data: { dueAt: new Date(0) } });
+    await f.cron().expect(200);
+    expect(await db.salaryReceipt.count({ where: { customerId: customer.id } })).toBe(0);
+    expect(await db.ledgerJournal.count({ where: { customerId: customer.id } })).toBe(0);
+    expect(await db.salaryCycle.count({ where: { customerId: customer.id } })).toBe(0);
+    expect(await owner.adminAudit.findMany({ where: { targetId: runId, action: "pay_in_failed" },
+      select: { adminId: true, requestId: true, outcome: true } })).toEqual([
+      { adminId: f.admin.id, requestId: failed.reference, outcome: "failed" },
+    ]);
   });
 });
