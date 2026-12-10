@@ -81,7 +81,8 @@ export function paystackSalary(testKey: string | undefined, request = fetch) {
     }
     if (response.status === 404 && !body) return null;
     if (response.status === 429 || response.status >= 500) throw new SalaryProviderError("transient");
-    if (!response.ok) throw new SalaryProviderError("rejected");
+    // A rejected HTTP lookup does not establish the outcome of a deposit.
+    if (!response.ok) throw new SalaryProviderError(body ? "rejected" : "transient");
     const envelope = z.object({ status: z.literal(true), data: z.unknown() }).safeParse(await response.json().catch(() => null));
     if (!envelope.success) throw new SalaryProviderError("mismatch");
     const result = schema.safeParse(envelope.data.data);

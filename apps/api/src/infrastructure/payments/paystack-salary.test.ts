@@ -46,6 +46,15 @@ describe("Paystack test salary adapter", () => {
     await expect(adapter?.verify(payment.reference)).rejects.toMatchObject({ outcome: "mismatch" });
   });
 
+  it("keeps an unavailable lookup retryable and quarantines a verified terminal payment", async () => {
+    const request = vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(new Response(null, { status: 403 }))
+      .mockResolvedValueOnce(respond({ ...payment, status: "failed" }));
+    const adapter = paystackSalary(testKey, request);
+    await expect(adapter?.verify(payment.reference)).rejects.toMatchObject({ outcome: "transient" });
+    await expect(adapter?.verify(payment.reference)).rejects.toMatchObject({ outcome: "rejected" });
+  });
+
   it("reads back an existing assignment without issuing another allocation request", async () => {
     const request = vi.fn<typeof fetch>().mockResolvedValueOnce(respond(customer)).mockResolvedValueOnce(respond(account));
     const adapter = paystackSalary(testKey, request);
