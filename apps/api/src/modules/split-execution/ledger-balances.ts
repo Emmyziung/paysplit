@@ -1,12 +1,12 @@
 import type { Prisma } from "../../generated/prisma/client.ts";
 
 export async function salaryBalance(tx: Prisma.TransactionClient, customerId: string) {
-  const [row] = await tx.$queryRaw<{ amount: string }[]>`
-    SELECT coalesce(sum(CASE side WHEN 'credit' THEN "amountMinor" ELSE -"amountMinor" END), 0)::text AS amount
-    FROM "sandbox"."CustomerLedgerMovement"
-    WHERE "customerId" = ${customerId}::uuid AND account = 'salary_liability'
+  const [row] = await tx.$queryRaw<{ balance: string; held: string }[]>`
+    SELECT balance::text, held::text FROM "sandbox"."salary_funds"(${customerId}::uuid)
   `;
-  return row?.amount ?? "0";
+  const balance = BigInt(row.balance);
+  const held = BigInt(row.held);
+  return { balance, held, available: balance - held };
 }
 
 export async function walletBalances(tx: Prisma.TransactionClient, customerId: string, ids: readonly string[]) {

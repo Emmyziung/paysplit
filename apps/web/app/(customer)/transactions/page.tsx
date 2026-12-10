@@ -8,6 +8,7 @@ import { formatNaira } from "../../../features/destinations/money";
 import { WalletScreen } from "../../../features/destinations/wallet-view";
 import { TransactionStatus, TransactionTable, TransactionTabs, transactionLabels } from "../../../features/transactions/transaction-table";
 import styles from "../../../features/transactions/transactions.module.css";
+import { outcomeReasons } from "../../../features/split-execution/outcome-breakdown";
 import { requireCustomer } from "../../../lib/server/require-customer";
 import { transactionsApi } from "../../../lib/server/transactions-api";
 
@@ -18,21 +19,21 @@ export default async function TransactionsPage({ searchParams }: { searchParams:
   if (!await requireCustomer()) return <AccountUnavailable path="/transactions" />;
   const requested = await searchParams;
   const category = transactionCategory.safeParse(requested.category).data;
-  const navigation = transactionQuery.safeParse({ after: requested.after, before: requested.before, category });
+  const navigation = transactionQuery.safeParse({ after: requested.after, before: requested.before, category, destinationId: requested.destinationId });
   if (!navigation.success) redirect("/transactions");
   const cursor = navigation.data;
   const selected = transactionParams.safeParse({ transactionId: requested.transaction }).data?.transactionId;
-  const pageHref = (values: { category?: typeof category; before?: string; after?: string; transaction?: string } = {}) => {
+  const pageHref = (values: { category?: typeof category; before?: string; after?: string; transaction?: string; destinationId?: string } = {}) => {
     const query = new URLSearchParams();
     for (const [key, value] of Object.entries(values)) if (value) query.set(key, value);
     return query.size ? `/transactions?${query}` : "/transactions";
   };
-  const current = { category, after: cursor.after, before: cursor.before };
+  const current = { category, after: cursor.after, before: cursor.before, destinationId: cursor.destinationId };
   const listQuery = new URLSearchParams({ limit: "10" });
   for (const [key, value] of Object.entries(current)) if (value) listQuery.set(key, value);
   const [feed, detail] = await Promise.all([transactionsApi.list(listQuery), selected ? transactionsApi.read(selected) : null]);
   if (feed.status === "signed-out" || detail?.status === "signed-out") redirect("/sign-in");
-  if (feed.status === "not-found" && (cursor.after || cursor.before)) redirect(pageHref({ category }));
+  if (feed.status === "not-found" && (cursor.after || cursor.before)) redirect(pageHref({ category, destinationId: cursor.destinationId }));
   if (detail?.status === "not-found") notFound();
   const transaction = detail?.status === "ok" ? detail.value : null;
 
@@ -47,8 +48,8 @@ export default async function TransactionsPage({ searchParams }: { searchParams:
       {feed.status === "ok" && <footer className={styles.footer}>
         <p>Showing {feed.value.items.length} of {feed.value.total} activity entries</p>
         <nav className={styles.pagination} aria-label="Transaction pages">
-          {feed.value.previousCursor && <Link className={styles.outgoingLink} href={pageHref({ category, before: feed.value.previousCursor })}>Previous</Link>}
-          {feed.value.nextCursor && <Link className={styles.outgoingLink} href={pageHref({ category, after: feed.value.nextCursor })}>Next</Link>}
+          {feed.value.previousCursor && <Link className={styles.outgoingLink} href={pageHref({ category, destinationId: cursor.destinationId, before: feed.value.previousCursor })}>Previous</Link>}
+          {feed.value.nextCursor && <Link className={styles.outgoingLink} href={pageHref({ category, destinationId: cursor.destinationId, after: feed.value.nextCursor })}>Next</Link>}
         </nav>
       </footer>}
     </section>
@@ -65,6 +66,14 @@ export default async function TransactionsPage({ searchParams }: { searchParams:
           <div><dt>Category</dt><dd>{transaction.category}</dd></div>
           <div><dt>Timestamp</dt><dd>{timestamp.format(new Date(transaction.occurredAt))}</dd></div>
           <div><dt>Reference</dt><dd>{transaction.reference}</dd></div>
+          {transaction.providerReference && transaction.providerReference !== transaction.reference &&
+            <div><dt>Paystack reference</dt><dd>{transaction.providerReference}</dd></div>}
+          {transaction.customerFeeMinor && <div><dt>Customer fee</dt><dd>{formatNaira(transaction.customerFeeMinor)}</dd></div>}
+          {transaction.reason && <div><dt>Reason</dt><dd>{outcomeReasons[transaction.reason]}</dd></div>}
+          {transaction.relatedTransactionId && <div><dt>Related movement</dt>
+            <dd><Link className="text-link" href={pageHref({ ...current, transaction: transaction.relatedTransactionId })}>
+              {transaction.type === "beneficiary_reversal" ? "View original payout" : "View reversal"}
+            </Link></dd></div>}
           {transaction.ruleName && <div><dt>Split rule</dt><dd>{transaction.ruleName}</dd></div>}
           {transaction.executionId && <div><dt>Split</dt><dd><Link className="text-link" href={`/split-rules/history/${transaction.executionId}`}>View split details</Link></dd></div>}
         </dl>

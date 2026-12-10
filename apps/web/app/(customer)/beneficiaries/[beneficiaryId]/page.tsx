@@ -9,9 +9,11 @@ import { RemoveBeneficiaryForm } from "../../../../features/destinations/benefic
 import styles from "../../../../features/destinations/wallet-view.module.css";
 import { WalletScreen } from "../../../../features/destinations/wallet-view";
 import { formatAllocation } from "../../../../features/split-rules/split-rule-summary";
+import { TransactionTable } from "../../../../features/transactions/transaction-table";
 import { destinationsApi } from "../../../../lib/server/destinations-api";
 import { requireCustomer } from "../../../../lib/server/require-customer";
 import { splitRulesApi } from "../../../../lib/server/split-rules-api";
+import { transactionsApi } from "../../../../lib/server/transactions-api";
 import { cn } from "../../../../lib/utils";
 
 async function LinkedRule({ ruleId, name }: { ruleId: string; name: string }) {
@@ -27,6 +29,18 @@ async function LinkedRule({ ruleId, name }: { ruleId: string; name: string }) {
       <Link href={`/split-rules/${ruleId}/edit`} className={cn(buttonVariants(), "min-h-10 w-full")}>Reconfigure rule</Link>
     </div>
   );
+}
+
+async function TransferHistory({ destinationId }: { destinationId: string }) {
+  const query = new URLSearchParams({ category: "beneficiary", destinationId });
+  const result = await transactionsApi.list(new URLSearchParams({ ...Object.fromEntries(query), limit: "5" }));
+  if (result.status === "signed-out") redirect("/sign-in");
+  return <>
+    <TransactionTable items={result.status === "ok" ? result.value.items : []} unavailable={result.status !== "ok"}
+      detailHref={id => `/transactions?${query}&transaction=${encodeURIComponent(id)}`} />
+    {result.status === "ok" && result.value.nextCursor &&
+      <Link className="text-sm text-link" href={`/transactions?${query}`}>View all transfers</Link>}
+  </>;
 }
 
 export default async function BeneficiaryPage({ params }: { params: Promise<{ beneficiaryId: string }> }) {
@@ -58,6 +72,9 @@ export default async function BeneficiaryPage({ params }: { params: Promise<{ be
             {beneficiary.narration && <div className="col-span-full"><dt className="text-xs text-muted-foreground">Payment narration</dt><dd className="break-words">{beneficiary.narration}</dd></div>}
           </dl>
           <Link href={`/beneficiaries/${id}/bank`} className="inline-flex min-h-11 items-center px-4 text-sm text-link">Change bank account</Link>
+          {beneficiary.bank.code === "001" && <p className="px-4 pb-4 text-sm text-muted-foreground">
+            For sandbox payouts, switch this Beneficiary to the Zenith Bank test account.
+          </p>}
         </section>
         <section aria-labelledby="linked-rule-title">
           <h2 id="linked-rule-title" className="mb-2 text-sm font-medium">Linked rule</h2>
@@ -68,7 +85,7 @@ export default async function BeneficiaryPage({ params }: { params: Promise<{ be
         </section>
         <section aria-labelledby="transfer-history-title">
           <h2 id="transfer-history-title" className="mb-2 text-sm font-medium">Transfer history</h2>
-          <p className="rounded-2xl bg-white p-4 text-sm text-muted-foreground">No transfers yet.</p>
+          <Suspense fallback={<BrandLoader label="Loading transfers…" />}><TransferHistory destinationId={id} /></Suspense>
         </section>
         <RemoveBeneficiaryForm beneficiary={beneficiary} />
       </div>

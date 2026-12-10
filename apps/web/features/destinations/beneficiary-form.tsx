@@ -27,7 +27,9 @@ function AccountFields({ banks }: { banks: Bank[] }) {
       </div>
       <div className="space-y-2">
         <Label htmlFor="beneficiary-account">Account number</Label>
-        <Input id="beneficiary-account" name="accountNumber" required inputMode="numeric" pattern="[0-9]{10}" maxLength={10} autoComplete="off" />
+        <Input id="beneficiary-account" name="accountNumber" required inputMode="numeric" pattern="[0-9]{10}" maxLength={10}
+          autoComplete="off" aria-describedby={bank === "057" ? "beneficiary-example" : undefined} />
+        {bank === "057" && <p id="beneficiary-example" className="text-sm text-muted-foreground">Test account number 1000000001</p>}
       </div>
     </div>
   );

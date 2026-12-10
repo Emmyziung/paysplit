@@ -782,6 +782,8 @@ export interface components {
                 last4: string;
             } | null;
             balanceMinor: string;
+            heldMinor?: string;
+            availableMinor?: string;
             nextExpectedDate: string | null;
             awaitingDate: string | null;
             noSplitMonth: string | null;
@@ -3992,6 +3994,8 @@ export interface operations {
                         items: {
                             allocatedMinor: string;
                             remainderMinor: string;
+                            walletAllocatedMinor?: string;
+                            beneficiaryTransferredMinor?: string;
                             /** Format: uuid */
                             id: string;
                             source: {
@@ -4007,7 +4011,8 @@ export interface operations {
                             /** @enum {string} */
                             trigger: "manual" | "automatic";
                             /** @enum {string} */
-                            status: "successful" | "partial" | "no_allocation";
+                            status: "successful" | "partial" | "no_allocation" | "pending" | "failed" | "reversed";
+                            heldMinor?: string;
                             outcomes: {
                                 /** Format: uuid */
                                 ruleId: string;
@@ -4021,7 +4026,10 @@ export interface operations {
                                 requestedMinor: string;
                                 actualMinor: string;
                                 transactionId: string | null;
-                                reason: ("insufficient_funds" | "rounded_to_zero" | "beneficiary_unavailable") | null;
+                                reason: ("insufficient_funds" | "rounded_to_zero" | "beneficiary_unavailable" | "payout_limit" | "authorization_changed" | "provider_approval" | "provider_refused" | "provider_failed") | null;
+                                /** @enum {string} */
+                                status?: "queued" | "pending" | "retrying" | "skipped" | "successful" | "failed" | "reversed";
+                                availableMinor?: string;
                             }[];
                         }[];
                         nextCursor: string | null;
@@ -4114,6 +4122,8 @@ export interface operations {
                     "application/json": {
                         allocatedMinor: string;
                         remainderMinor: string;
+                        walletAllocatedMinor?: string;
+                        beneficiaryTransferredMinor?: string;
                         /** Format: uuid */
                         id: string;
                         source: {
@@ -4129,7 +4139,8 @@ export interface operations {
                         /** @enum {string} */
                         trigger: "manual" | "automatic";
                         /** @enum {string} */
-                        status: "successful" | "partial" | "no_allocation";
+                        status: "successful" | "partial" | "no_allocation" | "pending" | "failed" | "reversed";
+                        heldMinor?: string;
                         outcomes: {
                             /** Format: uuid */
                             ruleId: string;
@@ -4143,7 +4154,10 @@ export interface operations {
                             requestedMinor: string;
                             actualMinor: string;
                             transactionId: string | null;
-                            reason: ("insufficient_funds" | "rounded_to_zero" | "beneficiary_unavailable") | null;
+                            reason: ("insufficient_funds" | "rounded_to_zero" | "beneficiary_unavailable" | "payout_limit" | "authorization_changed" | "provider_approval" | "provider_refused" | "provider_failed") | null;
+                            /** @enum {string} */
+                            status?: "queued" | "pending" | "retrying" | "skipped" | "successful" | "failed" | "reversed";
+                            availableMinor?: string;
                         }[];
                     };
                 };
@@ -4235,6 +4249,8 @@ export interface operations {
                         latest: {
                             allocatedMinor: string;
                             remainderMinor: string;
+                            walletAllocatedMinor?: string;
+                            beneficiaryTransferredMinor?: string;
                             /** Format: uuid */
                             id: string;
                             source: {
@@ -4250,7 +4266,8 @@ export interface operations {
                             /** @enum {string} */
                             trigger: "manual" | "automatic";
                             /** @enum {string} */
-                            status: "successful" | "partial" | "no_allocation";
+                            status: "successful" | "partial" | "no_allocation" | "pending" | "failed" | "reversed";
+                            heldMinor?: string;
                             outcomes: {
                                 /** Format: uuid */
                                 ruleId: string;
@@ -4264,7 +4281,10 @@ export interface operations {
                                 requestedMinor: string;
                                 actualMinor: string;
                                 transactionId: string | null;
-                                reason: ("insufficient_funds" | "rounded_to_zero" | "beneficiary_unavailable") | null;
+                                reason: ("insufficient_funds" | "rounded_to_zero" | "beneficiary_unavailable" | "payout_limit" | "authorization_changed" | "provider_approval" | "provider_refused" | "provider_failed") | null;
+                                /** @enum {string} */
+                                status?: "queued" | "pending" | "retrying" | "skipped" | "successful" | "failed" | "reversed";
+                                availableMinor?: string;
                             }[];
                         } | null;
                         months: {
@@ -4350,6 +4370,7 @@ export interface operations {
                 after?: string;
                 before?: string;
                 category?: "wallet" | "beneficiary";
+                destinationId?: string;
             };
             header?: never;
             path?: never;
@@ -4368,7 +4389,7 @@ export interface operations {
                             id: string;
                             reference: string;
                             /** @enum {string} */
-                            type: "salary_deposit" | "other_deposit" | "wallet_allocation" | "beneficiary_transfer";
+                            type: "salary_deposit" | "other_deposit" | "wallet_allocation" | "beneficiary_transfer" | "beneficiary_reversal";
                             /** @enum {string} */
                             direction: "incoming" | "outgoing";
                             /** @enum {string} */
@@ -4383,6 +4404,10 @@ export interface operations {
                             category: string;
                             ruleName: string | null;
                             executionId: string | null;
+                            relatedTransactionId?: string | null;
+                            providerReference?: string | null;
+                            customerFeeMinor?: string;
+                            reason?: ("authorization_changed" | "provider_approval" | "provider_refused" | "provider_failed") | null;
                         }[];
                         total: number;
                         nextCursor: string | null;
@@ -4477,7 +4502,7 @@ export interface operations {
                         id: string;
                         reference: string;
                         /** @enum {string} */
-                        type: "salary_deposit" | "other_deposit" | "wallet_allocation" | "beneficiary_transfer";
+                        type: "salary_deposit" | "other_deposit" | "wallet_allocation" | "beneficiary_transfer" | "beneficiary_reversal";
                         /** @enum {string} */
                         direction: "incoming" | "outgoing";
                         /** @enum {string} */
@@ -4492,6 +4517,10 @@ export interface operations {
                         category: string;
                         ruleName: string | null;
                         executionId: string | null;
+                        relatedTransactionId?: string | null;
+                        providerReference?: string | null;
+                        customerFeeMinor?: string;
+                        reason?: ("authorization_changed" | "provider_approval" | "provider_refused" | "provider_failed") | null;
                     };
                 };
             };
@@ -4683,6 +4712,8 @@ export interface operations {
                     "application/json": {
                         allocatedMinor: string;
                         remainderMinor: string;
+                        walletAllocatedMinor?: string;
+                        beneficiaryTransferredMinor?: string;
                         source: {
                             /** Format: uuid */
                             receiptId: string;
@@ -4706,7 +4737,10 @@ export interface operations {
                             requestedMinor: string;
                             actualMinor: string;
                             transactionId: string | null;
-                            reason: ("insufficient_funds" | "rounded_to_zero" | "beneficiary_unavailable") | null;
+                            reason: ("insufficient_funds" | "rounded_to_zero" | "beneficiary_unavailable" | "payout_limit" | "authorization_changed" | "provider_approval" | "provider_refused" | "provider_failed") | null;
+                            /** @enum {string} */
+                            status?: "queued" | "pending" | "retrying" | "skipped" | "successful" | "failed" | "reversed";
+                            availableMinor?: string;
                         }[];
                     };
                 };
@@ -4835,6 +4869,8 @@ export interface operations {
                     "application/json": {
                         allocatedMinor: string;
                         remainderMinor: string;
+                        walletAllocatedMinor?: string;
+                        beneficiaryTransferredMinor?: string;
                         /** Format: uuid */
                         id: string;
                         source: {
@@ -4850,7 +4886,8 @@ export interface operations {
                         /** @enum {string} */
                         trigger: "manual" | "automatic";
                         /** @enum {string} */
-                        status: "successful" | "partial" | "no_allocation";
+                        status: "successful" | "partial" | "no_allocation" | "pending" | "failed" | "reversed";
+                        heldMinor?: string;
                         outcomes: {
                             /** Format: uuid */
                             ruleId: string;
@@ -4864,7 +4901,10 @@ export interface operations {
                             requestedMinor: string;
                             actualMinor: string;
                             transactionId: string | null;
-                            reason: ("insufficient_funds" | "rounded_to_zero" | "beneficiary_unavailable") | null;
+                            reason: ("insufficient_funds" | "rounded_to_zero" | "beneficiary_unavailable" | "payout_limit" | "authorization_changed" | "provider_approval" | "provider_refused" | "provider_failed") | null;
+                            /** @enum {string} */
+                            status?: "queued" | "pending" | "retrying" | "skipped" | "successful" | "failed" | "reversed";
+                            availableMinor?: string;
                         }[];
                     };
                 };

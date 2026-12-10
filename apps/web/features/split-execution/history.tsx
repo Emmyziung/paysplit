@@ -5,15 +5,18 @@ import { formatSalaryDate, formatSalaryMonth } from "../salary-account/salary-su
 
 export const executionStatus: Record<ExecutionResult["status"], string> = {
   successful: "Successful", partial: "Partially completed", no_allocation: "No allocations",
+  pending: "Pending", failed: "Failed", reversed: "Reversed",
 };
 
 export function ExecutionTotals({ run }: { run: ExecutionResult }) {
   return (
     <dl className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
       <div><dt className="text-muted-foreground">Salary used</dt><dd className="mt-1 font-semibold">{formatNaira(run.source.amountMinor)}</dd></div>
-      <div><dt className="text-muted-foreground">Wallet allocations</dt><dd className="mt-1 font-semibold">{formatNaira(run.allocatedMinor)}</dd></div>
-      <div><dt className="text-muted-foreground">Beneficiary transfers</dt><dd className="mt-1 font-semibold">₦0.00</dd></div>
+      <div><dt className="text-muted-foreground">Wallet allocations</dt><dd className="mt-1 font-semibold">{formatNaira(run.walletAllocatedMinor ?? run.allocatedMinor)}</dd></div>
+      <div><dt className="text-muted-foreground">Beneficiary transfers</dt><dd className="mt-1 font-semibold">{formatNaira(run.beneficiaryTransferredMinor ?? "0")}</dd></div>
       <div><dt className="text-muted-foreground">Remainder</dt><dd className="mt-1 font-semibold">{formatNaira(run.remainderMinor)}</dd></div>
+      {run.heldMinor && run.heldMinor !== "0" && <div><dt className="text-muted-foreground">Held for payout</dt>
+        <dd className="mt-1 font-semibold">{formatNaira(run.heldMinor)}</dd></div>}
     </dl>
   );
 }

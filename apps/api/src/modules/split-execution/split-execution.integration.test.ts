@@ -1,4 +1,9 @@
-import { randomBytes, randomUUID } from "node:crypto";
+import { createHmac, randomBytes, randomUUID } from "node:crypto";
+import request from "supertest";
+import { createApp } from "../../app.ts";
+import type { PayoutProvider, VerifiedPayout } from "../../infrastructure/payments/paystack-payouts.ts";
+import { payoutWorker } from "../payouts/payout-worker.ts";
+import { salaryBalance } from "./ledger-balances.ts";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { afterAll, afterEach, beforeEach, expect, it, vi } from "vitest";
 import { sandboxDatabaseUrl, validateDatabaseTarget } from "../../database-config.ts";
@@ -242,4 +247,207 @@ it("reads each posted movement once and projects active rules from expected sala
     months: [{ month: "2026-11", walletAllocatedMinor: "0", beneficiaryTransferredMinor: "0" }],
     previousMonth: "2026-02", nextMonth: null,
   });
+});
+
+async function payoutFixture(walletAmount = 30_000n, walletFirst = false) {
+  const test = await fixture();
+  const owner = test.actor.customerId;
+  const encrypt = encryption;
+  if (!encrypt) throw Error("Missing fixture encryption");
+  const beneficiaryId = await db.$transaction(async tx => {
+    const beneficiary = await tx.destination.create({ data: { customerId: owner, kind: "beneficiary", name: "Family", category: "Family" } });
+    await tx.recipientRevision.create({ data: {
+      customerId: owner, destinationId: beneficiary.id, number: 1, bankCode: "057", bankName: "Zenith Bank (Paystack sandbox)",
+      maskedAccountNumber: "******0001", encryptedAccount: encrypt.encrypt(owner, "057", {
+        accountNumber: "1000000001", accountName: "Sandbox Recipient",
+      }),
+    } });
+    const payoutRule = await tx.splitRule.create({ data: {
+      customerId: owner, destinationId: beneficiary.id, name: "Family support", status: "active", priority: walletFirst ? 2 : 1, fixedMinor: 10_000n,
+    } });
+    await snapshotRule(tx, payoutRule, 1);
+    const wallet = await tx.destination.create({ data: { customerId: owner, kind: "wallet", name: "Savings", category: "Savings" } });
+    const walletRule = await tx.splitRule.create({ data: {
+      customerId: owner, destinationId: wallet.id, name: "Savings", status: "active", priority: walletFirst ? 1 : 2, fixedMinor: walletAmount,
+    } });
+    await snapshotRule(tx, walletRule, null);
+    return beneficiary.id;
+  });
+  const execution = createSplitExecution(db, settings, verify, true);
+  const first = await test.deposit();
+  await salary.review(test.actor, first.receipt.id, { kind: "classification", isSalary: true });
+  const [created] = await Promise.all([
+    execution.recover(owner), createSplitExecution(otherDb, settings, verify, true).recover(owner),
+  ]);
+  expect(created.failed).toBe(0);
+  const { items: [run] } = await execution.history(test.actor, { limit: 10 });
+  const intent = await db.beneficiaryPayout.findFirstOrThrow({ where: { customerId: owner } });
+  const transferCode = `TRF_${randomBytes(8).toString("hex")}`;
+  let outcome: VerifiedPayout | null = null;
+  const response = (status: string): VerifiedPayout => ({
+    reference: intent.reference, amountMinor: intent.amountMinor, recipientId: 42, recipientCode: "RCP_fixture",
+    code: transferCode, status, merchantFeeMinor: 1_000n,
+  });
+  const provider: PayoutProvider = {
+    recipient: vi.fn(async () => ({ id: 42, code: "RCP_fixture" })),
+    submit: vi.fn(async () => transferCode),
+    verify: vi.fn(async () => outcome),
+  };
+  const runner = payoutWorker(db, settings, provider, encrypt, { enabled: true });
+  return { ...test, owner, run, intent, beneficiaryId, execution, provider, runner, response, encrypt,
+    setOutcome(value: VerifiedPayout | null) { outcome = value; },
+  };
+}
+
+it("holds a payout through an accepted timeout, deduplicates events, resumes the split, and links late reversal", async () => {
+  const test = await payoutFixture();
+  const { owner, actor, beneficiaryId, run, intent, provider, runner, response, setOutcome, execution, encrypt } = test;
+  const feed = createTransactions(db);
+  const payoutId = `beneficiary:${intent.outcomeId}`;
+  expect(run).toMatchObject({ status: "pending", heldMinor: "10000", allocatedMinor: "0", remainderMinor: "90000" });
+  expect(run.outcomes.map(row => row.status)).toEqual(["pending", "queued"]);
+  expect(await salaryBalance(db, owner)).toEqual({ balance: 100_000n, held: 10_000n, available: 90_000n });
+  expect((await feed.list(owner, { category: "beneficiary", destinationId: beneficiaryId, limit: 10 })).items)
+    .toMatchObject([{ id: payoutId, status: "pending" }]);
+
+  vi.mocked(provider.submit).mockRejectedValueOnce(Error("Accepted before the request timed out"));
+  vi.mocked(provider.verify).mockRejectedValueOnce(Error("Provider unavailable"));
+  expect(await runner.recover(owner)).toMatchObject({ pending: 1 });
+  expect(await db.payoutEntry.count({ where: { customerId: owner } })).toBe(0);
+  expect(await db.walletAllocationEntry.count({ where: { customerId: owner } })).toBe(0);
+  expect((await salaryBalance(db, owner)).held).toBe(10_000n);
+  expect((await feed.monthlyAllocations(owner)).months).toEqual([]);
+
+  const paystackKey = `sk_test_${randomBytes(20).toString("hex")}`;
+  const app = createApp(db, { paystackKey, payouts: runner });
+  async function callback(type: string, valid = true) {
+    const body = JSON.stringify({ event: type, data: { reference: intent.reference, domain: "test" } });
+    const signature = createHmac("sha512", paystackKey).update(body).digest("hex");
+    await request(app).post("/webhooks/paystack").type("json").set("X-Paystack-Signature", valid ? signature : "invalid")
+      .send(body).expect(valid ? 200 : 401);
+  }
+  await callback("transfer.success", false);
+  const eventVersion = () => db.beneficiaryPayout.findUniqueOrThrow({
+    where: { outcomeId: intent.outcomeId }, select: { eventVersion: true },
+  });
+  expect(await eventVersion()).toEqual({ eventVersion: 0 });
+  await callback("transfer.success");
+  await callback("transfer.success");
+  expect(await eventVersion()).toEqual({ eventVersion: 1 });
+  setOutcome(response("success"));
+
+  const restarted = payoutWorker(otherDb, settings, provider, encrypt, { enabled: true });
+  await Promise.all([runner.recover(owner), restarted.recover(owner)]);
+  expect(provider.submit).toHaveBeenCalledTimes(1);
+  expect((await execution.read(actor, run.id))).toMatchObject({
+    status: "successful", heldMinor: "0", walletAllocatedMinor: "30000", beneficiaryTransferredMinor: "10000", remainderMinor: "60000",
+  });
+  expect(await salaryBalance(db, owner)).toEqual({ balance: 60_000n, held: 0n, available: 60_000n });
+  expect((await feed.monthlyAllocations(owner)).months.at(-1)).toMatchObject({ walletAllocatedMinor: "30000", beneficiaryTransferredMinor: "10000" });
+  expect((await feed.read(owner, payoutId))).toMatchObject({ status: "confirmed", customerFeeMinor: "0" });
+  await expect(feed.read(randomUUID(), payoutId)).rejects.toMatchObject({ code: "RESOURCE_NOT_FOUND" });
+
+  const cycleCount = await db.splitExecution.count({ where: { customerId: owner } });
+  await callback("transfer.failed");
+  expect(await restarted.recover(owner)).toMatchObject({ resolved: 0, pending: 0 });
+  await callback("transfer.reversed");
+  setOutcome(response("reversed"));
+  expect(await restarted.recover(owner)).toMatchObject({ resolved: 1 });
+  await callback("transfer.reversed");
+  await restarted.recover(owner);
+  expect(await db.payoutEntry.findMany({ where: { customerId: owner }, select: { kind: true, side: true, amountMinor: true } }))
+    .toEqual(expect.arrayContaining([
+      { kind: "settlement", side: "debit", amountMinor: 10_000n }, { kind: "settlement", side: "credit", amountMinor: 10_000n },
+      { kind: "reversal", side: "debit", amountMinor: 10_000n }, { kind: "reversal", side: "credit", amountMinor: 10_000n },
+    ]));
+  expect(await db.payoutEntry.count({ where: { customerId: owner } })).toBe(4);
+  expect(await db.splitExecution.count({ where: { customerId: owner } })).toBe(cycleCount);
+  expect(await salaryBalance(db, owner)).toEqual({ balance: 70_000n, held: 0n, available: 70_000n });
+  expect(await feed.read(owner, payoutId)).toMatchObject({ status: "reversed", relatedTransactionId: `reversal:${intent.outcomeId}` });
+  expect(await feed.read(owner, `reversal:${intent.outcomeId}`)).toMatchObject({ direction: "incoming", relatedTransactionId: payoutId });
+  expect((await feed.monthlyAllocations(owner)).months.at(-1)).toMatchObject({ walletAllocatedMinor: "30000", beneficiaryTransferredMinor: "0" });
+});
+
+it("reclaims an expired lease and reuses the original reference only once after readback found nothing", async () => {
+  const test = await payoutFixture(100_000n);
+  const { owner, actor, run, intent, provider, runner, response, setOutcome, execution } = test;
+  await db.beneficiaryPayout.update({ where: { outcomeId: intent.outcomeId }, data: {
+    attempts: 1, providerRecipientId: 42n, providerRecipientCode: "RCP_fixture",
+    leaseId: randomUUID(), leasedUntil: new Date(Date.now() + 120_000),
+  } });
+  expect(await runner.recover(owner)).toMatchObject({ resolved: 0, pending: 0 });
+  vi.setSystemTime(Date.now() + 121_000);
+  vi.mocked(provider.submit).mockRejectedValueOnce(Error("Response lost"));
+  expect(await runner.recover(owner)).toMatchObject({ pending: 1 });
+  expect(provider.verify).toHaveBeenCalledWith(intent.reference);
+  expect(provider.submit).toHaveBeenCalledExactlyOnceWith(intent.reference, 10_000n, { id: 42, code: "RCP_fixture" });
+  vi.setSystemTime(Date.now() + 120_000);
+  expect(await runner.recover(owner)).toMatchObject({ pending: 1 });
+  expect(provider.submit).toHaveBeenCalledTimes(1);
+  expect((await salaryBalance(db, owner)).held).toBe(10_000n);
+  await runner.enqueue("transfer.failed", intent.reference);
+  setOutcome(response("failed"));
+  expect(await runner.recover(owner)).toMatchObject({ resolved: 1 });
+  expect(await db.payoutEntry.count({ where: { customerId: owner } })).toBe(0);
+  expect(await salaryBalance(db, owner)).toEqual({ balance: 0n, held: 0n, available: 0n });
+  expect(await execution.read(actor, run.id)).toMatchObject({
+    status: "partial", heldMinor: "0", allocatedMinor: "100000",
+    outcomes: [{ status: "failed", reason: "provider_failed" }, { status: "successful", actualMinor: "100000" }],
+  });
+});
+
+it("quarantines mismatched evidence and can record the debit and credit when reversal is the first conclusive result", async () => {
+  const test = await payoutFixture();
+  const { owner, intent, runner, response, setOutcome } = test;
+  setOutcome({ ...response("success"), amountMinor: 11_000n });
+  expect(await runner.recover(owner)).toMatchObject({ pending: 1 });
+  expect(await db.beneficiaryPayout.findUnique({ where: { outcomeId: intent.outcomeId } }))
+    .toMatchObject({ status: "retrying", issue: "provider_mismatch" });
+  expect(await db.payoutEntry.count({ where: { customerId: owner } })).toBe(0);
+  expect((await salaryBalance(db, owner)).held).toBe(10_000n);
+  await runner.enqueue("transfer.reversed", intent.reference);
+  setOutcome(response("reversed"));
+  expect(await runner.recover(owner)).toMatchObject({ resolved: 1 });
+  expect(await db.payoutEntry.count({ where: { customerId: owner } })).toBe(4);
+  expect(await salaryBalance(db, owner)).toEqual({ balance: 70_000n, held: 0n, available: 70_000n });
+});
+
+it("rechecks KYC at dispatch, then keeps an already attempted payout recoverable after eligibility changes", async () => {
+  const before = await payoutFixture();
+  await db.verificationAttempt.updateMany({ where: { customerId: before.owner }, data: { status: "reverification_required" } });
+  expect(await before.runner.recover(before.owner)).toMatchObject({ resolved: 1 });
+  expect(before.provider.submit).not.toHaveBeenCalled();
+  expect(await salaryBalance(db, before.owner)).toEqual({ balance: 100_000n, held: 0n, available: 100_000n });
+
+  const after = await payoutFixture();
+  after.setOutcome(after.response("pending"));
+  expect(await after.runner.recover(after.owner)).toMatchObject({ pending: 1 });
+  await db.verificationAttempt.updateMany({ where: { customerId: after.owner }, data: { status: "reverification_required" } });
+  after.setOutcome(after.response("success"));
+  await after.runner.enqueue("transfer.success", after.intent.reference);
+  expect(await after.runner.recover(after.owner)).toMatchObject({ resolved: 1 });
+  expect(after.provider.submit).toHaveBeenCalledTimes(1);
+  expect((await after.execution.read(after.actor, after.run.id)).outcomes.map(row => row.status)).toEqual(["successful", "skipped"]);
+  expect(await salaryBalance(db, after.owner)).toEqual({ balance: 90_000n, held: 0n, available: 90_000n });
+});
+
+it("posts an earlier Wallet rule before reserving a payout and shares the claim with reviewed Run Now", async () => {
+  const test = await payoutFixture(30_000n, true);
+  const { owner, actor, run, deposit, execution } = test;
+  expect(run).toMatchObject({ status: "pending", allocatedMinor: "30000", heldMinor: "10000", remainderMinor: "60000" });
+  expect(run.outcomes.map(row => row.status)).toEqual(["successful", "pending"]);
+  expect(await salaryBalance(db, owner)).toEqual({ balance: 70_000n, held: 10_000n, available: 60_000n });
+
+  const second = await deposit();
+  const preview = await execution.review(actor, second.receipt.id);
+  expect(preview).toMatchObject({ walletAllocatedMinor: "30000", beneficiaryTransferredMinor: "10000", remainderMinor: "60000" });
+  if (!preview.reviewId) throw Error("Expected a payout review");
+  const command = { receiptId: second.receipt.id, reviewId: preview.reviewId, password: "SandboxExample1!" };
+  const [first, replay] = await Promise.all([
+    execution.confirm(actor, command, "192.0.2.70"), execution.confirm(actor, command, "192.0.2.70"),
+  ]);
+  expect(first).toMatchObject({ trigger: "manual", status: "pending", allocatedMinor: "30000", heldMinor: "10000" });
+  expect(replay).toEqual(first);
+  expect(await db.beneficiaryPayout.count({ where: { customerId: owner } })).toBe(2);
+  expect(await salaryBalance(db, owner)).toEqual({ balance: 140_000n, held: 20_000n, available: 120_000n });
 });

@@ -5,9 +5,10 @@ import * as Sentry from "@sentry/node";
 import pino from "pino";
 import { createApp } from "./app.ts";
 import { sandboxDatabaseUrl, validateDatabaseTarget } from "./database-config.ts";
-import { PrismaClient } from "./generated/prisma/client.ts";
+import { type Prisma, PrismaClient } from "./generated/prisma/client.ts";
 import { demoBankPayer, paystackSalary } from "./infrastructure/payments/paystack-salary.ts";
 import { paystackRecipients } from "./infrastructure/payments/paystack-recipients.ts";
+import { paystackPayouts } from "./infrastructure/payments/paystack-payouts.ts";
 import { configureAuth } from "./modules/auth/auth.config.ts";
 import { createAuthRateLimit } from "./modules/auth/rate-limit.ts";
 import { createBankChangesService } from "./modules/destinations/bank-changes.service.ts";
@@ -22,6 +23,7 @@ import { salaryRepository } from "./modules/salary/salary.repository.ts";
 import { createSplitRuleReviews } from "./modules/split-rules/split-rule-reviews.service.ts";
 import { createSplitRulesService } from "./modules/split-rules/split-rules.service.ts";
 import { paystackTestKey } from "./security.ts";
+import { payoutWorker } from "./modules/payouts/payout-worker.ts";
 
 const env = process.env;
 if (!env.DATABASE_URL) throw new Error("Set DATABASE_URL before starting the sandbox API.");
@@ -56,8 +58,15 @@ const auth = configureAuth(db, env);
 const limit = env.BFF_TOKEN ? createAuthRateLimit(db, env.BFF_TOKEN) : undefined;
 const destinations = destinationsRepository(db);
 const encryption = recipientEncryption(env.PAY_SPLIT_RECIPIENT_ENCRYPTION_KEY);
-const provider = paystackRecipients(env.PAYSTACK_TEST_SECRET_KEY);
 const salaryProvider = paystackSalary(env.PAYSTACK_TEST_SECRET_KEY);
+const payoutProvider = paystackPayouts(env.PAYSTACK_TEST_SECRET_KEY);
+const payoutsConfigured = Boolean(payoutProvider && encryption);
+async function payoutGate(tx: Prisma.TransactionClient) {
+  if (!payoutsConfigured || env.PAYSTACK_TEST_PAYOUTS_ENABLED === "false") return false;
+  const [gate] = await tx.$queryRaw<{ enabled: boolean }[]>`SELECT "sandbox"."payout_dispatch_allowed"() AS enabled`;
+  return Boolean(gate?.enabled);
+}
+const provider = paystackRecipients(env.PAYSTACK_TEST_SECRET_KEY, fetch, payoutsConfigured);
 const salary = salaryRepository(
   db, eligibility, encryption, salaryPayerMatcher(env.PAY_SPLIT_RECIPIENT_ENCRYPTION_KEY), salaryProvider ? demoBankPayer : undefined,
 );
@@ -69,7 +78,11 @@ const app = createApp(db, {
   onboarding,
   transactions: createTransactions(db),
   splitRules: createSplitRulesService(db, onboarding),
-  splitExecution: auth ? createSplitExecution(db, eligibility, auth) : undefined,
+  splitExecution: auth ? createSplitExecution(db, eligibility, auth, payoutGate) : undefined,
+  payouts: payoutProvider && encryption ? payoutWorker(db, eligibility, payoutProvider, encryption, {
+    enabled: payoutGate,
+    report: (issue) => log.warn({ issue }, "Sandbox payout reconciliation"),
+  }) : undefined,
   ruleReviews: auth ? createSplitRuleReviews(db, eligibility, auth) : undefined,
   destinations: createDestinationsService(destinations, { encryption, provider, limit }),
   bankChanges: auth && encryption && provider ? createBankChangesService(destinations, encryption, eligibility, auth) : undefined,

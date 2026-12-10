@@ -2,8 +2,8 @@ import { z } from "zod";
 import { listPage, ngn, resourceId } from "@paysplit/contracts/destinations";
 
 export const transactionCategory = z.enum(["wallet", "beneficiary"]);
-const transactionType = z.enum(["salary_deposit", "other_deposit", "wallet_allocation", "beneficiary_transfer"]);
-const transactionKey = z.templateLiteral([z.enum(["deposit", "wallet", "beneficiary"]), ":", resourceId]);
+const transactionType = z.enum(["salary_deposit", "other_deposit", "wallet_allocation", "beneficiary_transfer", "beneficiary_reversal"]);
+const transactionKey = z.templateLiteral([z.enum(["deposit", "wallet", "beneficiary", "reversal"]), ":", resourceId]);
 const minor = z.string().regex(/^\d+$/);
 
 export const transactionPaths = {
@@ -16,6 +16,7 @@ export const transactionQuery = z.strictObject({
   after: transactionKey.optional(),
   before: transactionKey.optional(),
   category: transactionCategory.optional(),
+  destinationId: resourceId.optional(),
 }).refine((query) => !(query.before && query.after), "Choose one page direction");
 
 export const transactionView = z.strictObject({
@@ -32,6 +33,10 @@ export const transactionView = z.strictObject({
   category: z.string().min(1),
   ruleName: z.string().min(1).nullable(),
   executionId: resourceId.nullable(),
+  relatedTransactionId: transactionKey.nullish(),
+  providerReference: z.string().nullish(),
+  customerFeeMinor: minor.optional(),
+  reason: z.enum(["authorization_changed", "provider_approval", "provider_refused", "provider_failed"]).nullish(),
 });
 export const transactionPage = z.strictObject({
   items: z.array(transactionView),

@@ -34,6 +34,12 @@ See the [financial invariants](../controls/FINANCIAL_INVARIANTS.md) and [Postgre
 - Pause lower-priority work until an uncertain payout resolves. Continue after a definitive failure or an insufficient-funds skip. Record each result.
 - Confirm the fee bearer, amount, limits, and settlement/reversal mapping before enabling those paths.
 
+**Beneficiary payouts. Module 7**
+
+- Claim each salary receipt once. Keep the ordered mandate snapshot immutable. Recover through a stable Paystack reference and retain the hold through uncertainty. Allow at most one resubmission under that reference after a confirmed absent lookup. Use the existing restricted cron to resume the split.
+- Post the confirmed principal against the salary liability and Paystack clearing. Release a definitive failure without a posting. Record a verified refund as a linked compensating journal. Restore salary availability without reopening a finished split.
+- Use the published Zenith Test Mode recipient and the documented NGN amount limits. Merchant fees are separate from customer principal. The assessment charges the customer zero fees.
+
 ## Alternatives and consequences
 
 | Alternative | Trade-off |

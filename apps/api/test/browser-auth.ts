@@ -21,6 +21,8 @@ import { salaryEncryptionScope, salaryRepository } from "../src/modules/salary/s
 import { createSplitRuleReviews } from "../src/modules/split-rules/split-rule-reviews.service.ts";
 import { createSplitRulesService } from "../src/modules/split-rules/split-rules.service.ts";
 import { createSplitExecution } from "../src/modules/split-execution/split-execution.service.ts";
+import type { VerifiedPayout } from "../src/infrastructure/payments/paystack-payouts.ts";
+import { payoutWorker } from "../src/modules/payouts/payout-worker.ts";
 import { createTransactions } from "../src/modules/transactions/transactions.service.ts";
 import { fixtureRecipients } from "./configuration-fixture.ts";
 import { verificationFixture } from "./verification-fixture.ts";
@@ -113,7 +115,17 @@ const encryption = recipientEncryption(fixtureKey);
 const matcher = salaryPayerMatcher(fixtureKey);
 if (!encryption || !matcher) throw Error("Missing fixture encryption");
 const salary = salaryRepository(db, eligibility, encryption, matcher, demoBankPayer);
-const splitExecution = createSplitExecution(db, eligibility, auth);
+const splitExecution = createSplitExecution(db, eligibility, auth, true);
+const transfers = new Map<string, VerifiedPayout>();
+const payouts = payoutWorker(db, eligibility, {
+  async recipient() { return { id: 42, code: "RCP_fixture" }; },
+  async submit(reference, amountMinor) {
+    const code = `TRF_${randomBytes(12).toString("hex")}`;
+    transfers.set(reference, { reference, amountMinor, code, status: "success", recipientId: 42, merchantFeeMinor: 0n });
+    return code;
+  },
+  async verify(reference) { return transfers.get(reference) ?? null; },
+}, encryption, { enabled: true });
 const app = createApp(db, {
   bffToken: BFF_TOKEN, auth, onboarding,
   splitExecution,
@@ -124,6 +136,13 @@ const app = createApp(db, {
   bankChanges: createBankChangesService(destinations, encryption, eligibility, auth),
   splitRules: createSplitRulesService(db, onboarding),
   ruleReviews: createSplitRuleReviews(db, eligibility, auth),
+});
+app.post("/fixture/verified-customer/:email", async (req, res) => {
+  const email = req.params.email;
+  if (!/^salary-[0-9a-f-]{36}@example\.test$/.test(email) || accounts.has(email)) return res.sendStatus(404);
+  await provider.register({ email, password: "PaySplit1!", firstName: "Browser", lastName: "Salary" });
+  await provider.confirm(createHash("sha256").update(`email:${email}`).digest("hex"));
+  return res.sendStatus(204);
 });
 app.post("/fixture/salary-deposit/:email", async (req, res) => {
   const email = req.params.email;
@@ -191,6 +210,41 @@ app.post("/fixture/wallet-allocation/:email", async (req, res) => {
   });
   const report = await splitExecution.recover(customerId);
   return res.sendStatus(report.completed === 1 ? 204 : 409);
+});
+app.post("/fixture/beneficiary-payout/:email", async (req, res) => {
+  const email = req.params.email;
+  if (!accounts.get(email)?.confirmed || !/^salary-[0-9a-f-]{36}@example\.test$/.test(email)) return res.sendStatus(404);
+  const account = await db.salaryAccount.findFirst({ where: { providerEmail: email, status: "active" } });
+  if (!account) return res.sendStatus(404);
+  const { customerId } = account;
+  if (req.query.step === "queue") {
+    const beneficiary = await db.$transaction(async tx => {
+      const destination = await tx.destination.create({ data: { customerId, name: "Family support", kind: "beneficiary", category: "Family" } });
+      await tx.recipientRevision.create({ data: {
+        customerId, destinationId: destination.id, number: 1, bankCode: "057", bankName: "Zenith Bank (Paystack sandbox)",
+        maskedAccountNumber: "******0001", encryptedAccount: encryption.encrypt(customerId, "057", {
+          accountName: "Sandbox Recipient", accountNumber: "1000000001",
+        }),
+      } });
+      const rule = await tx.splitRule.create({ data: {
+        customerId, destinationId: destination.id, name: "Family payout", priority: 1, status: "active", fixedMinor: 10_000n,
+      } });
+      await snapshotRule(tx, rule, 1);
+      return destination.id;
+    });
+    const { completed } = await splitExecution.recover(customerId);
+    return completed === 1 ? res.json({ beneficiary }) : res.sendStatus(409);
+  }
+  const payout = await db.beneficiaryPayout.findFirst({ where: { customerId } });
+  if (!payout) return res.sendStatus(404);
+  if (req.query.step === "reverse") {
+    const transfer = transfers.get(payout.reference);
+    if (!transfer) return res.sendStatus(409);
+    transfer.status = "reversed";
+    await payouts.enqueue("transfer.reversed", payout.reference);
+  } else if (req.query.step !== "settle") return res.sendStatus(400);
+  const { resolved } = await payouts.recover(customerId);
+  return res.sendStatus(resolved === 1 ? 204 : 409);
 });
 const server = app.listen(4911, "127.0.0.1");
 for (const signal of ["SIGTERM", "SIGINT"]) process.once(signal, () => server.close(() => void db.$disconnect()));

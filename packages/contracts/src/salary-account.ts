@@ -45,6 +45,8 @@ export const salaryAccountView = z.object({
   currency: z.literal("NGN"),
   account: z.object({ bankName: z.string(), last4: z.string().regex(/^\d{4}$/) }).nullable(),
   balanceMinor,
+  heldMinor: balanceMinor.optional(),
+  availableMinor: balanceMinor.optional(),
   nextExpectedDate: z.iso.date().nullable(),
   awaitingDate: z.iso.date().nullable(),
   noSplitMonth: salaryMonth.nullable(),

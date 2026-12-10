@@ -10,10 +10,13 @@ import { configurationWrite, type ConfigurationActor } from "../destinations/des
 import { ruleOrder } from "../split-rules/split-rules.repository.ts";
 import { calculateAllocations } from "./allocation.ts";
 import { salaryBalance } from "./ledger-balances.ts";
+import { advanceSplit, canDispatchPayouts, type DispatchGate, outcomeProgress, payoutAmountAllowed } from "./split-progress.ts";
+import { sandboxPayoutBank } from "../../infrastructure/payments/paystack-payouts.ts";
 
 const receiptLink = { receiptId: true, customerId: true } as const;
-const detail = { outcomes: { orderBy: { position: "asc" } } } as const;
+const detail = { outcomes: outcomeProgress } as const;
 const runOrder = [{ executedAt: "desc" }, { id: "desc" }] as const;
+type ExecutionRecord = Prisma.SplitExecutionGetPayload<{ include: typeof detail }>;
 
 function source(receipt: { id: string; amountMinor: bigint; paidAt: Date; selectedMonth: string | null }) {
   if (!receipt.selectedMonth) throw new AuthError("REVIEW_REQUIRED");
@@ -23,19 +26,59 @@ function source(receipt: { id: string; amountMinor: bigint; paidAt: Date; select
 function showOutcome(row: {
   ruleId: string; ruleName: string; destinationId: string; destinationName: string; destinationKind: string;
   priority: number; requestedMinor: bigint; actualMinor: bigint; reason: string | null; id?: string;
+  planned?: boolean;
+  availableMinor?: bigint | null;
+  resolution?: { reason: string | null; availableMinor: bigint } | null;
+  payout?: { status: string; issue: string | null } | null;
 }) {
+  const payoutStatus = row.payout?.status === "confirmed" ? "successful" : row.payout?.status;
+  const status = payoutStatus ?? (row.resolution ? row.resolution.reason ? "skipped" : "successful"
+    : row.planned ? "queued" : row.reason ? "skipped" : "successful");
+  const actual = status === "successful" ? row.planned ? row.requestedMinor : row.actualMinor : 0n;
+  const payoutIssue = row.payout?.issue;
+  const failure = status === "failed" && payoutIssue
+    ? ["authorization_changed", "provider_approval", "provider_refused"].includes(payoutIssue) ? payoutIssue : "provider_failed"
+    : null;
   return {
     ruleId: row.ruleId, ruleName: row.ruleName, destinationId: row.destinationId, destinationName: row.destinationName,
     destinationKind: row.destinationKind, priority: row.priority, requestedMinor: String(row.requestedMinor),
-    actualMinor: String(row.actualMinor), reason: row.reason, transactionId: row.actualMinor > 0n ? row.id ?? null : null,
+    actualMinor: String(actual), reason: row.resolution?.reason ?? failure ?? row.reason,
+    transactionId: row.payout || actual > 0n ? row.id ?? null : null, status,
+    availableMinor: row.resolution ? String(row.resolution.availableMinor) : row.availableMinor?.toString(),
   };
 }
 
-export function createSplitExecution(db: PrismaClient, eligibility: EligibilitySettings, auth: Pick<AuthService, "verifyCurrentPassword">) {
+function presentRun(run: ExecutionRecord, paidAt: Date) {
+  const outcomes = run.outcomes.map(showOutcome);
+  const held = run.outcomes.reduce((sum, row) =>
+    row.payout && ["pending", "retrying"].includes(row.payout.status) ? sum + row.payout.amountMinor : sum, 0n);
+  const wallet = outcomes.reduce((sum, row) => row.destinationKind === "wallet" ? sum + BigInt(row.actualMinor) : sum, 0n);
+  const beneficiary = outcomes.reduce((sum, row) => row.destinationKind === "beneficiary" ? sum + BigInt(row.actualMinor) : sum, 0n);
+  const allocated = wallet + beneficiary;
+  let status = run.status;
+  if (status === "pending" && held === 0n && !outcomes.some(row => row.status === "queued")) {
+    if (outcomes.every(row => row.status === "successful")) status = "successful";
+    else if (allocated > 0n) status = "partial";
+    else status = outcomes.some(row => row.status === "reversed") ? "reversed" : "failed";
+  }
+  return executionResult.parse({
+    id: run.id, source: source({ paidAt, id: run.receiptId, amountMinor: run.originalMinor, selectedMonth: run.month }),
+    executedAt: run.executedAt.toISOString(), trigger: run.trigger, status, allocatedMinor: String(allocated),
+    remainderMinor: String(run.originalMinor - allocated - held), heldMinor: String(held),
+    walletAllocatedMinor: String(wallet), beneficiaryTransferredMinor: String(beneficiary), outcomes,
+  });
+}
+
+export function createSplitExecution(
+  db: PrismaClient, eligibility: EligibilitySettings, auth: Pick<AuthService, "verifyCurrentPassword">, payoutGate: DispatchGate = false,
+) {
   async function ensureOwner(tx: Prisma.TransactionClient, customerId: string, now: Date) {
     const access = await lockedEligibility(tx, customerId, eligibility, now);
     const account = await tx.salaryAccount.findUnique({ where: { customerId }, select: { status: true } });
-    if (!access.executeSplits || account?.status !== "active") throw new AuthError("CAPABILITY_DENIED");
+    const conflict = await tx.beneficiaryPayout.findFirst({
+      where: { customerId, issue: "conflicting_provider_outcome" }, select: { outcomeId: true },
+    });
+    if (!access.executeSplits || account?.status !== "active" || conflict) throw new AuthError("CAPABILITY_DENIED");
     return access;
   }
 
@@ -57,38 +100,60 @@ export function createSplitExecution(db: PrismaClient, eligibility: EligibilityS
       where: { customerId, status: "active", archivedAt: null, destination: { archivedAt: null } },
       orderBy: ruleOrder, include: { destination: true },
     });
-    const balance = BigInt(await salaryBalance(tx, customerId));
+    const { available: balance } = await salaryBalance(tx, customerId);
+    const payoutsEnabled = await canDispatchPayouts(tx, payoutGate);
+    const supported = new Set<string>();
+    if (payoutsEnabled) {
+      const candidates = rules.filter(rule => rule.destination.kind === "beneficiary");
+      if (candidates.length) {
+        const revisions = await tx.splitRuleRevision.findMany({
+          where: { customerId, OR: candidates.map(rule => ({ ruleId: rule.id, number: rule.revision })),
+            recipient: { bankCode: sandboxPayoutBank.code } },
+          select: { ruleId: true },
+        });
+        for (const { ruleId } of revisions) supported.add(ruleId);
+      }
+    }
     const calculation = calculateAllocations(receipt.amountMinor, balance, rules.map((rule) => ({
       ...rule, destinationKind: rule.destination.kind,
-    })));
-    const rows = calculation.outcomes.map(({ rule, requested, actual, reason }, index) => ({
+    })), payoutsEnabled ? "payout" : "execution", (rule, amount) =>
+      !supported.has(rule.id) ? "beneficiary_unavailable" : payoutAmountAllowed(amount) ? null : "payout_limit");
+    const rows = calculation.outcomes.map(({ rule, requested, actual, reason, availableMinor }, index) => ({
       ruleId: rule.id, revision: rule.revision, ruleName: rule.name, destinationId: rule.destinationId,
       destinationName: rule.destination.name, destinationKind: rule.destination.kind, position: index + 1,
       priority: rule.priority, fixedMinor: rule.fixedMinor, basisPoints: rule.basisPoints,
-      requestedMinor: requested, actualMinor: actual, reason,
+      requestedMinor: requested, actualMinor: actual, reason, availableMinor,
     }));
+    const expectedWallet = rows.reduce((sum, row) => row.destinationKind === "wallet" ? sum + row.actualMinor : sum, 0n);
     const dto = { source: source(receipt), allocatedMinor: String(calculation.allocated),
-      remainderMinor: String(calculation.remainder), outcomes: rows.map(showOutcome) };
+      remainderMinor: String(calculation.remainder), walletAllocatedMinor: String(expectedWallet),
+      beneficiaryTransferredMinor: String(calculation.allocated - expectedWallet), outcomes: rows.map(showOutcome) };
     const fingerprint = createHash("sha256").update(JSON.stringify([
-      dto, rules.map((rule) => [rule.id, rule.revision, rule.destination.revision]),
+      dto, payoutsEnabled, rules.map((rule) => [rule.id, rule.revision, rule.destination.revision]),
+      // biome-ignore lint/complexity/useMathMinMax: Amounts must stay in bigint kobo.
       String(balance < receipt.amountMinor ? balance : receipt.amountMinor),
     ])).digest("hex");
-    return { dto, receipt, rows, calculation, fingerprint };
+    return { dto, receipt, rows, calculation, fingerprint, payoutsEnabled };
   }
 
   async function post(tx: Prisma.TransactionClient, review: Awaited<ReturnType<typeof proposal>>, now: Date, trigger: "automatic" | "manual") {
     const { receipt, calculation } = review;
     const id = randomUUID();
+    const planned = review.payoutsEnabled && review.rows.some((row) => row.destinationKind === "beneficiary" && row.actualMinor > 0n);
     await tx.splitExecution.create({ data: {
       id, customerId: receipt.customerId, receiptId: receipt.id, month: review.dto.source.month, trigger,
       executedAt: now, claimedAt: calculation.allocated > 0n ? now : null,
-      allocatedMinor: calculation.allocated, originalMinor: receipt.amountMinor, status: calculation.status,
+      allocatedMinor: planned ? 0n : calculation.allocated, originalMinor: receipt.amountMinor,
+      status: planned ? "pending" : calculation.status,
     } });
     const rows = review.rows.map((outcome) => ({
       id: randomUUID(), executionId: id, customerId: receipt.customerId, ...outcome,
+      planned, ...(planned ? { actualMinor: 0n, reason: null } : {}),
     }));
     if (rows.length) await tx.splitOutcome.createMany({ data: rows });
-    if (calculation.allocated > 0n) {
+    if (planned) {
+      await advanceSplit(tx, id, eligibility, now);
+    } else if (calculation.allocated > 0n) {
       await tx.$executeRaw`
         SELECT "sandbox"."post_wallet_allocation"(id)
         FROM "sandbox"."SplitOutcome"
@@ -102,9 +167,8 @@ export function createSplitExecution(db: PrismaClient, eligibility: EligibilityS
         data: { status: "completed", retryAt: null },
       });
     }
-    return executionResult.parse({
-      ...review.dto, id, executedAt: now.toISOString(), trigger, status: calculation.status, outcomes: rows.map(showOutcome),
-    });
+    const result = await tx.splitExecution.findUniqueOrThrow({ where: { id }, include: detail });
+    return presentRun(result, receipt.paidAt);
   }
 
   async function present(runs: Awaited<ReturnType<typeof records>>) {
@@ -117,11 +181,7 @@ export function createSplitExecution(db: PrismaClient, eligibility: EligibilityS
     return runs.map((run) => {
       const receipt = byId.get(run.receiptId);
       if (!receipt) throw new AuthError("CONFIGURATION_UNAVAILABLE");
-      return executionResult.parse({
-        id: run.id, source: source({ ...receipt, amountMinor: run.originalMinor, selectedMonth: run.month }), executedAt: run.executedAt.toISOString(), trigger: run.trigger, status: run.status,
-        allocatedMinor: String(run.allocatedMinor), remainderMinor: String(run.originalMinor - run.allocatedMinor),
-        outcomes: run.outcomes.map(showOutcome),
-      });
+      return presentRun(run, receipt.paidAt);
     });
   }
 
@@ -134,7 +194,7 @@ export function createSplitExecution(db: PrismaClient, eligibility: EligibilityS
     receipts(actor: ConfigurationActor, { after, limit }: { after?: string; limit: number }) {
       return configurationWrite(db, actor, async (tx, now) => {
         await ensureOwner(tx, actor.customerId, now);
-        if (BigInt(await salaryBalance(tx, actor.customerId)) === 0n) return { items: [], nextCursor: null };
+        if ((await salaryBalance(tx, actor.customerId)).available <= 0n) return { items: [], nextCursor: null };
         if (after && !await tx.salaryReceipt.findFirst({ where: { id: after, customerId: actor.customerId } })) {
           throw new AuthError("RESOURCE_NOT_FOUND");
         }
@@ -173,7 +233,13 @@ export function createSplitExecution(db: PrismaClient, eligibility: EligibilityS
       const version = review.consumedAt ? undefined : await auth.verifyCurrentPassword(actor.customerId, input.password, ip);
       return configurationWrite(db, actor, async (tx, now) => {
         const current = await ownedReview(tx, actor, scope, now);
-        if (current.consumedAt) return executionResult.parse(current.result);
+        if (current.consumedAt) {
+          const recorded = executionResult.parse(current.result);
+          const execution = await tx.splitExecution.findFirstOrThrow({
+            where: { id: recorded.id, customerId: actor.customerId }, include: detail,
+          });
+          return presentRun(execution, new Date(recorded.source.paidAt));
+        }
         const access = await ensureOwner(tx, actor.customerId, now);
         const snapshot = current.proposal as { fingerprint?: string; stamp?: string } | null;
         if (access.credentialVersion !== version || access.stamp !== snapshot?.stamp) throw new AuthError("REVIEW_REQUIRED");
@@ -205,7 +271,10 @@ export function createSplitExecution(db: PrismaClient, eligibility: EligibilityS
             if (!cycle?.receiptId || cycle.status !== "queued" || (cycle.retryAt && cycle.retryAt > now)) return null;
             const access = await lockedEligibility(tx, task.customerId, eligibility, now);
             const account = await tx.salaryAccount.findUnique({ where: { customerId: task.customerId }, select: { status: true } });
-            if (!customer || customer.disabledAt || (!access.executeSplits && !access.checking) || account?.status !== "active") {
+            const conflict = await tx.beneficiaryPayout.findFirst({
+              where: { customerId: task.customerId, issue: "conflicting_provider_outcome" }, select: { outcomeId: true },
+            });
+            if (!customer || customer.disabledAt || (!access.executeSplits && !access.checking) || account?.status !== "active" || conflict) {
               await tx.salaryCycle.update({ where: { customerId_month: key }, data: { status: "blocked", retryAt: null } });
               return "deferred" as const;
             }

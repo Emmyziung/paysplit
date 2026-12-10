@@ -6,7 +6,7 @@ import styles from "./transactions.module.css";
 const date = new Intl.DateTimeFormat("en-NG", { dateStyle: "medium", timeZone: "Africa/Lagos" });
 export const transactionLabels: Record<Transaction["type"], string> = {
   salary_deposit: "Salary received", other_deposit: "Transfer received",
-  wallet_allocation: "Wallet allocation", beneficiary_transfer: "Beneficiary transfer",
+  wallet_allocation: "Wallet allocation", beneficiary_transfer: "Beneficiary transfer", beneficiary_reversal: "Beneficiary reversal",
 };
 const statusLabels: Record<Transaction["status"], string> = {
   confirmed: "Confirmed", pending: "Pending", failed: "Failed", retrying: "Retrying", reversed: "Reversed",

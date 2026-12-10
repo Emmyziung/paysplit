@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { paystackTestKey } from "../../security.ts";
+import { paystackPayouts, sandboxPayoutBank } from "./paystack-payouts.ts";
 
 const resolveUrl = "https://api.paystack.co/bank/resolve";
 // Paystack's resolver identifies this dedicated Test Mode bank as code 001 and bank ID 24.
@@ -56,12 +57,14 @@ export type RecipientProvider = {
   resolve(bankCode: string, accountNumber: string): Promise<ResolvedRecipient | null>;
 };
 
-export function paystackRecipients(secret: string | undefined, request: typeof fetch = fetch): RecipientProvider | undefined {
+export function paystackRecipients(secret: string | undefined, request: typeof fetch = fetch, forPayouts = false): RecipientProvider | undefined {
   const key = paystackTestKey(secret);
   if (!key) return undefined;
   const headers = { Authorization: `Bearer ${key}`, Accept: "application/json" };
   const { id, code, name } = testBank;
   const bank = { code, name };
+  const payouts = forPayouts ? paystackPayouts(key, request) : undefined;
+  const payoutBank = { code: sandboxPayoutBank.code, name: sandboxPayoutBank.name };
   let cooldown: { until: number; returnedJson: boolean } | undefined;
 
   async function lookup(accountNumber: string) {
@@ -81,8 +84,19 @@ export function paystackRecipients(secret: string | undefined, request: typeof f
   }
 
   return {
-    async banks() { return [bank]; },
+    async banks() { return payouts ? [payoutBank] : [bank]; },
     async resolve(bankCode, accountNumber) {
+      if (payouts && bankCode === payoutBank.code && accountNumber === sandboxPayoutBank.accountNumber) {
+        try {
+          // In this sandbox the recipient API validates the published fixture without spending live-bank resolve quota.
+          const result = await payouts.recipient(bankCode, { accountNumber, accountName: "Paystack Sandbox Recipient" });
+          if (!result.accountName) throw new RecipientProviderUnavailable("response");
+          return { bank: payoutBank, accountNumber, accountName: result.accountName };
+        } catch {
+          throw new RecipientProviderUnavailable("response");
+        }
+      }
+      if (payouts) return null;
       if (bankCode !== code) return null;
       const response = await lookup(accountNumber);
       if ([400, 404, 422].includes(response.status)) return null;

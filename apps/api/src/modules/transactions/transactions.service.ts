@@ -10,27 +10,56 @@ function movements(customerId: string) {
       'incoming' AS direction, 'confirmed' AS status, r."amountMinor", r.currency,
       r."paidAt" AS "occurredAt", j."postedAt" AS "postedAt", 'Bank transfer' AS source,
       'Salary account' AS destination, 'Deposit' AS category, NULL::text AS "categoryFilter",
-      NULL::text AS "ruleName", NULL::uuid AS "executionId"
+      NULL::text AS "ruleName", NULL::uuid AS "executionId", NULL::uuid AS "destinationId",
+      NULL::text AS "relatedTransactionId", NULL::text AS "providerReference", NULL::text AS reason, NULL::text AS "customerFeeMinor"
     FROM "sandbox"."SalaryReceipt" r
     JOIN "sandbox"."LedgerJournal" j ON j."receiptId" = r.id AND j."customerId" = r."customerId"
     WHERE r."customerId" = ${customerId}::uuid
     UNION ALL
     SELECT 'wallet:' || w."outcomeId"::text, w."outcomeId"::text, 'wallet_allocation',
       'outgoing', 'confirmed', w."amountMinor", w.currency, w."postedAt", w."postedAt", 'Salary account',
-      o."destinationName", d.category, 'wallet', o."ruleName", o."executionId"
+      o."destinationName", d.category, 'wallet', o."ruleName", o."executionId", o."destinationId",
+      NULL, NULL, NULL, NULL
     FROM "sandbox"."WalletAllocationEntry" w
     JOIN "sandbox"."SplitOutcome" o ON o.id = w."outcomeId" AND o."customerId" = w."customerId"
     JOIN "sandbox"."Destination" d ON d.id = o."destinationId" AND d."customerId" = o."customerId"
     WHERE w."customerId" = ${customerId}::uuid AND w.account = 'wallet_liability' AND w.side = 'credit'
+    UNION ALL
+    SELECT 'beneficiary:' || p."outcomeId"::text, p.reference, 'beneficiary_transfer', 'outgoing', p.status,
+      p."amountMinor", 'NGN', p."createdAt", settlement."postedAt", 'Salary account', o."destinationName",
+      d.category, 'beneficiary', o."ruleName", o."executionId", o."destinationId",
+      CASE WHEN p.status = 'reversed' THEN 'reversal:' || p."outcomeId"::text END,
+      p.reference, CASE WHEN p.status = 'failed' THEN
+        CASE WHEN p.issue IN ('authorization_changed', 'provider_approval', 'provider_refused') THEN p.issue ELSE 'provider_failed' END
+      END, '0'
+    FROM "sandbox"."BeneficiaryPayout" p
+    JOIN "sandbox"."SplitOutcome" o ON o.id = p."outcomeId" AND o."customerId" = p."customerId"
+    JOIN "sandbox"."Destination" d ON d.id = o."destinationId" AND d."customerId" = o."customerId"
+    LEFT JOIN "sandbox"."PayoutEntry" settlement ON settlement."outcomeId" = p."outcomeId"
+      AND settlement.kind = 'settlement' AND settlement.account = 'salary_liability'
+    WHERE p."customerId" = ${customerId}::uuid
+    UNION ALL
+    SELECT 'reversal:' || p."outcomeId"::text, p.reference || '-reversal', 'beneficiary_reversal', 'incoming', 'confirmed',
+      entry."amountMinor", entry.currency, entry."postedAt", entry."postedAt", o."destinationName", 'Salary account',
+      d.category, 'beneficiary', o."ruleName", o."executionId", o."destinationId",
+      'beneficiary:' || p."outcomeId"::text, p.reference, NULL, '0'
+    FROM "sandbox"."PayoutEntry" entry
+    JOIN "sandbox"."BeneficiaryPayout" p ON p."outcomeId" = entry."outcomeId" AND p."customerId" = entry."customerId"
+    JOIN "sandbox"."SplitOutcome" o ON o.id = p."outcomeId" AND o."customerId" = p."customerId"
+    JOIN "sandbox"."Destination" d ON d.id = o."destinationId" AND d."customerId" = o."customerId"
+    WHERE entry."customerId" = ${customerId}::uuid AND entry.kind = 'reversal' AND entry.account = 'salary_liability'
   `;
 }
 
 type Movement = Omit<Transaction, "occurredAt" | "amountMinor"> & { occurredAt: Date; amountMinor: bigint };
 const fields = Prisma.sql`id, reference, type, direction, status, "amountMinor", currency, "occurredAt",
-  source, destination, category, "ruleName", "executionId"`;
+  source, destination, category, "ruleName", "executionId", "relatedTransactionId", "providerReference", "customerFeeMinor", reason`;
 
 function view(row: Movement) {
-  return transactionView.parse({ ...row, amountMinor: String(row.amountMinor), occurredAt: row.occurredAt.toISOString() });
+  return transactionView.parse({
+    ...row, customerFeeMinor: row.customerFeeMinor ?? undefined,
+    amountMinor: String(row.amountMinor), occurredAt: row.occurredAt.toISOString(),
+  });
 }
 
 const windowSize = 9;
@@ -38,8 +67,10 @@ const windowSize = 9;
 export function createTransactions(db: PrismaClient) {
   return {
     async list(customerId: string, query: TransactionQuery) {
-      const filter = query.category ? Prisma.sql`WHERE "categoryFilter" = ${query.category}` : Prisma.empty;
-      const source = Prisma.sql`WITH movements AS (${movements(customerId)}), filtered AS (SELECT * FROM movements ${filter})`;
+      const category = query.category ? Prisma.sql`AND "categoryFilter" = ${query.category}` : Prisma.empty;
+      const destination = query.destinationId ? Prisma.sql`AND "destinationId" = ${query.destinationId}::uuid` : Prisma.empty;
+      const source = Prisma.sql`WITH movements AS (${movements(customerId)}),
+        filtered AS (SELECT * FROM movements WHERE true ${category} ${destination})`;
       const cursor = query.before ?? query.after;
       const anchor = cursor ? Prisma.sql`AND id = ${cursor}` : Prisma.empty;
       const position = query.before ? Prisma.sql`>` : Prisma.sql`<`;

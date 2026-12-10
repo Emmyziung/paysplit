@@ -5740,6 +5740,14 @@
                             "type": "string",
                             "pattern": "^\\d+$"
                           },
+                          "walletAllocatedMinor": {
+                            "type": "string",
+                            "pattern": "^\\d+$"
+                          },
+                          "beneficiaryTransferredMinor": {
+                            "type": "string",
+                            "pattern": "^\\d+$"
+                          },
                           "id": {
                             "type": "string",
                             "format": "uuid",
@@ -5792,8 +5800,15 @@
                             "enum": [
                               "successful",
                               "partial",
-                              "no_allocation"
+                              "no_allocation",
+                              "pending",
+                              "failed",
+                              "reversed"
                             ]
+                          },
+                          "heldMinor": {
+                            "type": "string",
+                            "pattern": "^\\d+$"
                           },
                           "outcomes": {
                             "type": "array",
@@ -5857,13 +5872,34 @@
                                       "enum": [
                                         "insufficient_funds",
                                         "rounded_to_zero",
-                                        "beneficiary_unavailable"
+                                        "beneficiary_unavailable",
+                                        "payout_limit",
+                                        "authorization_changed",
+                                        "provider_approval",
+                                        "provider_refused",
+                                        "provider_failed"
                                       ]
                                     },
                                     {
                                       "type": "null"
                                     }
                                   ]
+                                },
+                                "status": {
+                                  "type": "string",
+                                  "enum": [
+                                    "queued",
+                                    "pending",
+                                    "retrying",
+                                    "skipped",
+                                    "successful",
+                                    "failed",
+                                    "reversed"
+                                  ]
+                                },
+                                "availableMinor": {
+                                  "type": "string",
+                                  "pattern": "^\\d+$"
                                 }
                               },
                               "required": [
@@ -6034,6 +6070,14 @@
                       "type": "string",
                       "pattern": "^\\d+$"
                     },
+                    "walletAllocatedMinor": {
+                      "type": "string",
+                      "pattern": "^\\d+$"
+                    },
+                    "beneficiaryTransferredMinor": {
+                      "type": "string",
+                      "pattern": "^\\d+$"
+                    },
                     "id": {
                       "type": "string",
                       "format": "uuid",
@@ -6086,8 +6130,15 @@
                       "enum": [
                         "successful",
                         "partial",
-                        "no_allocation"
+                        "no_allocation",
+                        "pending",
+                        "failed",
+                        "reversed"
                       ]
+                    },
+                    "heldMinor": {
+                      "type": "string",
+                      "pattern": "^\\d+$"
                     },
                     "outcomes": {
                       "type": "array",
@@ -6151,13 +6202,34 @@
                                 "enum": [
                                   "insufficient_funds",
                                   "rounded_to_zero",
-                                  "beneficiary_unavailable"
+                                  "beneficiary_unavailable",
+                                  "payout_limit",
+                                  "authorization_changed",
+                                  "provider_approval",
+                                  "provider_refused",
+                                  "provider_failed"
                                 ]
                               },
                               {
                                 "type": "null"
                               }
                             ]
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "queued",
+                              "pending",
+                              "retrying",
+                              "skipped",
+                              "successful",
+                              "failed",
+                              "reversed"
+                            ]
+                          },
+                          "availableMinor": {
+                            "type": "string",
+                            "pattern": "^\\d+$"
                           }
                         },
                         "required": [
@@ -6311,6 +6383,14 @@
                               "type": "string",
                               "pattern": "^\\d+$"
                             },
+                            "walletAllocatedMinor": {
+                              "type": "string",
+                              "pattern": "^\\d+$"
+                            },
+                            "beneficiaryTransferredMinor": {
+                              "type": "string",
+                              "pattern": "^\\d+$"
+                            },
                             "id": {
                               "type": "string",
                               "format": "uuid",
@@ -6363,8 +6443,15 @@
                               "enum": [
                                 "successful",
                                 "partial",
-                                "no_allocation"
+                                "no_allocation",
+                                "pending",
+                                "failed",
+                                "reversed"
                               ]
+                            },
+                            "heldMinor": {
+                              "type": "string",
+                              "pattern": "^\\d+$"
                             },
                             "outcomes": {
                               "type": "array",
@@ -6428,13 +6515,34 @@
                                         "enum": [
                                           "insufficient_funds",
                                           "rounded_to_zero",
-                                          "beneficiary_unavailable"
+                                          "beneficiary_unavailable",
+                                          "payout_limit",
+                                          "authorization_changed",
+                                          "provider_approval",
+                                          "provider_refused",
+                                          "provider_failed"
                                         ]
                                       },
                                       {
                                         "type": "null"
                                       }
                                     ]
+                                  },
+                                  "status": {
+                                    "type": "string",
+                                    "enum": [
+                                      "queued",
+                                      "pending",
+                                      "retrying",
+                                      "skipped",
+                                      "successful",
+                                      "failed",
+                                      "reversed"
+                                    ]
+                                  },
+                                  "availableMinor": {
+                                    "type": "string",
+                                    "pattern": "^\\d+$"
                                   }
                                 },
                                 "required": [
@@ -6635,7 +6743,7 @@
             "name": "after",
             "schema": {
               "type": "string",
-              "pattern": "^(deposit|wallet|beneficiary):([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              "pattern": "^(deposit|wallet|beneficiary|reversal):([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
             }
           },
           {
@@ -6643,7 +6751,7 @@
             "name": "before",
             "schema": {
               "type": "string",
-              "pattern": "^(deposit|wallet|beneficiary):([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              "pattern": "^(deposit|wallet|beneficiary|reversal):([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
             }
           },
           {
@@ -6655,6 +6763,15 @@
                 "wallet",
                 "beneficiary"
               ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "destinationId",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
             }
           }
         ],
@@ -6673,7 +6790,7 @@
                         "properties": {
                           "id": {
                             "type": "string",
-                            "pattern": "^(deposit|wallet|beneficiary):([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                            "pattern": "^(deposit|wallet|beneficiary|reversal):([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                           },
                           "reference": {
                             "type": "string",
@@ -6685,7 +6802,8 @@
                               "salary_deposit",
                               "other_deposit",
                               "wallet_allocation",
-                              "beneficiary_transfer"
+                              "beneficiary_transfer",
+                              "beneficiary_reversal"
                             ]
                           },
                           "direction": {
@@ -6752,6 +6870,43 @@
                                 "type": "null"
                               }
                             ]
+                          },
+                          "relatedTransactionId": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "pattern": "^(deposit|wallet|beneficiary|reversal):([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "providerReference": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "customerFeeMinor": {
+                            "type": "string",
+                            "pattern": "^\\d+$"
+                          },
+                          "reason": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "authorization_changed",
+                                  "provider_approval",
+                                  "provider_refused",
+                                  "provider_failed"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
                           }
                         },
                         "required": [
@@ -6781,7 +6936,7 @@
                       "anyOf": [
                         {
                           "type": "string",
-                          "pattern": "^(deposit|wallet|beneficiary):([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          "pattern": "^(deposit|wallet|beneficiary|reversal):([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                         },
                         {
                           "type": "null"
@@ -6792,7 +6947,7 @@
                       "anyOf": [
                         {
                           "type": "string",
-                          "pattern": "^(deposit|wallet|beneficiary):([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          "pattern": "^(deposit|wallet|beneficiary|reversal):([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                         },
                         {
                           "type": "null"
@@ -6906,7 +7061,7 @@
             "name": "transactionId",
             "schema": {
               "type": "string",
-              "pattern": "^(deposit|wallet|beneficiary):([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              "pattern": "^(deposit|wallet|beneficiary|reversal):([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
             },
             "required": true
           }
@@ -6921,7 +7076,7 @@
                   "properties": {
                     "id": {
                       "type": "string",
-                      "pattern": "^(deposit|wallet|beneficiary):([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                      "pattern": "^(deposit|wallet|beneficiary|reversal):([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                     },
                     "reference": {
                       "type": "string",
@@ -6933,7 +7088,8 @@
                         "salary_deposit",
                         "other_deposit",
                         "wallet_allocation",
-                        "beneficiary_transfer"
+                        "beneficiary_transfer",
+                        "beneficiary_reversal"
                       ]
                     },
                     "direction": {
@@ -6995,6 +7151,43 @@
                           "type": "string",
                           "format": "uuid",
                           "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "relatedTransactionId": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "pattern": "^(deposit|wallet|beneficiary|reversal):([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "providerReference": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "customerFeeMinor": {
+                      "type": "string",
+                      "pattern": "^\\d+$"
+                    },
+                    "reason": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "authorization_changed",
+                            "provider_approval",
+                            "provider_refused",
+                            "provider_failed"
+                          ]
                         },
                         {
                           "type": "null"
@@ -7322,6 +7515,14 @@
                       "type": "string",
                       "pattern": "^\\d+$"
                     },
+                    "walletAllocatedMinor": {
+                      "type": "string",
+                      "pattern": "^\\d+$"
+                    },
+                    "beneficiaryTransferredMinor": {
+                      "type": "string",
+                      "pattern": "^\\d+$"
+                    },
                     "source": {
                       "type": "object",
                       "properties": {
@@ -7438,13 +7639,34 @@
                                 "enum": [
                                   "insufficient_funds",
                                   "rounded_to_zero",
-                                  "beneficiary_unavailable"
+                                  "beneficiary_unavailable",
+                                  "payout_limit",
+                                  "authorization_changed",
+                                  "provider_approval",
+                                  "provider_refused",
+                                  "provider_failed"
                                 ]
                               },
                               {
                                 "type": "null"
                               }
                             ]
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "queued",
+                              "pending",
+                              "retrying",
+                              "skipped",
+                              "successful",
+                              "failed",
+                              "reversed"
+                            ]
+                          },
+                          "availableMinor": {
+                            "type": "string",
+                            "pattern": "^\\d+$"
                           }
                         },
                         "required": [
@@ -7655,6 +7877,14 @@
                       "type": "string",
                       "pattern": "^\\d+$"
                     },
+                    "walletAllocatedMinor": {
+                      "type": "string",
+                      "pattern": "^\\d+$"
+                    },
+                    "beneficiaryTransferredMinor": {
+                      "type": "string",
+                      "pattern": "^\\d+$"
+                    },
                     "id": {
                       "type": "string",
                       "format": "uuid",
@@ -7707,8 +7937,15 @@
                       "enum": [
                         "successful",
                         "partial",
-                        "no_allocation"
+                        "no_allocation",
+                        "pending",
+                        "failed",
+                        "reversed"
                       ]
+                    },
+                    "heldMinor": {
+                      "type": "string",
+                      "pattern": "^\\d+$"
                     },
                     "outcomes": {
                       "type": "array",
@@ -7772,13 +8009,34 @@
                                 "enum": [
                                   "insufficient_funds",
                                   "rounded_to_zero",
-                                  "beneficiary_unavailable"
+                                  "beneficiary_unavailable",
+                                  "payout_limit",
+                                  "authorization_changed",
+                                  "provider_approval",
+                                  "provider_refused",
+                                  "provider_failed"
                                 ]
                               },
                               {
                                 "type": "null"
                               }
                             ]
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "queued",
+                              "pending",
+                              "retrying",
+                              "skipped",
+                              "successful",
+                              "failed",
+                              "reversed"
+                            ]
+                          },
+                          "availableMinor": {
+                            "type": "string",
+                            "pattern": "^\\d+$"
                           }
                         },
                         "required": [
@@ -9761,6 +10019,14 @@
             ]
           },
           "balanceMinor": {
+            "type": "string",
+            "pattern": "^\\d+$"
+          },
+          "heldMinor": {
+            "type": "string",
+            "pattern": "^\\d+$"
+          },
+          "availableMinor": {
             "type": "string",
             "pattern": "^\\d+$"
           },

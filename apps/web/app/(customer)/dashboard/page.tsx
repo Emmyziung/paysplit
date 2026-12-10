@@ -184,6 +184,9 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
           <li className={styles.balance}>
             <h2>{metricLabels[0]}</h2>
             <div className={styles.balanceValue}><BalanceValue value={money(salary?.balanceMinor)} /></div>
+            {salary?.heldMinor && salary.heldMinor !== "0" && <p className="text-sm">
+              {money(salary.availableMinor)} available · {money(salary.heldMinor)} held
+            </p>}
             <div className={styles.metricFoot}>
               <span>{salary?.account ? `••••••${salary.account.last4} ${[customer.firstName, customer.lastName].filter(Boolean).join(" ")}` : "Salary account"}</span>
               <Link href="/salary-account" className={styles.actionLink}>View Account Details</Link>

@@ -15,6 +15,7 @@ import { createOnboardingRouter } from "./modules/onboarding/onboarding.routes.t
 import type { OnboardingService } from "./modules/onboarding/onboarding.service.ts";
 import { createSplitExecutionRouter } from "./modules/split-execution/split-execution.routes.ts";
 import type { createSplitExecution } from "./modules/split-execution/split-execution.service.ts";
+import type { payoutWorker } from "./modules/payouts/payout-worker.ts";
 import type { SplitRuleReviews } from "./modules/split-rules/split-rule-reviews.service.ts";
 import { createSplitRulesRouter, type SplitRulesService } from "./modules/split-rules/split-rules.routes.ts";
 import type { salaryProvisioning } from "./modules/salary/salary-account.service.ts";
@@ -44,6 +45,7 @@ type AppOptions = {
   ruleReviews?: SplitRuleReviews;
   transactions?: ReturnType<typeof createTransactions>;
   splitExecution?: ReturnType<typeof createSplitExecution>;
+  payouts?: ReturnType<typeof payoutWorker>;
   onboardingLimit?: AuthRateLimit;
   reportAuthError?: (requestId: string) => void;
   bffToken?: string;
@@ -108,6 +110,8 @@ export function createApp(db: Pick<PrismaClient, "check" | "providerEvent">, opt
         if (data.domain === "test" && (data.channel === "dedicated_nuban" || data.authorization?.channel === "dedicated_nuban")) {
           await options.salaryDeposits.enqueue(data.reference, data.amount ?? null);
         }
+      } else if (type !== "charge.success" && options.payouts) {
+        await options.payouts.enqueue(type, data.reference);
       } else {
         await db.providerEvent.createMany({
           data: { provider: "paystack", type, reference: data.reference }, skipDuplicates: true,
@@ -135,6 +139,7 @@ export function createApp(db: Pick<PrismaClient, "check" | "providerEvent">, opt
   });
 
   app.post("/internal/cron", requireToken(options.cronToken), async (_req, res) => {
+    const payouts = await options.payouts?.recover().catch(() => ({ resolved: 0, pending: 0, errors: 1 }));
     const result = await db.check.updateMany({
       where: { kind: "cron", completedAt: null },
       data: { completedAt: new Date() },
@@ -143,7 +148,7 @@ export function createApp(db: Pick<PrismaClient, "check" | "providerEvent">, opt
     const salaryAccounts = await options.salaryProvisioning?.();
     const salaryDeposits = await options.salaryDeposits?.recover();
     const splitExecutions = await options.splitExecution?.recover();
-    res.json({ completed: result.count, instanceStartedAt, ...onboarding, salaryAccounts, salaryDeposits, splitExecutions });
+    res.json({ completed: result.count, instanceStartedAt, ...onboarding, salaryAccounts, salaryDeposits, splitExecutions, payouts });
   });
 
   const onError: ErrorRequestHandler = (error: unknown, _req, res, _next) => {

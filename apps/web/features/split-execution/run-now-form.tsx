@@ -50,7 +50,9 @@ export function RunNowForm({ deposits }: { deposits: readonly Deposit[] }) {
       </form>
       {review && <>
         <dl className="grid grid-cols-2 gap-3 rounded-2xl bg-[#edf8ff] p-4 text-sm">
-          <div><dt>Expected Wallet allocations</dt><dd className="mt-1 text-lg font-semibold">{formatNaira(review.allocatedMinor)}</dd></div>
+          <div><dt>Expected Wallet allocations</dt><dd className="mt-1 text-lg font-semibold">{formatNaira(review.walletAllocatedMinor ?? review.allocatedMinor)}</dd></div>
+          {review.beneficiaryTransferredMinor && review.beneficiaryTransferredMinor !== "0" &&
+            <div><dt>Expected Beneficiary transfers</dt><dd className="mt-1 text-lg font-semibold">{formatNaira(review.beneficiaryTransferredMinor)}</dd></div>}
           <div><dt>Stays in salary account</dt><dd className="mt-1 text-lg font-semibold">{formatNaira(review.remainderMinor)}</dd></div>
         </dl>
         <OutcomeBreakdown outcomes={review.outcomes} preview />

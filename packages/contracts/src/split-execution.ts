@@ -27,16 +27,23 @@ export const splitOutcome = z.strictObject({
   ruleId: resourceId, ruleName: z.string().min(1), destinationId: resourceId, destinationName: z.string().min(1),
   destinationKind: z.enum(["wallet", "beneficiary"]), priority: z.int(),
   requestedMinor: minor, actualMinor: minor, transactionId: resourceId.nullable(),
-  reason: z.enum(["insufficient_funds", "rounded_to_zero", "beneficiary_unavailable"]).nullable(),
+  reason: z.enum(["insufficient_funds", "rounded_to_zero", "beneficiary_unavailable", "payout_limit",
+    "authorization_changed", "provider_approval", "provider_refused", "provider_failed"]).nullable(),
+  status: z.enum(["queued", "pending", "retrying", "skipped", "successful", "failed", "reversed"]).optional(),
+  availableMinor: minor.optional(),
 });
-const totals = z.strictObject({ allocatedMinor: minor, remainderMinor: minor });
+const totals = z.strictObject({
+  allocatedMinor: minor, remainderMinor: minor, walletAllocatedMinor: minor.optional(),
+  beneficiaryTransferredMinor: minor.optional(),
+});
 export const executionReview = totals.extend({
   source: salarySource, reviewId: resourceId.nullable(), expiresAt: z.iso.datetime().nullable(),
   outcomes: z.array(splitOutcome),
 });
 export const executionResult = totals.extend({
   id: resourceId, source: salarySource, executedAt: z.iso.datetime(),
-  trigger: z.enum(["manual", "automatic"]), status: z.enum(["successful", "partial", "no_allocation"]),
+  trigger: z.enum(["manual", "automatic"]), status: z.enum(["successful", "partial", "no_allocation", "pending", "failed", "reversed"]),
+  heldMinor: minor.optional(),
   outcomes: z.array(splitOutcome),
 });
 export const executionHistory = z.strictObject({

@@ -167,7 +167,7 @@ export function salaryRepository(
           ...forecast,
           awaitingDate,
           savedPayerBankName: preferences?.payerBankName ?? null,
-          currency: "NGN", balanceMinor: balance,
+          currency: "NGN", balanceMinor: String(balance.balance), heldMinor: String(balance.held), availableMinor: String(balance.available),
           account: access.provisionSalaryAccount && account?.status === "active"
             ? { bankName: account.bankName, last4: account.accountLast4 } : null,
           noSplitMonth: cycles.filter((cycle) => cycle.status === "no_split").map((cycle) => cycle.month).sort().at(-1) ?? null,

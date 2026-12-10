@@ -201,3 +201,57 @@ test("a funded customer uses profile settings and resolves mandatory salary revi
   await page.getByRole("link", { name: "View Account Details" }).click();
   await expect(page.getByRole("heading", { name: "Profile & Settings" })).toBeVisible();
 });
+
+test("a payout hold, settlement, and reversal agree across customer screens", async ({ page, request }) => {
+  const email = `salary-${randomUUID()}@example.test`;
+  const fixture = "http://127.0.0.1:4911/fixture";
+  const deposit = `${fixture}/salary-deposit/${encodeURIComponent(email)}`;
+  const payout = `${fixture}/beneficiary-payout/${encodeURIComponent(email)}`;
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect((await request.post(`${fixture}/verified-customer/${encodeURIComponent(email)}`)).status()).toBe(204);
+  await page.goto("/sign-in");
+  await page.getByLabel("Email", { exact: true }).fill(email);
+  await page.getByLabel("Password", { exact: true }).fill("PaySplit1!");
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(page).toHaveURL(/\/dashboard$/);
+  await page.goto("/salary-account");
+  await page.getByLabel("Employer", { exact: true }).fill("Sandbox Employer");
+  await page.getByLabel("Expected payday", { exact: false }).selectOption("26");
+  await page.getByLabel("Monthly Salary Amount").fill("1000");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByRole("button", { name: "✓ Saved", exact: true })).toBeDisabled();
+  expect((await request.post(deposit)).status()).toBe(204);
+  await page.goto("/dashboard");
+  await page.getByRole("button", { name: "Yes, this is my salary" }).click();
+  await page.getByRole("button", { name: "Close" }).click();
+  await page.getByRole("button", { name: /Use for .* and continue/ }).click();
+  await expect(page).toHaveURL(/\/salary-account$/);
+
+  const queued = await request.post(`${payout}?step=queue`);
+  expect(queued.status()).toBe(200);
+  const { beneficiary } = await queued.json() as { beneficiary: string };
+  await page.goto("/split-rules/history");
+  await page.getByRole("link", { name: /Automatic split/ }).first().click();
+  const breakdown = page.getByRole("list", { name: "Allocation breakdown" });
+  await expect(page.getByText("Held for payout")).toBeVisible();
+  await expect(breakdown.getByText("Pending", { exact: true })).toBeVisible();
+  await expect(await accessibilityViolations(page)).toEqual([]);
+
+  expect((await request.post(`${payout}?step=settle`)).status()).toBe(204);
+  await page.getByRole("button", { name: "Refresh status" }).click();
+  await expect(breakdown.getByText("Successful", { exact: true })).toBeVisible();
+  await expect(page.getByText("Held for payout")).toHaveCount(0);
+  await breakdown.getByRole("link", { name: "View transaction" }).click();
+  const dialog = page.getByRole("dialog", { name: "Transaction details" });
+  await expect(dialog.getByText("Confirmed", { exact: true })).toBeVisible();
+  await expect(dialog.getByText("₦100", { exact: true })).toBeVisible();
+
+  expect((await request.post(`${payout}?step=reverse`)).status()).toBe(204);
+  await page.reload();
+  await expect(dialog.getByText("Reversed", { exact: true })).toBeVisible();
+  await dialog.getByRole("link", { name: "View reversal", exact: true }).click();
+  await expect(dialog.getByRole("link", { name: "View original payout" })).toBeVisible();
+  await page.goto(`/beneficiaries/${beneficiary}`);
+  await expect(page.getByRole("link", { name: /^View Beneficiary reversal/ })).toBeVisible();
+  await expect(page.getByText("Reversed", { exact: true })).toBeVisible();
+});
