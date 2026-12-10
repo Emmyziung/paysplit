@@ -28,6 +28,12 @@ export function supabaseAdminAuth(url: string, key: string, callbackUrl: string)
       const current = factors.data?.totp.find(factor => !expectedFactor || factor.id === expectedFactor);
       if (current) return { id: current.id, secret: null };
       if (expectedFactor) throw new AuthError("INVALID_CREDENTIALS");
+      // Supabase withholds the setup key after enrollment and rejects a duplicate pending factor.
+      for (const factor of factors.data?.all ?? []) {
+        if (factor.factor_type !== "totp" || factor.status !== "unverified") continue;
+        const removed = await auth.mfa.unenroll({ factorId: factor.id });
+        if (removed.error?.code !== "mfa_factor_not_found") proofResult(removed.error, "password");
+      }
       const enrolled = await auth.mfa.enroll({ factorType: "totp" });
       proofResult(enrolled.error, "password");
       if (!enrolled.data) throw new AuthError("AUTH_UNAVAILABLE");
