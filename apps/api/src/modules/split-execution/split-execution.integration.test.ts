@@ -78,7 +78,7 @@ it("posts balanced Wallet allocations once and preserves the automatic cycle whe
   await salary.review(actor, first.receipt.id, { kind: "classification", isSalary: true });
   expect((await runs.receipts(actor, { limit: 20 })).items).toEqual([]);
   const race = await Promise.allSettled([
-    runs.recover(), competingWorker.recover(), runs.review(actor, first.receipt.id),
+    runs.recover(owner), competingWorker.recover(owner), runs.review(actor, first.receipt.id),
   ]);
   expect(race[2].status).toBe("rejected");
   const automatic = (await runs.history(actor, { limit: 20 })).items;
@@ -121,7 +121,7 @@ it("records an empty automatic run without a funds claim or a posting", async ()
   const { actor, deposit } = await fixture();
   const { receipt } = await deposit();
   await salary.review(actor, receipt.id, { kind: "classification", isSalary: true });
-  await runs.recover();
+  await runs.recover(actor.customerId);
   const execution = await db.splitExecution.findUniqueOrThrow({ where: { receiptId: receipt.id } });
   expect(execution).toMatchObject({ claimedAt: null, allocatedMinor: 0n, status: "no_allocation" });
   expect((await salary.overview(actor.customerId, true)).balanceMinor).toBe("100000");
@@ -167,7 +167,7 @@ it("lets a queued automatic run win over a previously created Run Now confirmati
   } });
   const [manual] = await Promise.allSettled([
     runs.confirm(actor, { receiptId: receipt.id, reviewId: review.reviewId, password: "SandboxExample1!" }, "192.0.2.1"),
-    competingWorker.recover(),
+    competingWorker.recover(actor.customerId),
   ]);
   expect(manual).toMatchObject({ status: "rejected", reason: { code: "STALE_CONFIGURATION" } });
   const run = await db.splitExecution.findUniqueOrThrow({ where: { receiptId: receipt.id } });

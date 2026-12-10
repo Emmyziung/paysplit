@@ -87,9 +87,11 @@ Use each **Done when** gate to verify what works, what is rejected, and what rec
 
 **Goal** — Show the first working salary-to-Wallet split in the customer app.
 
-- [ ] **Backend** — Apply active rules in priority order. Calculate percentages from the original confirmed salary, skip unaffordable rules, and leave the remainder in the salary account.
-- [ ] **Backend** — Run one automatic split per assigned cycle. Give automatic execution and Run Now one transactional receipt claim path. For a separate confirmed salary deposit in an already-used cycle, Run Now can use its eligible, unallocated funds after review. Preserve the original automatic run and next month’s slot. Store rule snapshots and outcomes for history.
-- [ ] **Frontend** — Connect Run Now preview and confirmation. Show actual allocations, skipped rules, and remainder in the dashboard and split history.
+- [x] **Backend** — Apply active rules in priority order. Calculate percentages from the original confirmed salary, skip unaffordable rules, and leave the remainder in the salary account.
+- [x] **Backend** — Run one automatic split per assigned cycle. Give automatic execution and Run Now one transactional receipt claim path. For a separate confirmed salary deposit in an already-used cycle, Run Now can use its eligible, unallocated funds after review. Preserve the original automatic run and next month’s slot. Store rule snapshots and outcomes for history.
+- [x] **Frontend** — Connect Run Now preview and confirmation. Show actual allocations, skipped rules, and remainder in the dashboard and split history.
+
+[Implementation record](../implementation/MODULE_06_SPLIT_EXECUTION.md)
 
 **Done when** — A confirmed salary funds a Wallet and the screen agrees with the ledger. Automatic execution racing Run Now produces one claim. An unaffordable allocation is skipped without overspending.
 

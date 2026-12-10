@@ -81,7 +81,7 @@ function configurationOperation(
   operationId: string,
   { result, path, query, body, status = 200, throttled = false }: {
     result?: ZodType; path?: typeof destinationParams | typeof splitRuleParams | typeof salaryDepositParams | typeof executionParams;
-    query?: typeof destinationQuery | typeof splitRuleQuery | typeof listPage | typeof executionQuery;
+    query?: typeof destinationQuery | typeof splitRuleQuery | typeof listPage | typeof executionQuery | typeof salaryOverviewQuery;
     body?: ZodType; status?: number; throttled?: boolean;
   },
 ) {

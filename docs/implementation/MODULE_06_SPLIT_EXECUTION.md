@@ -12,9 +12,16 @@ Execution shares the customer lock with rule updates, salary intake and Wallet a
 
 - Run Now lists eligible salary deposits by payment date and amount. Preview and confirmation bind the deposit and rule revisions to the signed-in session. Confirmation verifies the current password.
 - Reuse the existing customer dialog for Run Now. Split History links back to Wallets and rules through owner-scoped reads. The dashboard uses posted Wallet credits and confirmed payroll in separate cash-flow series. The partition shows the latest run's retained amount.
-- The first assessment deposit is ₦1,000. Its primary rule requests ₦10,000 and an additional test Wallet rule requests ₦500. The verified worker result must skip the former and post the latter.
 
 ## 4. Rollout and evidence
 
 - The additive migration applied to a fresh PostgreSQL database with a restricted runtime role and to the assessment sandbox. The original salary journals remained available.
-- The clean local API suite passed 80 tests, including exact allocation arithmetic, Wallet archival protection, a stale Run Now confirmation racing an automatic worker, Run Now replay, and rollback when claimed money has no postings.
+- The clean local API suite passed 80 tests, including exact allocation arithmetic, Wallet archival protection, a Run Now confirmation racing an automatic worker, Run Now replay, and rollback when claimed money has no postings. All eight local Chromium journeys passed.
+- GitHub CI caught a missing query schema in the OpenAPI generator's type union. The contract build now passes. Queue tests also scope recovery to their own customer fixtures so concurrent tests cannot take each other's queued work.
+
+### Hosted sandbox acceptance
+
+- The December worker processed the ₦1,000 salary already queued by Module 5. It skipped the ₦10,000 rule, credited ₦500 to the test Wallet, and left ₦500 in the salary account. The Wallet and the automatic split detail showed the posted amount and outcome.
+- A separate ₦10,000 Paystack Demo Bank deposit was verified and appeared in Run Now. The customer reviewed the ordered rules, confirmed with their password, and saw a ₦10,000 allocation, one skipped rule, and zero remainder for that deposit.
+- A read-only ledger check found ₦10,500 in matched allocation debits and Wallet credits, with a ₦22,500 salary account balance. December retained one completed automatic cycle. The original automatic run and the original next payday were still present after Run Now.
+- The hosted dashboard showed the same salary and Wallet totals, a ₦10,000 latest allocation, zero remainder, and one skipped rule.

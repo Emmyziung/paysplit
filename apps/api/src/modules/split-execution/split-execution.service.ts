@@ -185,9 +185,9 @@ export function createSplitExecution(db: PrismaClient, eligibility: EligibilityS
         return result;
       });
     },
-    async recover() {
+    async recover(customerId?: string) {
       const due = await db.salaryCycle.findMany({
-        where: { status: "queued", OR: [{ retryAt: null }, { retryAt: { lte: new Date() } }] },
+        where: { customerId, status: "queued", OR: [{ retryAt: null }, { retryAt: { lte: new Date() } }] },
         select: { ...receiptLink, month: true }, orderBy: [{ createdAt: "asc" }, { customerId: "asc" }], take: 8,
       });
       const counts = { completed: 0, deferred: 0, failed: 0 };
