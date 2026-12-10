@@ -116,6 +116,8 @@ Use each **Done when** gate to verify what works, what is rejected, and what rec
 
 **Done when** — An authorized admin can initiate a provider-backed test pay-in and see the confirmed result. Customer sessions and admins without pay-in permission are denied. The dashboard distinguishes requested and confirmed deposits.
 
+[Module 8 detailed plan and acceptance checks](MODULE_08_ADMIN_DASHBOARD_AND_SANDBOX_PAYINS.md)
+
 ## Module 9 — Reporting, notifications, and settings
 
 **Goal** — Give customers a consistent record of their money and control over their account.
