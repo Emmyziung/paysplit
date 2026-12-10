@@ -1,12 +1,21 @@
 import type { PrismaClient } from "../../generated/prisma/client.ts";
 import type { VerifiedIdentity } from "./auth.types.ts";
+import { AuthError } from "./auth.errors.ts";
 
 export function createSessionRepository(db: PrismaClient) {
   return {
     ensureCustomer(identity: VerifiedIdentity) {
-      return db.customer.upsert({
-        where: { supabaseUserId: identity.supabaseUserId }, create: identity, update: {},
+      return db.$transaction(async (tx) => {
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${identity.supabaseUserId}::uuid::text, 8))`;
+        const admin = await tx.admin.findFirst({
+          where: { OR: [{ supabaseUserId: identity.supabaseUserId }, { email: identity.email }] }, select: { id: true },
+        });
+        if (admin) throw new AuthError("INVALID_CREDENTIALS");
+        return tx.customer.upsert({ where: { supabaseUserId: identity.supabaseUserId }, create: identity, update: {} });
       });
+    },
+    async isAdminEmail(email: string) {
+      return Boolean(await db.admin.findUnique({ where: { email }, select: { id: true } }));
     },
     currentIdentity(customerId: string) {
       return db.customer.findFirst({

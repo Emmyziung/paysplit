@@ -9,7 +9,11 @@ import { type Prisma, PrismaClient } from "./generated/prisma/client.ts";
 import { demoBankPayer, paystackSalary } from "./infrastructure/payments/paystack-salary.ts";
 import { paystackRecipients } from "./infrastructure/payments/paystack-recipients.ts";
 import { paystackPayouts } from "./infrastructure/payments/paystack-payouts.ts";
-import { configureAuth } from "./modules/auth/auth.config.ts";
+import { authSettings, configureAuth } from "./modules/auth/auth.config.ts";
+import { supabaseAdminAuth } from "./infrastructure/auth/supabase-admin-auth.ts";
+import { createAdminAuth } from "./modules/admin/admin-auth.service.ts";
+import { createAdminRouter } from "./modules/admin/admin.routes.ts";
+import { createAdminService } from "./modules/admin/admin.service.ts";
 import { createAuthRateLimit } from "./modules/auth/rate-limit.ts";
 import { createBankChangesService } from "./modules/destinations/bank-changes.service.ts";
 import { recipientEncryption } from "./modules/destinations/recipient-encryption.ts";
@@ -56,6 +60,10 @@ const onboarding = configureOnboarding(db, env);
 const eligibility = onboardingSettings(env);
 const auth = configureAuth(db, env);
 const limit = env.BFF_TOKEN ? createAuthRateLimit(db, env.BFF_TOKEN) : undefined;
+const adminSettings = authSettings(env);
+const adminProvider = adminSettings && supabaseAdminAuth(adminSettings.url, adminSettings.key,
+  new URL("/admin/auth/callback", adminSettings.origin).href);
+const adminAuth = adminSettings && adminProvider && limit ? createAdminAuth(db, adminProvider, limit, adminSettings.token) : undefined;
 const destinations = destinationsRepository(db);
 const encryption = recipientEncryption(env.PAY_SPLIT_RECIPIENT_ENCRYPTION_KEY);
 const salaryProvider = paystackSalary(env.PAYSTACK_TEST_SECRET_KEY);
@@ -71,6 +79,8 @@ const salary = salaryRepository(
   db, eligibility, encryption, salaryPayerMatcher(env.PAY_SPLIT_RECIPIENT_ENCRYPTION_KEY), salaryProvider ? demoBankPayer : undefined,
 );
 const app = createApp(db, {
+  admin: adminSettings && adminAuth ? createAdminRouter(db, adminAuth, adminSettings.token,
+    createAdminService(db, adminAuth, eligibility, encryption, Boolean(salaryProvider))) : undefined,
   salary,
   salaryProvisioning: salaryProvider && encryption ? salaryProvisioning(db, eligibility, salaryProvider, encryption) : undefined,
   salaryDeposits: salaryProvider && encryption ? salaryDeposits(db, salary, salaryProvider) : undefined,

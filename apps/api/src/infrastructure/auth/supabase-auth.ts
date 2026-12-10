@@ -6,7 +6,7 @@ import type { AuthProvider, PasswordProof, VerifiedIdentity } from "../../module
 const identityFields = z.object({ id: z.uuid(), email: z.email(), email_confirmed_at: z.string().min(1) });
 const profileMetadata = z.object({ firstName: z.string().trim().min(1).max(80), lastName: z.string().trim().min(1).max(80) });
 
-function verifiedIdentity(user: User | null): VerifiedIdentity {
+export function verifiedIdentity(user: User | null): VerifiedIdentity {
   const identity = identityFields.safeParse(user);
   if (!identity.success) throw new AuthError("INVALID_CREDENTIALS");
   const names = profileMetadata.safeParse(user?.user_metadata);
@@ -18,7 +18,7 @@ function verifiedIdentity(user: User | null): VerifiedIdentity {
   };
 }
 
-function mailResult(error: SupabaseError | null) {
+export function mailResult(error: SupabaseError | null) {
   if (!error || error.code === "user_already_exists" || error.code === "email_exists" ||
       error.code === "user_not_found" || error.code === "email_not_confirmed") return;
   if (error.status === 429) throw new AuthError("RATE_LIMITED", { retryAfter: 60 });
@@ -28,7 +28,7 @@ function mailResult(error: SupabaseError | null) {
   throw new AuthError("AUTH_UNAVAILABLE");
 }
 
-function proofResult(error: SupabaseError | null, kind: "password" | "link") {
+export function proofResult(error: SupabaseError | null, kind: "password" | "link") {
   if (!error) return;
   if (error.status === 429) throw new AuthError("RATE_LIMITED", { retryAfter: 60 });
   if (error.status === 400 || error.status === 401 || error.status === 403 || error.status === 422) {
@@ -37,13 +37,15 @@ function proofResult(error: SupabaseError | null, kind: "password" | "link") {
   throw new AuthError("AUTH_UNAVAILABLE");
 }
 
+export function supabaseAuthClient(url: string, key: string) {
+  return createClient(url, key, {
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+    global: { fetch: (input, init) => fetch(input, { ...init, signal: AbortSignal.timeout(12_000) }) },
+  }).auth;
+}
+
 export function supabaseAuth(url: string, key: string, callbackUrl: string): AuthProvider {
-  function client() {
-    return createClient(url, key, {
-      auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
-      global: { fetch: (input, init) => fetch(input, { ...init, signal: AbortSignal.timeout(12_000) }) },
-    }).auth;
-  }
+  const client = () => supabaseAuthClient(url, key);
 
   async function proveLink(tokenHash: string, type: "email" | "recovery") {
     const auth = client();

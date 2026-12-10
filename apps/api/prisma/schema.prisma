@@ -36,6 +36,99 @@ model Session {
   @@schema("sandbox")
 }
 
+model Admin {
+  id                String   @id @default(uuid()) @db.Uuid
+  supabaseUserId    String   @unique @db.Uuid
+  email             String   @unique
+  firstName         String
+  lastName          String
+  phone             String?  @db.VarChar(16)
+  canPayIn          Boolean  @default(false)
+  factorId          String?  @db.Uuid
+  credentialVersion Int      @default(0)
+  disabledAt        DateTime? @db.Timestamptz(3)
+  recoveryPendingAt DateTime? @db.Timestamptz(3)
+  createdAt         DateTime @default(now()) @db.Timestamptz(3)
+  sessions          AdminSession[]
+  challenges        AdminChallenge[]
+  payInReviews      AdminPayInReview[]
+
+  @@schema("sandbox")
+}
+
+model AdminSession {
+  digest      String    @id
+  adminId     String    @db.Uuid
+  admin       Admin     @relation(fields: [adminId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  version     Int
+  createdAt   DateTime  @db.Timestamptz(3)
+  lastSeenAt  DateTime  @db.Timestamptz(3)
+  expiresAt   DateTime  @db.Timestamptz(3)
+  revokedAt   DateTime? @db.Timestamptz(3)
+
+  @@index([adminId, revokedAt])
+  @@schema("sandbox")
+}
+
+model AdminChallenge {
+  digest    String   @id
+  adminId   String   @db.Uuid
+  admin     Admin    @relation(fields: [adminId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  version   Int
+  proof     String
+  expiresAt DateTime @db.Timestamptz(3)
+
+  @@index([expiresAt])
+  @@schema("sandbox")
+}
+
+model AdminAudit {
+  id        String   @id @default(uuid()) @db.Uuid
+  adminId   String?  @db.Uuid
+  targetId  String?  @db.Uuid
+  requestId String
+  action    String
+  outcome   String
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+
+  @@index([adminId, createdAt])
+  @@schema("sandbox")
+}
+
+model AdminPayInReview {
+  id                String          @id @default(uuid()) @db.Uuid
+  adminId           String          @db.Uuid
+  admin             Admin           @relation(fields: [adminId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  sessionDigest     String
+  customerId        String          @db.Uuid
+  providerAccountId String
+  amountMinor       BigInt
+  ruleStamp         String
+  expiresAt         DateTime        @db.Timestamptz(3)
+  run               AdminPayIn?
+
+  @@schema("sandbox")
+}
+
+model AdminPayIn {
+  id                String            @id @default(uuid()) @db.Uuid
+  reviewId          String            @unique @db.Uuid
+  review            AdminPayInReview  @relation(fields: [reviewId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  customerId        String            @db.Uuid
+  account           SalaryAccount     @relation(fields: [customerId], references: [customerId], onDelete: Restrict, onUpdate: Restrict)
+  providerAccountId String
+  amountMinor       BigInt
+  initiatedAt       DateTime          @db.Timestamptz(3)
+  receiptId         String?           @unique @db.Uuid
+  receipt           SalaryReceipt?    @relation(fields: [receiptId, customerId], references: [id, customerId], onDelete: Restrict, onUpdate: Restrict)
+  failedAt          DateTime?         @db.Timestamptz(3)
+  failureReason     String?
+
+  @@unique([receiptId, customerId])
+  @@index([initiatedAt, id])
+  @@schema("sandbox")
+}
+
 model Customer {
   id                   String            @id @default(uuid()) @db.Uuid
   supabaseUserId       String            @unique @db.Uuid
@@ -292,6 +385,7 @@ model SalaryAccount {
   dueAt                DateTime        @default(now()) @db.Timestamptz(3)
   receipts             SalaryReceipt[]
   entries              LedgerEntry[]
+  adminPayIns          AdminPayIn[]
 
   @@index([status, dueAt])
   @@schema("sandbox")
@@ -335,6 +429,7 @@ model SalaryReceipt {
   reviewedAt          DateTime?      @db.Timestamptz(3)
   journal             LedgerJournal?
   cycle               SalaryCycle?
+  adminPayIn          AdminPayIn?
 
   @@unique([id, customerId])
   @@index([customerId, paidAt, id])

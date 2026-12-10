@@ -1,7 +1,7 @@
 import { createTransactionsRouter } from "./modules/transactions/transactions.routes.ts";
 import type { createTransactions } from "./modules/transactions/transactions.service.ts";
 import { randomUUID } from "node:crypto";
-import express, { type ErrorRequestHandler } from "express";
+import express, { type ErrorRequestHandler, type Router } from "express";
 import { z } from "zod";
 import type { PrismaClient } from "./generated/prisma/client.ts";
 import { diditWebhook } from "./infrastructure/verification/didit-webhook.ts";
@@ -34,6 +34,7 @@ const paystackEvent = z.object({
 });
 
 type AppOptions = {
+  admin?: Router;
   auth?: AuthService;
   salary?: ReturnType<typeof salaryRepository>;
   salaryProvisioning?: ReturnType<typeof salaryProvisioning>;
@@ -77,6 +78,7 @@ export function createApp(db: Pick<PrismaClient, "check" | "providerEvent">, opt
     next();
   });
   app.get("/healthz", (_req, res) => res.json({ ok: true }));
+  if (options.admin) app.use(options.admin);
   app.use(createAuthRouter({ bffToken: options.bffToken, auth: options.auth, reportError: options.reportAuthError }));
   app.use(createOnboardingRouter({
     bffToken: options.bffToken, auth: options.auth, service: options.onboarding, limit: options.onboardingLimit,

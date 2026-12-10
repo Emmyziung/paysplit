@@ -26,8 +26,12 @@ import { payoutWorker } from "../src/modules/payouts/payout-worker.ts";
 import { createTransactions } from "../src/modules/transactions/transactions.service.ts";
 import { fixtureRecipients } from "./configuration-fixture.ts";
 import { verificationFixture } from "./verification-fixture.ts";
+import type { AdminAuthProvider } from "../src/infrastructure/auth/supabase-admin-auth.ts";
+import { createAdminAuth } from "../src/modules/admin/admin-auth.service.ts";
+import { createAdminRouter } from "../src/modules/admin/admin.routes.ts";
+import { createAdminService } from "../src/modules/admin/admin.service.ts";
 
-const { PAY_SPLIT_DATABASE_TARGET, DATABASE_URL, BFF_TOKEN } = process.env;
+const { PAY_SPLIT_DATABASE_TARGET, DATABASE_URL, MIGRATION_DATABASE_URL, BFF_TOKEN } = process.env;
 if (PAY_SPLIT_DATABASE_TARGET !== "test" || !DATABASE_URL || !BFF_TOKEN) {
   throw new Error("The browser fixture requires the dedicated paysplit_test environment.");
 }
@@ -116,6 +120,33 @@ const matcher = salaryPayerMatcher(fixtureKey);
 if (!encryption || !matcher) throw Error("Missing fixture encryption");
 const salary = salaryRepository(db, eligibility, encryption, matcher, demoBankPayer);
 const splitExecution = createSplitExecution(db, eligibility, auth, true);
+if (MIGRATION_DATABASE_URL) validateDatabaseTarget(MIGRATION_DATABASE_URL, "test");
+const testOwner = MIGRATION_DATABASE_URL && new PrismaClient({ adapter: new PrismaPg({ connectionString: sandboxDatabaseUrl(MIGRATION_DATABASE_URL, "node-postgres") }) });
+const adminIdentities = new Map<string, VerifiedIdentity & { factor: string }>();
+const adminProof = new Map<string, VerifiedIdentity & { factor: string }>();
+const adminProvider: AdminAuthProvider = {
+  async password(email, password) {
+    const identity = adminIdentities.get(email);
+    if (password !== "BrowserAdmin1!" || !identity) throw new AuthError("INVALID_CREDENTIALS");
+    const access = randomUUID();
+    adminProof.set(access, identity);
+    return { identity, tokens: { access_token: access, refresh_token: access } };
+  },
+  async factor(tokens, expected) {
+    const identity = adminProof.get(tokens.access_token);
+    if (!identity) throw new AuthError("INVALID_CREDENTIALS");
+    return { id: identity.factor, secret: expected ? null : "BROWSERFIXTURE" };
+  },
+  async verifyFactor(tokens, id, code) {
+    const identity = adminProof.get(tokens.access_token);
+    if (!identity || identity.factor !== id || code !== "123456") throw new AuthError("INVALID_CREDENTIALS");
+    return { identity, tokens };
+  },
+  async requestRecovery() { throw new AuthError("INVALID_LINK"); },
+  async recovery() { throw new AuthError("INVALID_LINK"); },
+  async updatePassword() { throw new AuthError("AUTH_UNAVAILABLE"); },
+};
+const adminAuth = createAdminAuth(db, adminProvider, limit, BFF_TOKEN);
 const transfers = new Map<string, VerifiedPayout>();
 const payouts = payoutWorker(db, eligibility, {
   async recipient() { return { id: 42, code: "RCP_fixture" }; },
@@ -128,6 +159,7 @@ const payouts = payoutWorker(db, eligibility, {
 }, encryption, { enabled: true });
 const app = createApp(db, {
   bffToken: BFF_TOKEN, auth, onboarding,
+  admin: createAdminRouter(db, adminAuth, BFF_TOKEN, createAdminService(db, adminAuth, eligibility, encryption, true)),
   splitExecution,
   transactions: createTransactions(db),
   salary,
@@ -136,6 +168,45 @@ const app = createApp(db, {
   bankChanges: createBankChangesService(destinations, encryption, eligibility, auth),
   splitRules: createSplitRulesService(db, onboarding),
   ruleReviews: createSplitRuleReviews(db, eligibility, auth),
+});
+app.post("/fixture/admin/:email", async (req, res) => {
+  const email = req.params.email;
+  if (!testOwner || !/^operator-[0-9a-f-]{36}@example\.test$/.test(email) || adminIdentities.has(email)) return res.sendStatus(404);
+  const identity = { supabaseUserId: randomUUID(), email, firstName: "Browser", lastName: "Operator" };
+  await testOwner.admin.create({ data: { ...identity, canPayIn: req.query.operator === "yes" } });
+  adminIdentities.set(email, { ...identity, factor: randomUUID() });
+  return res.sendStatus(204);
+});
+app.post("/fixture/admin-pay-in-customer", async (_req, res) => {
+  const id = randomUUID();
+  const email = `admin-customer-${id}@example.test`;
+  await db.$transaction(async tx => {
+    await tx.customer.create({ data: { id, supabaseUserId: randomUUID(), email, firstName: "Admin test", lastName: "Customer",
+      country: "NG", phone: "+2348023456789",
+      verificationAttempts: { create: { country: "NG", workflowId: eligibility.workflows.NG, status: "approved", reviewedAt: new Date(), method: "nin" } },
+      salaryAccount: { create: { providerEmail: email, status: "active", activatedAt: new Date(Date.now() - 60_000),
+        bankName: "Test Bank", accountLast4: "0042", providerCustomerCode: `CUS_${id}`, providerAccountId: randomUUID(),
+        accountDetails: encryption.encrypt(id, salaryEncryptionScope, { accountName: "Browser Admin Salary", accountNumber: "1000000042" }) } },
+      salaryPreference: { create: { expectedAmountMinor: 100_000n, ...matcher(id, demoBankPayer) } },
+    } });
+    const destination = await tx.destination.create({ data: { customerId: id, name: "Rent savings", kind: "wallet", category: "Savings" } });
+    const rule = await tx.splitRule.create({ data: { customerId: id, destinationId: destination.id, name: "Rent savings",
+      status: "active", priority: 1, fixedMinor: 30_000n } });
+    await snapshotRule(tx, rule, null);
+  });
+  return res.json({ id, email });
+});
+app.post("/fixture/admin-pay-in-verify/:id", async (req, res) => {
+  const id = req.params.id;
+  const account = await db.salaryAccount.findFirst({ where: { customerId: id, providerEmail: { startsWith: "admin-customer-" } } });
+  if (!account?.providerCustomerCode) return res.sendStatus(404);
+  const now = new Date();
+  const result = await salary.postDeposit({ providerPaymentId: randomUUID(), reference: randomUUID(), amountMinor: 100_000n,
+    paidAt: now, verifiedAt: now, providerCustomerCode: account.providerCustomerCode, receiverAccountNumber: "1000000042",
+    payer: demoBankPayer }, 100_000n);
+  if (result !== "posted") return res.sendStatus(409);
+  await splitExecution.recover(id);
+  return res.sendStatus(204);
 });
 app.post("/fixture/verified-customer/:email", async (req, res) => {
   const email = req.params.email;
@@ -247,4 +318,6 @@ app.post("/fixture/beneficiary-payout/:email", async (req, res) => {
   return res.sendStatus(resolved === 1 ? 204 : 409);
 });
 const server = app.listen(4911, "127.0.0.1");
-for (const signal of ["SIGTERM", "SIGINT"]) process.once(signal, () => server.close(() => void db.$disconnect()));
+for (const signal of ["SIGTERM", "SIGINT"]) {
+  process.once(signal, () => server.close(() => void Promise.all([db.$disconnect(), testOwner ? testOwner.$disconnect() : undefined])));
+}

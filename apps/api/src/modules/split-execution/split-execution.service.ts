@@ -48,7 +48,7 @@ function showOutcome(row: {
   };
 }
 
-function presentRun(run: ExecutionRecord, paidAt: Date) {
+export function presentRun(run: ExecutionRecord, paidAt: Date) {
   const outcomes = run.outcomes.map(showOutcome);
   const held = run.outcomes.reduce((sum, row) =>
     row.payout && ["pending", "retrying"].includes(row.payout.status) ? sum + row.payout.amountMinor : sum, 0n);

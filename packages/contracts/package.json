@@ -4,6 +4,7 @@
   "type": "module",
   "exports": {
     ".": "./src/auth.ts",
+    "./admin": "./src/admin.ts",
     "./onboarding": "./src/onboarding.ts",
     "./destinations": "./src/destinations.ts",
     "./split-rules": "./src/split-rules.ts",

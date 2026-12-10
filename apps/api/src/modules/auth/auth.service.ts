@@ -62,7 +62,7 @@ export function createAuthService({ provider, repository, limit, clock = () => n
     },
     async requestRecovery(email: string, ip: string) {
       await limit("recoveryRequest", ip, email);
-      await provider.requestRecovery(email);
+      if (!await repository.isAdminEmail(email)) await provider.requestRecovery(email);
     },
     async completeRecovery(input: z.infer<typeof recoveryInput>, ip: string) {
       await limit("recoveryComplete", ip);

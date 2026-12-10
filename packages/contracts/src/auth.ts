@@ -3,7 +3,7 @@ import { z } from "zod";
 export const passwordRequirements = "Use at least 8 characters, including an uppercase letter, a lowercase letter, a number, and a special character. Maximum 72 UTF-8 bytes.";
 
 const passwordBytes = (value: string) => new TextEncoder().encode(value).length;
-const credentialPassword = z.string().min(1).max(72, "Password is too long.").refine(
+export const credentialPassword = z.string().min(1).max(72, "Password is too long.").refine(
   (value) => passwordBytes(value) <= 72,
   "Password is too long.",
 );

@@ -1,7 +1,7 @@
 import type { NextConfig } from "next";
 
 const privateRoutes = ["/sign-in", "/sign-up", "/verify-email", "/resend-confirmation", "/forgot-password", "/reset-password",
-  "/auth/callback", "/welcome", "/dashboard", "/onboarding", "/onboarding/return", "/wallets/:path*", "/beneficiaries/:path*", "/split-rules/:path*"];
+  "/auth/callback", "/welcome", "/dashboard", "/onboarding", "/onboarding/return", "/wallets/:path*", "/beneficiaries/:path*", "/split-rules/:path*", "/admin/:path*"];
 const config: NextConfig = {
   transpilePackages: ["@paysplit/contracts"],
   poweredByHeader: false,

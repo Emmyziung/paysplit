@@ -26,9 +26,14 @@ import {
 } from "../src/split-execution.ts";
 
 import { transactionPage, transactionParams, transactionPaths, transactionQuery, transactionView } from "../src/transactions.ts";
+import { adminCustomerDetail, adminCustomerQuery, adminCustomers, adminIdParams, adminMfaChallenge, adminMfaInput, adminOverview,
+  adminPageQuery, adminPasswordInput, adminPaths, adminPayInConfirmation, adminPayInDetail, adminPayInHandoff, adminPayInInput,
+  adminPayInReview, adminPayInRuns, adminProfile, adminProfileInput, adminRecoveryInput, adminSalaryReceipt, adminSalaryTransactions,
+  adminSession, adminSessionHeader, adminTransactionQuery, issuedAdminSession } from "../src/admin.ts";
 
 const security = [{ bff: [] }];
 const sessionSecurity = [{ bff: [], customerSession: [] }];
+const adminSecurity = [{ bff: [], adminSession: [] }];
 const empty = { description: "Completed" };
 const problemSchema = problemDetails.meta({ id: "ProblemDetails" });
 const emailAddressSchema = emailInput.meta({ id: "EmailAddress" });
@@ -82,8 +87,8 @@ function post(operationId: string, schema: ZodType, status: number, result: type
 function configurationOperation(
   operationId: string,
   { result, path, query, body, status = 200, throttled = false }: {
-    result?: ZodType; path?: typeof destinationParams | typeof splitRuleParams | typeof salaryDepositParams | typeof executionParams | typeof transactionParams;
-    query?: typeof destinationQuery | typeof splitRuleQuery | typeof listPage | typeof executionQuery | typeof salaryOverviewQuery | typeof executionDashboardQuery | typeof transactionQuery;
+    result?: ZodType; path?: typeof destinationParams | typeof splitRuleParams | typeof salaryDepositParams | typeof executionParams | typeof transactionParams | typeof adminIdParams;
+    query?: typeof destinationQuery | typeof splitRuleQuery | typeof listPage | typeof executionQuery | typeof salaryOverviewQuery | typeof executionDashboardQuery | typeof transactionQuery | typeof adminCustomerQuery | typeof adminTransactionQuery;
     body?: ZodType; status?: number; throttled?: boolean;
   },
 ) {
@@ -112,6 +117,10 @@ function configurationOperation(
   };
 }
 
+function adminOperation(operationId: string, input: Parameters<typeof configurationOperation>[1]) {
+  return { ...configurationOperation(operationId, input), security: adminSecurity };
+}
+
 const destination = destinationView.meta({ id: "Destination" });
 const rule = splitRuleView.meta({ id: "SplitRule" });
 const salary = salaryAccountView.meta({ id: "SalaryAccount" });
@@ -122,8 +131,32 @@ export const document = createDocument({
   components: { securitySchemes: {
     bff: { type: "http", scheme: "bearer" },
     customerSession: { type: "apiKey", in: "header", name: authHeaders.session },
+    adminSession: { type: "apiKey", in: "header", name: adminSessionHeader },
   } },
   paths: {
+    [adminPaths.signIn]: { post: post("adminSignIn", signInInput, 200, json(adminMfaChallenge)) },
+    [adminPaths.verifyMfa]: { post: post("adminVerifyMfa", adminMfaInput, 200, json(issuedAdminSession)) },
+    [adminPaths.requestRecovery]: { post: post("adminRequestRecovery", emailAddressSchema, 200, json(emailAcceptedSchema)) },
+    [adminPaths.completeRecovery]: { post: post("adminCompleteRecovery", adminRecoveryInput, 204, empty) },
+    [adminPaths.session]: {
+      get: { operationId: "adminReadSession", security: adminSecurity, responses: {
+        200: json(adminSession), 401: problem("Admin credentials required"), 503: unavailable,
+      } },
+      delete: { operationId: "adminSignOut", security: adminSecurity, responses: {
+        204: empty, 401: problem("Admin credentials required"), 503: unavailable,
+      } },
+    },
+    [adminPaths.profile]: { put: { ...configurationOperation("adminUpdateProfile", { body: adminProfileInput, result: adminProfile }), security: adminSecurity } },
+    [adminPaths.password]: { post: { ...post("adminChangePassword", adminPasswordInput, 204, empty), security: adminSecurity } },
+    [adminPaths.overview]: { get: adminOperation("adminReadOverview", { result: adminOverview }) },
+    [adminPaths.customers]: { get: adminOperation("adminListCustomers", { result: adminCustomers, query: adminCustomerQuery }) },
+    [adminPaths.customer]: { get: adminOperation("adminReadCustomer", { result: adminCustomerDetail, path: adminIdParams }) },
+    [adminPaths.transactions]: { get: adminOperation("adminListSalaryTransactions", { result: adminSalaryTransactions, query: adminTransactionQuery }) },
+    [adminPaths.transaction]: { get: adminOperation("adminReadSalaryTransaction", { result: adminSalaryReceipt, path: adminIdParams }) },
+    [adminPaths.runs]: { get: adminOperation("adminListPayInRuns", { result: adminPayInRuns, query: adminPageQuery }) },
+    [adminPaths.run]: { get: adminOperation("adminReadPayInRun", { result: adminPayInDetail, path: adminIdParams }) },
+    [adminPaths.review]: { post: adminOperation("adminReviewPayIn", { body: adminPayInInput, result: adminPayInReview, status: 201 }) },
+    [adminPaths.confirm]: { post: adminOperation("adminConfirmPayIn", { body: adminPayInConfirmation, result: adminPayInHandoff, throttled: true }) },
     [authPaths.register]: { post: post("register", registerInput, 200, json(emailAcceptedSchema, "Request received")) },
     [authPaths.resend]: { post: post("resendConfirmation", emailAddressSchema, 200, json(emailAcceptedSchema, "Request received")) },
     [authPaths.confirm]: { post: post("confirmEmail", confirmInput, 204, empty) },

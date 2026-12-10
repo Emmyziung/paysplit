@@ -5,6 +5,7 @@ import {
 import type { Prisma, PrismaClient, SalaryPreference, SalaryReceipt } from "../../generated/prisma/client.ts";
 import type { VerifiedSalaryTransfer } from "../../infrastructure/payments/paystack-salary.ts";
 import { AuthError } from "../auth/auth.errors.ts";
+import { linkAdminPayIn } from "../admin/admin-payins.repository.ts";
 import { lockedEligibility, type EligibilitySettings } from "../destinations/configuration-eligibility.ts";
 import { configurationWrite, type ConfigurationActor } from "../destinations/destinations.repository.ts";
 import type { recipientEncryption } from "../destinations/recipient-encryption.ts";
@@ -281,6 +282,7 @@ export function salaryRepository(
           arrivalMonth, previousMonth: cutoff ? previousMonth : null, previousMonthCutoff: cutoff,
         } });
         await tx.$executeRaw`SELECT "sandbox"."post_salary_receipt"(${receipt.id}::uuid)`;
+        await linkAdminPayIn(tx, receipt, account.providerAccountId);
         if (automatic && !cutoff) await assignMonth(tx, receipt, arrivalMonth, creditedAt, true, false);
         return "posted";
       });
