@@ -49,4 +49,4 @@ Implement FR-29–FR-33 using dedicated admin identities and the existing Test M
 
 ## 5. First-cycle hosted check
 
-The two approved synthetic Nigerian customers had already used the December automatic cycle. The local browser fixture confirms the automatic path. A fresh Nigerian sandbox account has verified email and an active Didit capture session for the separate hosted first-cycle run. The sample NIN and camera steps are pending.
+The two approved synthetic Nigerian customers had already used the December automatic cycle. The local browser fixture confirms the automatic path. A fresh Nigerian sandbox account has verified email and an unused December cycle. Two hosted drafts are ready for a ₦100 test Beneficiary transfer and a ₦300 Wallet allocation. The API returned HTTP 403 when each draft attempted activation before KYC. Didit approved the sample NIN lookup, and the camera check is pending.
