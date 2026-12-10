@@ -14,5 +14,3 @@
 - Use the design plans for technology and boundaries. Use the execution plan for build order, module tasks, and completion checks.
 - Keep module plans with delivery docs as each module is prepared.
 - Store Figma references in `docs/design/` when the relevant frontend work begins. See the [Figma integration guidelines](engineering/ENGINEERING_STANDARDS.md#figma-integration).
-
-[Modules 1–7 reliability repairs](implementation/FINANCIAL_RELIABILITY.md)
