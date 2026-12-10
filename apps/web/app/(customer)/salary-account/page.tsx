@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { AccountUnavailable, CustomerShell } from "../../../features/customer/customer-shell";
 import { formatNaira } from "../../../features/destinations/money";
 import { AccountDetailsControls } from "../../../features/salary-account/account-details-controls";
-import { ExpectedSalaryForm, RetrySalaryAccount } from "../../../features/salary-account/salary-forms";
+import { ExpectedSalaryForm, RetrySalaryAccount, SavedSalaryPayer } from "../../../features/salary-account/salary-forms";
 import { formatSalaryDate, formatSalaryMonth, SalaryForecast } from "../../../features/salary-account/salary-summary";
 import { requireCustomer } from "../../../lib/server/require-customer";
 import { salaryAccountApi } from "../../../lib/server/salary-account-api";
@@ -58,6 +58,7 @@ export default async function SalaryAccountPage({ searchParams }: { searchParams
             <SalaryForecast view={view} />
             {view.noSplitMonth && <p className="text-sm text-muted-foreground">No split for {formatSalaryMonth(view.noSplitMonth)}.</p>}
             <ExpectedSalaryForm preferences={view.preferences} />
+            {view.savedPayerBankName && <SavedSalaryPayer bankName={view.savedPayerBankName} />}
           </section>
         </div>
         <section aria-labelledby="salary-deposits-heading" className={panel}>
@@ -71,9 +72,9 @@ export default async function SalaryAccountPage({ searchParams }: { searchParams
                     <p className="text-sm text-muted-foreground"><time dateTime={receipt.paidAt}>{formatSalaryDate(receipt.paidAt)}</time></p>
                     <p className="break-all text-xs text-muted-foreground">{receipt.reference}</p>
                   </div>
-                  {receipt.classification === "unclassified" && view.status === "active" ? (
+                  {receipt.reviewReason && view.status === "active" ? (
                     <Link className="self-center text-link underline" href={`/salary-account/review?deposit=${receipt.id}${cursor ? `&after=${cursor}` : ""}`}>
-                      {receipt.suggestedSalary ? "Confirm salary" : "Review deposit"}
+                      {receipt.reviewReason === "pay_change" ? "Review changed salary" : "Confirm salary"}
                     </Link>
                   ) : <p className="text-sm text-muted-foreground">
                     {receipt.splitQueued ? "Split queued" : receipt.classification === "salary" ? "Salary received" : "Transfer received"}

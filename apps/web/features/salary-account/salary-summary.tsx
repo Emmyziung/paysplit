@@ -25,12 +25,16 @@ export function SalaryForecast({ view, split = false }: { view: SalaryAccountVie
 }
 
 export function SalarySummary({ view }: { view?: SalaryAccountView }) {
+  const review = view?.deposits.find((deposit) => deposit.reviewReason);
   return (
     <section className="grid gap-3 rounded-2xl border border-border bg-card p-5" aria-labelledby="salary-summary-heading">
       <h2 id="salary-summary-heading" className="font-semibold">Salary account</h2>
       {view ? <>
         <p className="text-2xl font-semibold">{formatNaira(view.balanceMinor)}</p>
         <SalaryForecast view={view} />
+        {review && <Link className="w-fit text-link underline" href={`/salary-account/review?deposit=${review.id}`}>
+          {review.reviewReason === "pay_change" ? "Review changed salary" : "Confirm salary"}
+        </Link>}
         {view.deposits.find((receipt) => receipt.classification === "salary") &&
           <ul className="grid gap-2 text-sm" aria-label="Recent salary received">
             {view.deposits.filter((receipt) => receipt.classification === "salary").slice(0, 3).map((receipt) => (

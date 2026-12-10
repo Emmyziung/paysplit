@@ -5749,6 +5749,107 @@
         }
       }
     },
+    "/v1/salary-account/payer/clear": {
+      "post": {
+        "operationId": "clearSalaryPayer",
+        "security": [
+          {
+            "bff": [],
+            "customerSession": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Completed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SalaryAccount"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The BFF or customer credential is missing or invalid",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The required capability is unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The requested resource is unavailable in this account",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflicting instruction, stale revision, or invalidated review",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid fields, recipient, or active budget",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many attempts",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Destination or rule service temporarily unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/salary-account/deposits/{receiptId}/review": {
       "post": {
         "operationId": "reviewSalaryDeposit",
@@ -5782,6 +5883,23 @@
                       "kind": {
                         "type": "string",
                         "const": "classification"
+                      },
+                      "isSalary": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "isSalary"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "const": "pay_change"
                       },
                       "isSalary": {
                         "type": "boolean"
@@ -6904,6 +7022,12 @@
             ],
             "additionalProperties": false
           },
+          "savedPayerBankName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "currency": {
             "type": "string",
             "const": "NGN"
@@ -7003,8 +7127,19 @@
                       "salary"
                     ]
                   },
-                  "suggestedSalary": {
-                    "type": "boolean"
+                  "reviewReason": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "first_salary",
+                          "pay_change"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   },
                   "selectedMonth": {
                     "anyOf": [
@@ -7035,7 +7170,7 @@
                   "amountMinor",
                   "paidAt",
                   "classification",
-                  "suggestedSalary",
+                  "reviewReason",
                   "selectedMonth",
                   "splitQueued",
                   "monthChoices"
@@ -7079,8 +7214,19 @@
                     "salary"
                   ]
                 },
-                "suggestedSalary": {
-                  "type": "boolean"
+                "reviewReason": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "first_salary",
+                        "pay_change"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
                 },
                 "selectedMonth": {
                   "anyOf": [
@@ -7111,7 +7257,7 @@
                 "amountMinor",
                 "paidAt",
                 "classification",
-                "suggestedSalary",
+                "reviewReason",
                 "selectedMonth",
                 "splitQueued",
                 "monthChoices"
@@ -7135,6 +7281,7 @@
         "required": [
           "status",
           "preferences",
+          "savedPayerBankName",
           "currency",
           "account",
           "balanceMinor",

@@ -2,11 +2,13 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { validateDatabaseTarget } from "../../database-config.ts";
+import { demoBankPayer } from "../../infrastructure/payments/paystack-salary.ts";
 import { PrismaClient } from "../../generated/prisma/client.ts";
 import { createSessionRepository } from "../auth/session.repository.ts";
 import { createSessionService, sessionDigest } from "../auth/session.service.ts";
 import { recipientEncryption } from "../destinations/recipient-encryption.ts";
 import { salaryDeposits } from "./salary-deposits.service.ts";
+import { salaryPayerMatcher } from "./salary-payer.ts";
 import { salaryEncryptionScope, salaryRepository } from "./salary.repository.ts";
 
 const url = process.env.DATABASE_URL;
@@ -16,10 +18,10 @@ const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: url, max
 const eligibility = { workflows: { NG: randomUUID() }, nigeriaPayments: true };
 const encryption = recipientEncryption(randomBytes(32).toString("base64url"));
 if (!encryption) throw new Error("Salary fixture encryption is unavailable");
-const repository = salaryRepository(db, eligibility, encryption);
+const repository = salaryRepository(db, eligibility, encryption, salaryPayerMatcher(randomBytes(32).toString("base64url")), demoBankPayer);
 const sessionStore = createSessionService(createSessionRepository(db));
 
-async function owner(approved = true) {
+async function owner(approved = true, historicalPayday = true) {
   const id = randomUUID();
   const email = `salary-${id}@example.test`;
   await db.customer.create({ data: {
@@ -34,13 +36,16 @@ async function owner(approved = true) {
     providerCustomerCode: code, providerAccountId: randomUUID(), bankName: "Test Bank", accountLast4: "0042",
     accountDetails: encryption?.encrypt(id, salaryEncryptionScope, { accountName: "Salary Test", accountNumber }),
   } });
+  if (historicalPayday) {
+    await db.salaryPaydayChange.create({ data: { customerId: id, effectiveAt: new Date("2027-01-15T00:00:00Z"), day: 26 } });
+  }
   const { credential } = await sessionStore.issue(id, 0);
   const actor = { customerId: id, sessionDigest: sessionDigest(credential), requestId: randomUUID() };
   return {
     actor,
     transfer: () => ({
       providerPaymentId: randomUUID(), reference: randomUUID(), amountMinor: 100_000n, paidAt: new Date("2027-02-03T06:00:00Z"),
-      providerCustomerCode: code, receiverAccountNumber: accountNumber,
+      providerCustomerCode: code, receiverAccountNumber: accountNumber, verifiedAt: new Date(), payer: demoBankPayer,
     }),
   };
 }
@@ -60,7 +65,7 @@ describe("salary deposits on PostgreSQL", () => {
     expect(before.balanceMinor).toBe("100000");
     expect(before.deposits).toHaveLength(1);
     const receipt = before.deposits[0];
-    expect(receipt).toMatchObject({ classification: "unclassified", suggestedSalary: true, splitQueued: false });
+    expect(receipt).toMatchObject({ classification: "unclassified", reviewReason: "first_salary", splitQueued: false });
     expect(await db.ledgerEntry.count({ where: { receiptId: receipt.id } })).toBe(2);
     await repository.review(actor, receipt.id, { kind: "classification", isSalary: true });
     const awaiting = await repository.overview(actor.customerId, true);
@@ -83,7 +88,7 @@ describe("salary deposits on PostgreSQL", () => {
     expect(await repository.postDeposit(february, 100_000n)).toBe("posted");
     const februaryReceipt = (await repository.overview(actor.customerId, true)).deposits.find((item) => item.reference === february.reference);
     if (!februaryReceipt) throw new Error("February receipt is missing");
-    await repository.review(actor, februaryReceipt.id, { kind: "classification", isSalary: true });
+    expect(februaryReceipt).toMatchObject({ classification: "salary", splitQueued: true });
     expect(await db.salaryCycle.findMany({
       where: { customerId: actor.customerId, status: "queued" }, select: { month: true }, orderBy: { month: "asc" },
     })).toEqual([{ month: "2027-01" }, { month: "2027-02" }]);
@@ -108,7 +113,7 @@ describe("salary deposits on PostgreSQL", () => {
     const { deposits } = await repository.overview(actor.customerId, true);
     const secondReceipt = deposits.find((item) => item.reference === second.reference);
     if (!secondReceipt) throw new Error("Second receipt is missing");
-    await repository.review(actor, secondReceipt.id, { kind: "classification", isSalary: true });
+    expect(secondReceipt).toMatchObject({ classification: "salary", splitQueued: false });
     const finished = await repository.overview(actor.customerId, true);
     expect(finished).toMatchObject({ balanceMinor: "200000", noSplitMonth: "2027-01", monthReview: null });
     expect(finished.deposits.filter((deposit) => deposit.splitQueued)).toHaveLength(1);
@@ -160,6 +165,109 @@ describe("salary deposits on PostgreSQL", () => {
     expect((await repository.overview(actor.customerId, true))).toMatchObject({ balanceMinor: "100000" });
     expect(await db.salaryReceipt.count({ where: { reference: payment.reference } })).toBe(1);
     expect(await db.salaryCycle.count({ where: { customerId: actor.customerId } })).toBe(0);
+  });
+
+  it("learns a payer, restricts prompts, accepts a confirmed raise and resets the employer", async () => {
+    const { actor, transfer } = await owner(true, false);
+    await repository.preferences(actor, { expectedDay: null, expectedAmountMinor: "100000" });
+    const otherPayer = { ...demoBankPayer, accountNumber: "0012345678", bankName: "Another Bank" };
+    const receive = async (payment: ReturnType<typeof transfer>) => {
+      expect(await repository.postDeposit(payment, payment.amountMinor)).toBe("posted");
+      const view = await repository.overview(actor.customerId, true);
+      const found = view.deposits.find((item) => item.reference === payment.reference);
+      if (!found) throw new Error("Receipt is missing");
+      return found;
+    };
+
+    const unmatched = await receive({ ...transfer(), amountMinor: 123_000n });
+    expect(unmatched.reviewReason).toBeNull();
+    await expect(repository.review(actor, unmatched.id, { kind: "classification", isSalary: true })).rejects.toMatchObject({ status: 409 });
+    const first = await receive(transfer());
+    expect(first.reviewReason).toBe("first_salary");
+    await repository.review(actor, first.id, { kind: "classification", isSalary: true });
+    expect((await repository.overview(actor.customerId, true)).savedPayerBankName).toBe("Demo Bank");
+    expect(await receive(transfer())).toMatchObject({ classification: "salary", reviewReason: null, splitQueued: false });
+    expect(await receive({ ...transfer(), payer: otherPayer })).toMatchObject({ classification: "unclassified", reviewReason: null });
+
+    const raise = await receive({ ...transfer(), amountMinor: 120_000n });
+    expect(raise.reviewReason).toBe("pay_change");
+    await repository.review(actor, raise.id, { kind: "pay_change", isSalary: true });
+    expect((await repository.overview(actor.customerId, true)).preferences.expectedAmountMinor).toBe("120000");
+    expect(await receive({ ...transfer(), amountMinor: 120_000n })).toMatchObject({ classification: "salary", reviewReason: null });
+
+    await repository.clearPayer(actor);
+    expect((await repository.overview(actor.customerId, true)).savedPayerBankName).toBeNull();
+    const newEmployer = await receive({ ...transfer(), payer: otherPayer, amountMinor: 120_000n });
+    expect(newEmployer.reviewReason).toBe("first_salary");
+    await repository.review(actor, newEmployer.id, { kind: "classification", isSalary: true });
+    expect((await repository.overview(actor.customerId, true)).savedPayerBankName).toBe("Another Bank");
+    expect(await db.salaryCycle.count({ where: { customerId: actor.customerId } })).toBe(1);
+  });
+
+  it("preserves payment and verification times and assigns the actual credit month", async () => {
+    const { actor, transfer } = await owner(true, false);
+    await repository.preferences(actor, { expectedDay: 26, expectedAmountMinor: null });
+    vi.setSystemTime(new Date("2027-04-04T09:10:00Z"));
+    const fresh = await sessionStore.issue(actor.customerId, 0);
+    actor.sessionDigest = sessionDigest(fresh.credential);
+    const paidAt = new Date("2027-01-20T08:01:00Z");
+    const verifiedAt = new Date("2027-04-04T09:05:00Z");
+    const payment = { ...transfer(), paidAt, verifiedAt };
+    await repository.postDeposit(payment, payment.amountMinor);
+    const saved = await db.salaryReceipt.findUniqueOrThrow({ where: { reference: payment.reference }, include: { journal: true } });
+    expect(saved).toMatchObject({
+      paidAt, verifiedAt, creditedAt: new Date(), arrivalMonth: "2027-04", journal: { postedAt: new Date() },
+    });
+    await repository.review(actor, saved.id, { kind: "classification", isSalary: true });
+    expect((await repository.overview(actor.customerId, true)).monthReview?.monthChoices).toEqual(["2027-03", "2027-04"]);
+    await repository.review(actor, saved.id, { kind: "month", month: "2027-04" });
+    const result = await repository.overview(actor.customerId, true);
+    expect(result.preferences.expectedAmountMinor).toBe("100000");
+    expect(result.deposits[0]).toMatchObject({ paidAt: paidAt.toISOString(), selectedMonth: "2027-04", splitQueued: true });
+  });
+
+  it("offers no previous month when payday was first set after that month", async () => {
+    const { actor, transfer } = await owner(true, false);
+    await repository.preferences(actor, { expectedDay: 26, expectedAmountMinor: "100000" });
+    await repository.postDeposit(transfer(), 100_000n);
+    const first = (await repository.overview(actor.customerId, true)).deposits[0];
+    await repository.review(actor, first.id, { kind: "classification", isSalary: true });
+    const result = await repository.overview(actor.customerId, true);
+    expect(result.monthReview).toBeNull();
+    expect(result.deposits[0]).toMatchObject({ selectedMonth: "2027-02", splitQueued: true });
+  });
+
+  it("keeps expired cycles closed when a customer confirms a much older credited receipt", async () => {
+    const { actor, transfer } = await owner();
+    await repository.preferences(actor, { expectedDay: 26, expectedAmountMinor: "100000" });
+    await repository.postDeposit(transfer(), 100_000n);
+    let view = await repository.overview(actor.customerId, true);
+    await repository.review(actor, view.deposits[0].id, { kind: "classification", isSalary: true });
+    vi.setSystemTime(new Date("2027-04-04T10:00:00Z"));
+    const fresh = await sessionStore.issue(actor.customerId, 0);
+    actor.sessionDigest = sessionDigest(fresh.credential);
+
+    view = await repository.overview(actor.customerId, true);
+    expect(view.monthReview?.monthChoices).toEqual(["2027-02"]);
+    await repository.review(actor, view.deposits[0].id, { kind: "month", month: "2027-02" });
+    expect(await db.salaryCycle.count({ where: { customerId: actor.customerId, status: "queued" } })).toBe(0);
+  });
+
+  it("cannot reopen the prior month by moving an already passed payday", async () => {
+    const { actor, transfer } = await owner();
+    vi.setSystemTime(new Date("2027-02-01T10:00:00Z"));
+    actor.sessionDigest = sessionDigest((await sessionStore.issue(actor.customerId, 0)).credential);
+    await repository.preferences(actor, { expectedDay: 5, expectedAmountMinor: "100000" });
+    vi.setSystemTime(new Date("2027-02-08T10:00:00Z"));
+    actor.sessionDigest = sessionDigest((await sessionStore.issue(actor.customerId, 0)).credential);
+    await repository.preferences(actor, { expectedDay: 26, expectedAmountMinor: "100000" });
+    const payment = { ...transfer(), paidAt: new Date("2027-02-08T09:00:00Z") };
+    await repository.postDeposit(payment, 100_000n);
+    const view = await repository.overview(actor.customerId, true);
+    await repository.review(actor, view.deposits[0].id, { kind: "classification", isSalary: true });
+    expect((await repository.overview(actor.customerId, true)).deposits[0]).toMatchObject({
+      selectedMonth: "2027-02", splitQueued: true,
+    });
   });
 
   it("rejects a journal with no balanced entries at commit", async () => {

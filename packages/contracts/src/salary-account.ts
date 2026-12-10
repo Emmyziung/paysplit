@@ -19,6 +19,7 @@ export const salaryAccountDetails = z.object({
 
 export const salaryDepositReview = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("classification"), isSalary: z.boolean() }),
+  z.strictObject({ kind: z.literal("pay_change"), isSalary: z.boolean() }),
   z.strictObject({ kind: z.literal("month"), month: salaryMonth }),
 ]);
 export const salaryDepositParams = z.object({ receiptId: resourceId });
@@ -30,7 +31,7 @@ export const salaryDeposit = z.object({
   amountMinor: salaryAmountMinor,
   paidAt: z.iso.datetime(),
   classification: z.enum(["unclassified", "not_salary", "salary"]),
-  suggestedSalary: z.boolean(),
+  reviewReason: z.enum(["first_salary", "pay_change"]).nullable(),
   selectedMonth: salaryMonth.nullable(),
   splitQueued: z.boolean(),
   monthChoices: z.array(salaryMonth).max(2),
@@ -39,6 +40,7 @@ export const salaryDeposit = z.object({
 export const salaryAccountView = z.object({
   status: z.enum(["restricted", "pending", "active", "failed", "unavailable"]),
   preferences: salaryPreferences,
+  savedPayerBankName: z.string().nullable(),
   currency: z.literal("NGN"),
   account: z.object({ bankName: z.string(), last4: z.string().regex(/^\d{4}$/) }).nullable(),
   balanceMinor,
@@ -60,5 +62,6 @@ export const salaryPaths = {
   details: "/v1/salary-account/details",
   preferences: "/v1/salary-account/preferences",
   retry: "/v1/salary-account/retry",
+  clearPayer: "/v1/salary-account/payer/clear",
   review: "/v1/salary-account/deposits/{receiptId}/review",
 } as const;

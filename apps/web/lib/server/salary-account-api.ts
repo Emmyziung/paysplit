@@ -12,6 +12,7 @@ export const salaryAccountApi = {
   )),
   details: () => configurationRequest(salaryPaths.details, salaryAccountDetails, "GET"),
   preferences: (input: SalaryPreferences) => configurationRequest(salaryPaths.preferences, salaryAccountView, "PUT", input),
+  clearPayer: () => configurationRequest(salaryPaths.clearPayer, salaryAccountView, "POST"),
   retry: () => configurationRequest(salaryPaths.retry, salaryAccountView, "POST"),
   review: (id: string, input: SalaryDepositReview) =>
     configurationRequest(salaryPaths.review.replace("{receiptId}", id), salaryAccountView, "POST", input),

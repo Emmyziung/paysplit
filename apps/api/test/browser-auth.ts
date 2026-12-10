@@ -14,6 +14,8 @@ import { destinationsRepository } from "../src/modules/destinations/destinations
 import { createDestinationsService } from "../src/modules/destinations/destinations.service.ts";
 import { onboardingRepository } from "../src/modules/onboarding/onboarding.repository.ts";
 import { createOnboardingService } from "../src/modules/onboarding/onboarding.service.ts";
+import { demoBankPayer } from "../src/infrastructure/payments/paystack-salary.ts";
+import { salaryPayerMatcher } from "../src/modules/salary/salary-payer.ts";
 import { paymentMonth, shiftMonth } from "../src/modules/salary/salary-calendar.ts";
 import { salaryEncryptionScope, salaryRepository } from "../src/modules/salary/salary.repository.ts";
 import { createSplitRuleReviews } from "../src/modules/split-rules/split-rule-reviews.service.ts";
@@ -99,11 +101,14 @@ const onboarding = createOnboardingService({
   },
 });
 const destinations = destinationsRepository(db);
-const encryption = recipientEncryption(randomBytes(32).toString("base64url"));
-if (!encryption) throw Error("Missing fixture encryption");
+const fixtureKey = randomBytes(32).toString("base64url");
+const encryption = recipientEncryption(fixtureKey);
+const matcher = salaryPayerMatcher(fixtureKey);
+if (!encryption || !matcher) throw Error("Missing fixture encryption");
+const salary = salaryRepository(db, eligibility, encryption, matcher, demoBankPayer);
 const app = createApp(db, {
   bffToken: BFF_TOKEN, auth, onboarding,
-  salary: salaryRepository(db, eligibility, encryption),
+  salary,
   salaryProvisioning: async () => ({ activated: 0, failed: 0 }),
   destinations: createDestinationsService(destinations, { encryption, limit, provider: fixtureRecipients }),
   bankChanges: createBankChangesService(destinations, encryption, eligibility, auth),
@@ -119,6 +124,22 @@ app.post("/fixture/salary-deposit/:email", async (req, res) => {
   }
   const now = new Date();
   const month = paymentMonth(now);
+  const existing = await db.salaryAccount.findFirst({ where: { providerEmail: email } });
+  if (existing?.providerCustomerCode) {
+    const amount = req.query.amount;
+    if (amount !== "100000" && amount !== "120000") {
+      res.sendStatus(400);
+      return;
+    }
+    const result = await salary.postDeposit({
+      providerPaymentId: randomUUID(), reference: randomUUID(), amountMinor: BigInt(amount), paidAt: now, verifiedAt: now,
+      providerCustomerCode: existing.providerCustomerCode, receiverAccountNumber: "1000000042", payer: demoBankPayer,
+    }, BigInt(amount));
+    res.sendStatus(result === "posted" ? 204 : 409);
+    return;
+  }
+  const previousMonth = shiftMonth(month, -1);
+  const lastMonthStart = new Date(`${previousMonth}-01T00:00:00+01:00`);
   await db.$transaction(async (tx) => {
     const customer = await tx.customer.update({
       where: { email }, data: { country: "NG", phone: "+2348030000042" },
@@ -127,14 +148,16 @@ app.post("/fixture/salary-deposit/:email", async (req, res) => {
       customerId: customer.id, country: "NG", workflowId: eligibility.workflows.NG, status: "approved", method: "nin",
     } });
     await tx.salaryAccount.create({ data: {
-      customerId: customer.id, providerEmail: email, status: "active", activatedAt: now, bankName: "Test Bank",
+      customerId: customer.id, providerEmail: email, status: "active", activatedAt: lastMonthStart, bankName: "Test Bank",
       providerCustomerCode: `CUS_${randomUUID()}`, providerAccountId: randomUUID(), accountLast4: "0042",
       accountDetails: encryption.encrypt(customer.id, salaryEncryptionScope, { accountName: "Browser Salary", accountNumber: "1000000042" }),
     } });
+    await tx.salaryPaydayChange.create({ data: { customerId: customer.id, effectiveAt: lastMonthStart, day: 26 } });
     const receipt = await tx.salaryReceipt.create({ data: {
       customerId: customer.id, providerPaymentId: randomUUID(), reference: randomUUID(), amountMinor: 100_000n,
-      currency: "NGN", paidAt: now, arrivalMonth: month, previousMonth: shiftMonth(month, -1),
-      previousMonthCutoff: new Date(now.getTime() + 60 * 60_000), suggestedSalary: true,
+      currency: "NGN", paidAt: now, verifiedAt: now, creditedAt: now, arrivalMonth: month, previousMonth,
+      ...matcher(customer.id, demoBankPayer), reviewReason: "first_salary",
+      previousMonthCutoff: new Date(now.getTime() + 60 * 60_000),
     } });
     await tx.$executeRaw`SELECT "sandbox"."post_salary_receipt"(${receipt.id}::uuid)`;
   });

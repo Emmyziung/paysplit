@@ -383,6 +383,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/salary-account/payer/clear": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["clearSalaryPayer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/salary-account/deposits/{receiptId}/review": {
         parameters: {
             query?: never;
@@ -597,6 +613,7 @@ export interface components {
                 expectedDay: number | null;
                 expectedAmountMinor: string | null;
             };
+            savedPayerBankName: string | null;
             /** @constant */
             currency: "NGN";
             account: {
@@ -616,7 +633,7 @@ export interface components {
                 paidAt: string;
                 /** @enum {string} */
                 classification: "unclassified" | "not_salary" | "salary";
-                suggestedSalary: boolean;
+                reviewReason: ("first_salary" | "pay_change") | null;
                 selectedMonth: string | null;
                 splitQueued: boolean;
                 monthChoices: string[];
@@ -630,7 +647,7 @@ export interface components {
                 paidAt: string;
                 /** @enum {string} */
                 classification: "unclassified" | "not_salary" | "salary";
-                suggestedSalary: boolean;
+                reviewReason: ("first_salary" | "pay_change") | null;
                 selectedMonth: string | null;
                 splitQueued: boolean;
                 monthChoices: string[];
@@ -3929,6 +3946,90 @@ export interface operations {
             };
         };
     };
+    clearSalaryPayer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Completed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalaryAccount"];
+                };
+            };
+            /** @description The BFF or customer credential is missing or invalid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The required capability is unavailable */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The requested resource is unavailable in this account */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflicting instruction, stale revision, or invalidated review */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Invalid fields, recipient, or active budget */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Too many attempts */
+            429: {
+                headers: {
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Destination or rule service temporarily unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
     reviewSalaryDeposit: {
         parameters: {
             query?: never;
@@ -3943,6 +4044,10 @@ export interface operations {
                 "application/json": {
                     /** @constant */
                     kind: "classification";
+                    isSalary: boolean;
+                } | {
+                    /** @constant */
+                    kind: "pay_change";
                     isSalary: boolean;
                 } | {
                     /** @constant */

@@ -183,6 +183,9 @@ export const document = createDocument({
     [salaryPaths.retry]: {
       post: configurationOperation("retrySalaryAccount", { result: salary }),
     },
+    [salaryPaths.clearPayer]: {
+      post: configurationOperation("clearSalaryPayer", { result: salary }),
+    },
     [salaryPaths.review]: {
       post: configurationOperation("reviewSalaryDeposit", { result: salary, path: salaryDepositParams, body: salaryDepositReview }),
     },

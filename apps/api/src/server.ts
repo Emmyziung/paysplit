@@ -4,7 +4,7 @@ import pino from "pino";
 import { createApp } from "./app.ts";
 import { sandboxDatabaseUrl, validateDatabaseTarget } from "./database-config.ts";
 import { PrismaClient } from "./generated/prisma/client.ts";
-import { paystackSalary } from "./infrastructure/payments/paystack-salary.ts";
+import { demoBankPayer, paystackSalary } from "./infrastructure/payments/paystack-salary.ts";
 import { paystackRecipients } from "./infrastructure/payments/paystack-recipients.ts";
 import { configureAuth } from "./modules/auth/auth.config.ts";
 import { createAuthRateLimit } from "./modules/auth/rate-limit.ts";
@@ -15,6 +15,7 @@ import { createDestinationsService } from "./modules/destinations/destinations.s
 import { configureOnboarding, onboardingSettings } from "./modules/onboarding/onboarding.config.ts";
 import { salaryProvisioning } from "./modules/salary/salary-account.service.ts";
 import { salaryDeposits } from "./modules/salary/salary-deposits.service.ts";
+import { salaryPayerMatcher } from "./modules/salary/salary-payer.ts";
 import { salaryRepository } from "./modules/salary/salary.repository.ts";
 import { createSplitRuleReviews } from "./modules/split-rules/split-rule-reviews.service.ts";
 import { createSplitRulesService } from "./modules/split-rules/split-rules.service.ts";
@@ -55,7 +56,9 @@ const destinations = destinationsRepository(db);
 const encryption = recipientEncryption(env.PAY_SPLIT_RECIPIENT_ENCRYPTION_KEY);
 const provider = paystackRecipients(env.PAYSTACK_TEST_SECRET_KEY);
 const salaryProvider = paystackSalary(env.PAYSTACK_TEST_SECRET_KEY);
-const salary = salaryRepository(db, eligibility, encryption);
+const salary = salaryRepository(
+  db, eligibility, encryption, salaryPayerMatcher(env.PAY_SPLIT_RECIPIENT_ENCRYPTION_KEY), salaryProvider ? demoBankPayer : undefined,
+);
 const app = createApp(db, {
   salary,
   salaryProvisioning: salaryProvider && encryption ? salaryProvisioning(db, eligibility, salaryProvider, encryption) : undefined,

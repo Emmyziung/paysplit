@@ -59,4 +59,21 @@ test("a funded customer confirms salary then explicitly resolves the month acros
   await expect(page.getByText(/select the account details above/i)).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
   expect(await accessibilityViolations(page)).toEqual([]);
+
+  const depositPath = `http://127.0.0.1:4911/fixture/salary-deposit/${encodeURIComponent(email)}`;
+  expect((await request.post(`${depositPath}?amount=100000`)).status()).toBe(204);
+  await page.reload();
+  await expect(page.getByText("Salary received", { exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Confirm salary" })).toHaveCount(0);
+  expect((await request.post(`${depositPath}?amount=120000`)).status()).toBe(204);
+  await page.reload();
+  await page.getByRole("link", { name: "Review changed salary" }).click();
+  await expect(page.getByRole("heading", { name: "Did your salary change?" })).toBeVisible();
+  await page.getByRole("button", { name: "Yes, update my usual pay" }).click();
+  await expect(page.getByLabel("Usual take-home pay")).toHaveValue("1200.00");
+  await page.getByText("Clear saved employer (Demo Bank)", { exact: true }).click();
+  await page.getByRole("button", { name: "Clear saved employer" }).click();
+  await expect(page.getByText("Clear saved employer (Demo Bank)", { exact: true })).toHaveCount(0);
+  await expect(page.getByText("Split queued", { exact: true })).toHaveCount(1);
+
 });

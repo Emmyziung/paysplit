@@ -31,6 +31,11 @@ export function createSalaryRouter(
     await repository.retry(actor);
     res.json(await overview(actor.customerId));
   });
+  router.post(salaryPaths.clearPayer, async (_req, res) => {
+    const actor = configurationActor(res);
+    await repository.clearPayer(actor);
+    res.json(await overview(actor.customerId));
+  });
   router.post(salaryPaths.review.replace("{receiptId}", ":receiptId"), requireJson, configurationBody, async (req, res) => {
     const actor = configurationActor(res);
     const { receiptId } = configurationInput(salaryDepositParams, req.params);

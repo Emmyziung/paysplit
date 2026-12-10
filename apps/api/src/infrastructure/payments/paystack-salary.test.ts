@@ -29,6 +29,7 @@ describe("Paystack test salary adapter", () => {
     const adapter = paystackSalary(testKey, request);
     expect(await adapter?.verify(payment.reference)).toEqual({
       providerPaymentId: "44", reference: payment.reference, amountMinor: 100_000n, paidAt: new Date(payment.paid_at),
+      verifiedAt: expect.any(Date), payer: { environment: "paystack-test", bankCode: "DEMO_BANK", accountNumber: "1230001644", bankName: "Demo Bank" },
       providerCustomerCode: customer.customer_code, receiverAccountNumber: account.account_number,
     });
     expect(request.mock.calls[0][0]).toEqual(new URL("https://api.paystack.co/transaction/verify/salary_example"));

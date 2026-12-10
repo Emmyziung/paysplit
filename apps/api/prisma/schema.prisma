@@ -58,6 +58,7 @@ model Customer {
   configurationAudits   ConfigurationAudit[]
   salaryAccount         SalaryAccount?
   salaryPreference      SalaryPreference?
+  salaryPaydayChanges   SalaryPaydayChange[]
   salaryCycles          SalaryCycle[]
 
   @@schema("sandbox")
@@ -254,8 +255,20 @@ model SalaryPreference {
   customer            Customer @relation(fields: [customerId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   expectedDay         Int?
   expectedAmountMinor BigInt?
+  payerId              String?  @db.VarChar(64)
+  payerBankName        String?  @db.VarChar(160)
   updatedAt           DateTime @updatedAt @db.Timestamptz(3)
 
+  @@schema("sandbox")
+}
+
+model SalaryPaydayChange {
+  customerId  String   @db.Uuid
+  customer    Customer @relation(fields: [customerId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  effectiveAt DateTime @db.Timestamptz(3)
+  day         Int?
+
+  @@id([customerId, effectiveAt])
   @@schema("sandbox")
 }
 
@@ -301,6 +314,12 @@ model SalaryReceipt {
   amountMinor         BigInt
   currency            String         @db.VarChar(3)
   paidAt              DateTime       @db.Timestamptz(3)
+  verifiedAt          DateTime?      @db.Timestamptz(3)
+  creditedAt          DateTime       @default(now()) @db.Timestamptz(3)
+  payerId             String?        @db.VarChar(64)
+  payerBankName       String?        @db.VarChar(160)
+  reviewReason        String?        @db.VarChar(16)
+  reviewExpectedMinor BigInt?
   receivedAt          DateTime       @default(now()) @db.Timestamptz(3)
   classification      String         @default("unclassified")
   suggestedSalary     Boolean        @default(false)

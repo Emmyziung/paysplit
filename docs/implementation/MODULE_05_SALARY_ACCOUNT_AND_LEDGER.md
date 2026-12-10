@@ -36,3 +36,11 @@ Paystack listed Titan as a provider but returned HTTP 400 when the Test Mode key
 - The first genuine Demo Bank transfer, reference ending in `xgektqs`, increased the confirmed balance by 100,000 kobo with no instruction before salary confirmation. Confirming it in Vercel queued one instruction. Paystack recorded the genuine webhook delivery as HTTP 200.
 - Paystack returned HTTP 400 from its resend endpoint. The assessment worker independently reverified the same test transaction after requeueing its existing verification item. The receipt count, journal count, balance, and queued instruction count stayed at one receipt, one journal, 100,000 kobo, and one instruction.
 - A second genuine transfer, reference ending in `xgeoumu`, added its own receipt and journal. The deployed user confirmed it as salary in the same month. The final assessment query showed two receipts and two journals, 200,000 kobo each in debits and credits, one split instruction, and zero ledger credits for another customer.
+
+## 4. Salary payer and credit-time correction
+
+The correction is implemented and the deployed acceptance check is in progress. The Test Mode adapter supplies a fixed Demo Bank identity after verification. A customer-scoped HMAC uses the same matcher for any future verified payer source. Amount matching uses kobo separately. The first payment confirmed with no expected amount saves that amount as usual pay after the customer explicitly chooses to save it.
+
+The additive migration preserves the original payment timestamps and cycle records. It uses the existing journal posting time as the historical credit time and leaves unavailable historical verification times empty. Payday history begins with the last recorded preference save, so missing evidence of a previous payday does not create an overlap. [Correction migration](../../apps/api/prisma/migrations/20261210000100_salary_payer_and_credit_time/migration.sql)
+
+Local checks passed for the clean migration, upgrade, builds, API contract generation, 31 PostgreSQL integration tests, and the salary browser journey. Tests cover recognizing repeat payroll, rejecting unrelated amounts and payers, confirming a change in pay, clearing a saved employer, historical payment dates, and preserving closed cycles after a payday edit or long delay.

@@ -2,52 +2,100 @@ import {
   salaryAccountView, salaryDeposit,
   type SalaryAccountView, type SalaryDepositReview, type SalaryPreferences,
 } from "@paysplit/contracts/salary-account";
-import type { Prisma, PrismaClient, SalaryReceipt } from "../../generated/prisma/client.ts";
+import type { Prisma, PrismaClient, SalaryPreference, SalaryReceipt } from "../../generated/prisma/client.ts";
 import type { VerifiedSalaryTransfer } from "../../infrastructure/payments/paystack-salary.ts";
 import { AuthError } from "../auth/auth.errors.ts";
 import { lockedEligibility, type EligibilitySettings } from "../destinations/configuration-eligibility.ts";
 import { configurationWrite, type ConfigurationActor } from "../destinations/destinations.repository.ts";
 import type { recipientEncryption } from "../destinations/recipient-encryption.ts";
-import { paymentMonth, priorMonthCutoff, salaryForecast, shiftMonth } from "./salary-calendar.ts";
+import { awaitedPayday, paymentMonth, priorMonthCutoff, salaryForecast, shiftMonth, type PaydaySetting } from "./salary-calendar.ts";
+
+import { salaryDecision, type PayerMatcher, type SalaryPayer } from "./salary-payer.ts";
 
 export const salaryEncryptionScope = "salary:test-bank";
 const pageSize = 20;
 type Encryption = ReturnType<typeof recipientEncryption>;
 
-function monthChoices(receipt: SalaryReceipt, settled: ReadonlySet<string>, now: Date) {
+function monthChoices(receipt: SalaryReceipt, priorAwaited: boolean, now: Date) {
   if (receipt.classification !== "salary" || receipt.selectedMonth || !receipt.previousMonthCutoff || !receipt.previousMonth) return [];
-  const priorOpen = now < receipt.previousMonthCutoff && !settled.has(receipt.previousMonth);
+  const priorOpen = now < receipt.previousMonthCutoff && priorAwaited
+    && receipt.previousMonth === shiftMonth(receipt.arrivalMonth, -1);
   return priorOpen ? [receipt.previousMonth, receipt.arrivalMonth] : [receipt.arrivalMonth];
 }
 
-function depositView(receipt: SalaryReceipt & { cycle?: { receiptId: string | null } | null }, settled: ReadonlySet<string>, now: Date) {
-  return salaryDeposit.parse({
-    id: receipt.id, reference: receipt.reference, amountMinor: String(receipt.amountMinor), paidAt: receipt.paidAt.toISOString(),
-    classification: receipt.classification, suggestedSalary: receipt.suggestedSalary,
-    selectedMonth: receipt.selectedMonth, splitQueued: Boolean(receipt.cycle), monthChoices: monthChoices(receipt, settled, now),
+async function paydayHistory(tx: Prisma.TransactionClient, customerId: string) {
+  return tx.salaryPaydayChange.findMany({
+    where: { customerId }, orderBy: { effectiveAt: "asc" }, select: { effectiveAt: true, day: true },
   });
 }
 
-async function assignMonth(tx: Prisma.TransactionClient, receipt: SalaryReceipt, month: string, now: Date) {
-  if (receipt.previousMonth && month === receipt.arrivalMonth) {
+function hasPriorOption(receipt: SalaryReceipt, settled: ReadonlySet<string>, history: PaydaySetting[], activatedAt: Date | null) {
+  const month = receipt.previousMonth;
+  return Boolean(month && !settled.has(month) && awaitedPayday(month, history, activatedAt, receipt.creditedAt));
+}
+
+async function assignMonth(
+  tx: Prisma.TransactionClient, receipt: SalaryReceipt, month: string, now: Date, open: boolean, closePrior: boolean,
+) {
+  if (closePrior && receipt.previousMonth && month === receipt.arrivalMonth) {
     await tx.salaryCycle.createMany({
       data: { customerId: receipt.customerId, month: receipt.previousMonth, status: "no_split" }, skipDuplicates: true,
     });
   }
   await tx.salaryReceipt.update({ where: { id: receipt.id }, data: { selectedMonth: month, reviewedAt: now } });
-  await tx.salaryCycle.createMany({
-    data: { customerId: receipt.customerId, month, receiptId: receipt.id, status: "queued" }, skipDuplicates: true,
-  });
+  if (open) {
+    await tx.salaryCycle.createMany({
+      data: { customerId: receipt.customerId, month, receiptId: receipt.id, status: "queued" }, skipDuplicates: true,
+    });
+  }
+}
+
+function creditedCycleOpen(
+  receipt: SalaryReceipt, now: Date, preferences: SalaryPreference | null, history: PaydaySetting[], activatedAt: Date | null,
+) {
+  const current = paymentMonth(now);
+  if (receipt.arrivalMonth === current) return true;
+  return receipt.arrivalMonth === shiftMonth(current, -1)
+    && Boolean(priorMonthCutoff(current, preferences?.expectedDay ?? null, now))
+    && !awaitedPayday(current, history, activatedAt, now)
+    && Boolean(awaitedPayday(receipt.arrivalMonth, history, activatedAt, now));
 }
 
 async function pendingMonth(tx: Prisma.TransactionClient, customerId: string) {
   return tx.salaryReceipt.findFirst({
     where: { customerId, classification: "salary", selectedMonth: null, previousMonth: { not: null } },
-    orderBy: [{ receivedAt: "asc" }, { id: "asc" }],
+    orderBy: [{ creditedAt: "asc" }, { id: "asc" }],
   });
 }
 
-export function salaryRepository(db: PrismaClient, eligibility: EligibilitySettings, encryption: Encryption) {
+export function salaryRepository(
+  db: PrismaClient, eligibility: EligibilitySettings, encryption: Encryption, matcher?: PayerMatcher, legacyPayer?: SalaryPayer,
+) {
+  function receiptPayer(receipt: SalaryReceipt) {
+    if (receipt.payerId && receipt.payerBankName) return { payerId: receipt.payerId, payerBankName: receipt.payerBankName };
+    // All receipts from before this migration were verified through the single Demo Bank sender.
+    return receipt.verifiedAt === null && legacyPayer ? matcher?.(receipt.customerId, legacyPayer) : undefined;
+  }
+
+  function reviewReason(receipt: SalaryReceipt, preferences: SalaryPreference | null) {
+    if (receipt.classification !== "unclassified") return null;
+    const expected = preferences?.expectedAmountMinor ?? null;
+    const result = salaryDecision(preferences?.payerId ?? null, expected, receiptPayer(receipt)?.payerId ?? null, receipt.amountMinor);
+    if (result === "first_salary" && (receipt.reviewReason === result || receipt.verifiedAt === null)) return result;
+    if (result === "pay_change" && receipt.reviewReason === result && receipt.reviewExpectedMinor === expected) return result;
+    return null;
+  }
+
+  function depositView(
+    receipt: SalaryReceipt & { cycle?: { receiptId: string | null } | null }, reason: ReturnType<typeof reviewReason>, choices: string[],
+  ) {
+    return salaryDeposit.parse({
+      id: receipt.id, reference: receipt.reference, amountMinor: String(receipt.amountMinor), paidAt: receipt.paidAt.toISOString(),
+      classification: receipt.classification, reviewReason: reason, selectedMonth: receipt.selectedMonth,
+      splitQueued: Boolean(receipt.cycle), monthChoices: choices,
+    });
+  }
+
   return {
     overview(customerId: string, enabled: boolean, after?: string): Promise<SalaryAccountView> {
       return db.$transaction(async (tx) => {
@@ -57,6 +105,7 @@ export function salaryRepository(db: PrismaClient, eligibility: EligibilitySetti
         const preferences = await tx.salaryPreference.findUnique({ where: { customerId } });
         const cycles = await tx.salaryCycle.findMany({ where: { customerId }, select: { month: true, status: true } });
         const settled = new Set(cycles.map((cycle) => cycle.month));
+        const history = await paydayHistory(tx, customerId);
         const pending = access.provisionSalaryAccount ? await pendingMonth(tx, customerId) : null;
         if (after && !await tx.salaryReceipt.findFirst({ where: { id: after, customerId }, select: { id: true } })) {
           throw new AuthError("RESOURCE_NOT_FOUND");
@@ -69,19 +118,34 @@ export function salaryRepository(db: PrismaClient, eligibility: EligibilitySetti
           SELECT coalesce(sum(CASE side WHEN 'credit' THEN "amountMinor" ELSE -"amountMinor" END), 0)::text AS amount
           FROM "sandbox"."LedgerEntry" WHERE "customerId" = ${customerId}::uuid AND "account" = 'salary_liability'
         `;
+        const day = preferences?.expectedDay ?? null;
+        const forecast = salaryForecast(now, day, settled);
+        const currentMonth = paymentMonth(now);
+        const previousMonth = shiftMonth(currentMonth, -1);
+        const currentDue = awaitedPayday(currentMonth, history, account?.activatedAt ?? null, now);
+        const awaitingDate = day === null ? null : currentDue
+          ? (settled.has(currentMonth) ? null : currentDue)
+          : (!settled.has(previousMonth) && priorMonthCutoff(currentMonth, day, now)
+            ? awaitedPayday(previousMonth, history, account?.activatedAt ?? null, now) : null);
+        const viewDeposit = (receipt: SalaryReceipt & { cycle?: { receiptId: string | null } | null }) => depositView(
+          receipt, reviewReason(receipt, preferences),
+          monthChoices(receipt, hasPriorOption(receipt, settled, history, account?.activatedAt ?? null), now),
+        );
         return salaryAccountView.parse({
           status: !access.provisionSalaryAccount ? "restricted" : !enabled ? "unavailable" : account?.status ?? "pending",
           preferences: {
             expectedDay: preferences?.expectedDay ?? null,
             expectedAmountMinor: preferences?.expectedAmountMinor ? String(preferences.expectedAmountMinor) : null,
           },
-          ...salaryForecast(now, preferences?.expectedDay ?? null, settled),
+          ...forecast,
+          awaitingDate,
+          savedPayerBankName: preferences?.payerBankName ?? null,
           currency: "NGN", balanceMinor: balance?.amount ?? "0",
           account: access.provisionSalaryAccount && account?.status === "active"
             ? { bankName: account.bankName, last4: account.accountLast4 } : null,
           noSplitMonth: cycles.filter((cycle) => cycle.status === "no_split").map((cycle) => cycle.month).sort().at(-1) ?? null,
-          monthReview: pending ? depositView(pending, settled, now) : null,
-          deposits: receipts.slice(0, pageSize).map((receipt) => depositView(receipt, settled, now)),
+          monthReview: pending ? viewDeposit(pending) : null,
+          deposits: receipts.slice(0, pageSize).map(viewDeposit),
           nextCursor: receipts.length > pageSize ? receipts[pageSize - 1]?.id : null,
         });
       }, { isolationLevel: "RepeatableRead" });
@@ -101,8 +165,24 @@ export function salaryRepository(db: PrismaClient, eligibility: EligibilitySetti
 
     preferences(actor: ConfigurationActor, input: SalaryPreferences) {
       const data = { expectedDay: input.expectedDay, expectedAmountMinor: input.expectedAmountMinor ? BigInt(input.expectedAmountMinor) : null };
-      return configurationWrite(db, actor, (tx) => tx.salaryPreference.upsert({
-        where: { customerId: actor.customerId }, create: { customerId: actor.customerId, ...data }, update: data,
+      return configurationWrite(db, actor, async (tx, now) => {
+        const prior = await tx.salaryPreference.findUnique({ where: { customerId: actor.customerId } });
+        await tx.salaryPreference.upsert({
+          where: { customerId: actor.customerId }, create: { customerId: actor.customerId, ...data }, update: data,
+        });
+        if ((prior?.expectedDay ?? null) !== data.expectedDay) {
+          await tx.salaryPaydayChange.upsert({
+            where: { customerId_effectiveAt: { customerId: actor.customerId, effectiveAt: now } },
+            create: { customerId: actor.customerId, effectiveAt: now, day: data.expectedDay },
+            update: { day: data.expectedDay },
+          });
+        }
+      });
+    },
+
+    clearPayer(actor: ConfigurationActor) {
+      return configurationWrite(db, actor, (tx) => tx.salaryPreference.updateMany({
+        where: { customerId: actor.customerId }, data: { payerId: null, payerBankName: null },
       }));
     },
 
@@ -145,16 +225,27 @@ export function salaryRepository(db: PrismaClient, eligibility: EligibilitySetti
         if (!(await lockedEligibility(tx, owner.id, eligibility, now)).provisionSalaryAccount) return "ineligible";
 
         const preferences = await tx.salaryPreference.findUnique({ where: { customerId: owner.id } });
-        const arrivalMonth = paymentMonth(payment.paidAt);
+        const creditedAt = new Date();
+        const arrivalMonth = paymentMonth(creditedAt);
         const previousMonth = shiftMonth(arrivalMonth, -1);
         const prior = await tx.salaryCycle.findUnique({ where: { customerId_month: { customerId: owner.id, month: previousMonth } } });
-        const cutoff = prior ? null : priorMonthCutoff(arrivalMonth, preferences?.expectedDay ?? null, payment.paidAt, now);
+        const potentialCutoff = prior ? null : priorMonthCutoff(arrivalMonth, preferences?.expectedDay ?? null, creditedAt);
+        const history = potentialCutoff ? await paydayHistory(tx, owner.id) : [];
+        const cutoff = potentialCutoff && !awaitedPayday(arrivalMonth, history, account.activatedAt, creditedAt)
+          && awaitedPayday(previousMonth, history, account.activatedAt, creditedAt) ? potentialCutoff : null;
+        const payer = matcher?.(owner.id, payment.payer);
+        const expected = preferences?.expectedAmountMinor ?? null;
+        const decision = salaryDecision(preferences?.payerId ?? null, expected, payer?.payerId ?? null, payment.amountMinor);
+        const automatic = decision === "automatic";
         const receipt = await tx.salaryReceipt.create({ data: {
           customerId: owner.id, providerPaymentId: payment.providerPaymentId, reference: payment.reference, paidAt: payment.paidAt,
-          amountMinor: payment.amountMinor, currency: "NGN", suggestedSalary: preferences?.expectedAmountMinor === payment.amountMinor,
+          verifiedAt: payment.verifiedAt, creditedAt, ...(payer ?? {}), amountMinor: payment.amountMinor, currency: "NGN",
+          classification: automatic ? "salary" : "unclassified",
+          reviewReason: automatic ? null : decision, reviewExpectedMinor: expected,
           arrivalMonth, previousMonth: cutoff ? previousMonth : null, previousMonthCutoff: cutoff,
         } });
         await tx.$executeRaw`SELECT "sandbox"."post_salary_receipt"(${receipt.id}::uuid)`;
+        if (automatic && !cutoff) await assignMonth(tx, receipt, arrivalMonth, creditedAt, true, false);
         return "posted";
       });
     },
@@ -166,23 +257,39 @@ export function salaryRepository(db: PrismaClient, eligibility: EligibilitySetti
         if (!(await lockedEligibility(tx, actor.customerId, eligibility, now)).provisionSalaryAccount) {
           throw new AuthError("CAPABILITY_DENIED");
         }
-        if (input.kind === "classification" && receipt.classification === (input.isSalary ? "salary" : "not_salary")) return;
+        if (input.kind !== "month" && receipt.classification === (input.isSalary ? "salary" : "not_salary")) return;
         if (input.kind === "month" && receipt.selectedMonth === input.month) return;
         const pending = await pendingMonth(tx, actor.customerId);
         if (pending && pending.id !== receiptId) throw new AuthError("REVIEW_REQUIRED", { resourceId: pending.id });
-        if (input.kind === "classification") {
-          if (receipt.classification !== "unclassified") throw new AuthError("STALE_CONFIGURATION");
+
+        const preferences = await tx.salaryPreference.findUnique({ where: { customerId: actor.customerId } });
+        const account = await tx.salaryAccount.findUniqueOrThrow({ where: { customerId: actor.customerId } });
+        const history = await paydayHistory(tx, actor.customerId);
+        const open = creditedCycleOpen(receipt, now, preferences, history, account.activatedAt);
+        if (input.kind !== "month") {
+          const reason = input.kind === "pay_change" ? "pay_change" : "first_salary";
+          const payer = receiptPayer(receipt);
+          if (!payer || reviewReason(receipt, preferences) !== reason) throw new AuthError("STALE_CONFIGURATION");
           await tx.salaryReceipt.update({ where: { id: receiptId }, data: {
             classification: input.isSalary ? "salary" : "not_salary", reviewedAt: now,
           } });
-          if (input.isSalary && !receipt.previousMonth) await assignMonth(tx, receipt, receipt.arrivalMonth, now);
+          if (input.isSalary) {
+            const expectedAmountMinor = receipt.amountMinor;
+            await tx.salaryPreference.upsert({
+              where: { customerId: actor.customerId },
+              create: { customerId: actor.customerId, expectedAmountMinor, ...payer },
+              update: { expectedAmountMinor, ...payer },
+            });
+            if (!receipt.previousMonth) await assignMonth(tx, receipt, receipt.arrivalMonth, now, open, false);
+          }
           return;
         }
 
         const cycles = await tx.salaryCycle.findMany({ where: { customerId: actor.customerId }, select: { month: true } });
-        const choices = monthChoices(receipt, new Set(cycles.map((cycle) => cycle.month)), now);
+        const prior = hasPriorOption(receipt, new Set(cycles.map((cycle) => cycle.month)), history, account.activatedAt);
+        const choices = monthChoices(receipt, prior, now);
         if (!choices.includes(input.month)) throw new AuthError("STALE_CONFIGURATION");
-        await assignMonth(tx, receipt, input.month, now);
+        await assignMonth(tx, receipt, input.month, now, input.month === receipt.previousMonth || open, prior);
       });
     },
   };

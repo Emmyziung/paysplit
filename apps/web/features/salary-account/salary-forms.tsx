@@ -6,7 +6,7 @@ import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
 import { Label } from "../../components/ui/label";
 import { decimalFromMinor } from "../destinations/money";
-import { resolveSalaryDeposit, retrySalaryAccount, saveSalaryPreferences } from "./actions";
+import { clearSalaryPayer, resolveSalaryDeposit, retrySalaryAccount, saveSalaryPreferences } from "./actions";
 
 export function ExpectedSalaryForm({ preferences }: { preferences: SalaryPreferences }) {
   const [result, action, pending] = useActionState(saveSalaryPreferences, {});
@@ -41,9 +41,23 @@ export function RetrySalaryAccount() {
   );
 }
 
+export function SavedSalaryPayer({ bankName }: { bankName: string }) {
+  const [result, action, pending] = useActionState(clearSalaryPayer, {});
+  return (
+    <details className="grid gap-2">
+      <summary className="w-fit cursor-pointer text-link underline">Clear saved employer ({bankName})</summary>
+      <form action={action} className="mt-2 grid gap-2">
+        <p className="text-sm text-muted-foreground">Confirm your salary again to set up an employer.</p>
+        <Button type="submit" variant="outline" className="w-fit" disabled={pending}>Clear saved employer</Button>
+        {result.error && <p role="alert" className="text-sm text-destructive">{result.error}</p>}
+      </form>
+    </details>
+  );
+}
+
 const monthLabel = new Intl.DateTimeFormat("en-NG", { timeZone: "UTC", month: "long", year: "numeric" });
 
-export function ReviewSalaryForm({ deposit }: { deposit: SalaryDeposit }) {
+export function ReviewSalaryForm({ deposit, missingAmount }: { deposit: SalaryDeposit; missingAmount: boolean }) {
   const [result, action, pending] = useActionState(resolveSalaryDeposit.bind(null, deposit.id), {});
   const [confirmClose, setConfirmClose] = useState(false);
   const choices = deposit.monthChoices;
@@ -70,7 +84,10 @@ export function ReviewSalaryForm({ deposit }: { deposit: SalaryDeposit }) {
         )
       ) : (
         <div className="flex flex-wrap gap-2">
-          <Button name="choice" value="yes" disabled={pending}>Yes, this is my salary</Button>
+          <input type="hidden" name="reviewKind" value={deposit.reviewReason ?? ""} />
+          <Button name="choice" value="yes" disabled={pending}>
+            {deposit.reviewReason === "pay_change" ? "Yes, update my usual pay" : missingAmount ? "Yes, save as my usual pay" : "Yes, this is my salary"}
+          </Button>
           <Button name="choice" value="no" variant="outline" disabled={pending}>No, this is another transfer</Button>
         </div>
       )}

@@ -17,10 +17,31 @@ export function expectedDate(month: string, day: number) {
   return `${month}-${String(Math.min(day, lastDay)).padStart(2, "0")}`;
 }
 
-export function priorMonthCutoff(arrivalMonth: string, day: number | null, paidAt: Date, now: Date) {
+export function paydayStart(month: string, day: number) {
+  return new Date(`${expectedDate(month, day)}T00:00:00+01:00`);
+}
+
+export function priorMonthCutoff(creditMonth: string, day: number | null, creditedAt: Date) {
   if (day === null) return null;
-  const cutoff = new Date(`${expectedDate(arrivalMonth, day)}T00:00:00+01:00`);
-  return paidAt < cutoff && now < cutoff ? cutoff : null;
+  const cutoff = paydayStart(creditMonth, day);
+  return creditedAt < cutoff ? cutoff : null;
+}
+
+export type PaydaySetting = { day: number | null; effectiveAt: Date };
+
+export function awaitedPayday(
+  month: string, history: readonly PaydaySetting[], activatedAt: Date | null, asOf: Date,
+) {
+  if (!activatedAt) return null;
+  for (const [index, setting] of history.entries()) {
+    if (setting.day === null) continue;
+    const due = paydayStart(month, setting.day);
+    const changedAt = history[index + 1]?.effectiveAt;
+    if (due >= activatedAt && due >= setting.effectiveAt && due <= asOf && (!changedAt || due < changedAt)) {
+      return expectedDate(month, setting.day);
+    }
+  }
+  return null;
 }
 
 export function salaryForecast(now: Date, day: number | null, settledMonths: Set<string>) {

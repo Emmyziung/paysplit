@@ -35,6 +35,15 @@ export async function retrySalaryAccount(_state: ActionState, _form: FormData): 
   return { saved: true };
 }
 
+export async function clearSalaryPayer(_state: ActionState, _form: FormData): Promise<ActionState> {
+  if (!await isSameOrigin()) return { error: "Open PaySplit directly and try again." };
+  const result = await salaryAccountApi.clearPayer();
+  if (result.status === "signed-out") redirect("/sign-in");
+  if (result.status !== "ok") return { error: "Could not clear the saved employer. Try again." };
+  revalidatePath("/salary-account");
+  return { saved: true };
+}
+
 export async function resolveSalaryDeposit(
   id: string, _state: ActionState, form: FormData,
 ): Promise<ActionState> {
@@ -42,7 +51,7 @@ export async function resolveSalaryDeposit(
   if (!resourceId.safeParse(id).success) return { error: "This deposit is unavailable." };
   const choice = form.get("choice");
   const parsed = salaryDepositReview.safeParse(choice === "yes" || choice === "no"
-    ? { kind: "classification", isSalary: choice === "yes" }
+    ? { kind: form.get("reviewKind") === "pay_change" ? "pay_change" : "classification", isSalary: choice === "yes" }
     : { kind: "month", month: choice });
   if (!parsed.success) return { error: "Choose an available option." };
   const result = await salaryAccountApi.review(id, parsed.data);

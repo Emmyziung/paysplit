@@ -1,3 +1,4 @@
+import type { SalaryPayer } from "../../modules/salary/salary-payer.ts";
 import { z } from "zod";
 import { paystackTestKey } from "../../security.ts";
 
@@ -45,11 +46,18 @@ export class SalaryProviderError extends Error {
   }
 }
 
+// The assessment uses one simulated payer. This identity is attached only to verified Test Mode deposits.
+export const demoBankPayer: SalaryPayer = {
+  environment: "paystack-test", bankCode: "DEMO_BANK", accountNumber: "1230001644", bankName: "Demo Bank",
+};
+
 export type VerifiedSalaryTransfer = {
   providerPaymentId: string;
   reference: string;
   amountMinor: bigint;
   paidAt: Date;
+  verifiedAt: Date;
+  payer: SalaryPayer;
   providerCustomerCode: string;
   receiverAccountNumber: string;
 };
@@ -146,7 +154,7 @@ export function paystackSalary(testKey: string | undefined, request = fetch) {
       }
       return {
         providerPaymentId: String(payment.id), reference: payment.reference, amountMinor: BigInt(payment.amount),
-        paidAt: new Date(paidAt), providerCustomerCode: payment.customer.customer_code,
+        paidAt: new Date(paidAt), verifiedAt: new Date(), payer: demoBankPayer, providerCustomerCode: payment.customer.customer_code,
         receiverAccountNumber: payment.authorization.receiver_bank_account_number,
       };
     },

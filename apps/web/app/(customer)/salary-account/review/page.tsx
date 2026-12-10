@@ -21,17 +21,19 @@ export default async function SalaryReviewPage({ searchParams }: {
   if (result.status === "signed-out") redirect("/sign-in");
   if (result.status !== "ok") return <AccountUnavailable path="/salary-account/review" />;
   const view = result.value;
-  const deposit = view.monthReview ?? view.deposits.find((item) => item.id === requested && item.classification === "unclassified");
+  const deposit = view.monthReview ?? view.deposits.find((item) => item.id === requested && item.reviewReason);
   if (view.status !== "active" || !deposit) redirect("/salary-account");
   const needsMonth = deposit.monthChoices.length > 0;
+  const changedPay = deposit.reviewReason === "pay_change";
   return (
     <CustomerShell page="dashboard">
       <section className="mx-auto grid w-full max-w-xl gap-4 rounded-2xl border border-border bg-card p-5 sm:p-8" aria-labelledby="salary-review-heading">
-        <h1 id="salary-review-heading" className="text-2xl font-semibold">{needsMonth ? "Your salary has arrived!" : "Is this your salary?"}</h1>
+        <h1 id="salary-review-heading" className="text-2xl font-semibold">{needsMonth ? "Your salary has arrived!" : changedPay ? "Did your salary change?" : "Is this your salary?"}</h1>
         {needsMonth && <p>Which month is this salary for?</p>}
+        {changedPay && <p>We received a different amount from your saved employer. Confirm it to update your usual pay.</p>}
         <p className="font-semibold">{formatNaira(deposit.amountMinor)} received on {formatSalaryDate(deposit.paidAt)}</p>
         {query.changed && <p role="status">The available choices have changed. Review the options below.</p>}
-        <ReviewSalaryForm key={deposit.id} deposit={deposit} />
+        <ReviewSalaryForm key={deposit.id} deposit={deposit} missingAmount={view.preferences.expectedAmountMinor === null} />
       </section>
     </CustomerShell>
   );
