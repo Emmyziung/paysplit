@@ -255,6 +255,7 @@ model SalaryPreference {
   customer            Customer @relation(fields: [customerId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   expectedDay         Int?
   expectedAmountMinor BigInt?
+  employerName         String?  @db.VarChar(160)
   payerId              String?  @db.VarChar(64)
   payerBankName        String?  @db.VarChar(160)
   updatedAt           DateTime @updatedAt @db.Timestamptz(3)

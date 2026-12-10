@@ -53,6 +53,9 @@ export const accountApi = {
   ),
   requestRecovery: async (value: PostBody<typeof authPaths.recoveryRequest>) => json(await post(authPaths.recoveryRequest, value), emailAccepted),
   completeRecovery: async (value: PostBody<typeof authPaths.recoveryComplete>) => empty(await post(authPaths.recoveryComplete, value)),
+  changePassword: async (value: PostBody<typeof authPaths.changePassword>) => json(
+    await post(authPaths.changePassword, value, await readSessionCookie()), issuedSession,
+  ),
   async readSession() {
     const credential = await readSessionCookie();
     if (!credential) return { status: "signed-out" as const };

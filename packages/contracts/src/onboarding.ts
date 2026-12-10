@@ -29,11 +29,14 @@ export const capabilities = z.strictObject({
   returnWalletFunds: z.boolean(),
 });
 export const onboardingView = z.strictObject({
+  email: z.email().optional(),
+  memberSince: z.iso.datetime().optional(),
   profile: z.strictObject({
     country: marketCountry.nullable(),
     phone: z.string().regex(/^\+[1-9][0-9]{1,14}$/).nullable(),
   }),
   verification: z.strictObject({
+    completed: z.boolean(),
     status: verificationStatus,
     method: verificationMethod.nullable(),
     checking: z.boolean(),

@@ -32,7 +32,7 @@ export function VerificationControls({ verification, returned }: {
         const result = await refreshVerification();
         if (!active || result.status !== "ok") return;
         const next = result.verification;
-        if (next.status !== status || next.checking !== checking || next.nextAction !== action) router.refresh();
+        if (next.completed || next.status !== status || next.checking !== checking || next.nextAction !== action) router.refresh();
         if (remaining > 1 && (next.checking || next.status === "pending_review" || next.status === "in_progress")) {
           timer = setTimeout(() => void poll(remaining - 1), 7_000);
         }

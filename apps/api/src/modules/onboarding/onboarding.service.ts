@@ -20,8 +20,8 @@ export function createOnboardingService({
   clock?: () => Date;
 }) {
   async function overview(customerId: string) {
-    const { profile, attempt } = await repository.read(customerId);
-    return onboardingViewFor(profile, attempt, workflows, nigeriaPayments, clock());
+    const { email, memberSince, profile, attempt, completed } = await repository.read(customerId);
+    return { ...onboardingViewFor(profile, attempt, workflows, nigeriaPayments, clock(), completed), email, memberSince };
   }
 
   async function reconcile(attempt: VerificationAttempt) {
@@ -31,7 +31,7 @@ export function createOnboardingService({
     }
     const now = clock();
     const until = new Date(now.getTime() + claimMs);
-    if (!await repository.claim(attempt, now, until)) return undefined;
+    if (!await repository.claim(attempt, now, until)) return "busy" as const;
     try {
       const decision = await provider.decision(attempt.providerSessionId, country.data);
       if (decision.sessionId !== attempt.providerSessionId || decision.workflowId !== attempt.workflowId ||
@@ -61,6 +61,7 @@ export function createOnboardingService({
           throw new AuthError("VERIFICATION_CONFLICT");
         }
         const checked = await reconcile(attempt);
+        if (checked === "busy") throw new AuthError("VERIFICATION_CONFLICT");
         if (!checked) throw new AuthError("VERIFICATION_UNAVAILABLE");
         const { decision, status } = checked;
         const expires = decision.expiresAt ?? attempt.captureExpiresAt;
@@ -105,7 +106,7 @@ export function createOnboardingService({
       if (!provider) return 0;
       const attempts = await repository.due(clock(), 4);
       const results = await Promise.all(attempts.map(reconcile));
-      return results.filter(Boolean).length;
+      return results.filter((result) => result && result !== "busy").length;
     },
   };
 }

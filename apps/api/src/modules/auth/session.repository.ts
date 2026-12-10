@@ -53,11 +53,11 @@ export function createSessionRepository(db: PrismaClient) {
     async revoke(digest: string, now: Date) {
       await db.customerSession.updateMany({ where: { digest, revokedAt: null }, data: { revokedAt: now } });
     },
-    async startRecovery(customerId: string, now: Date, staleBefore: Date) {
+    async startRecovery(customerId: string, now: Date, staleBefore: Date, expectedVersion?: number) {
       return db.$transaction(async (tx) => {
         const [customer] = await tx.customer.updateManyAndReturn({
           where: {
-            id: customerId, disabledAt: null,
+            id: customerId, disabledAt: null, credentialVersion: expectedVersion,
             OR: [{ recoveryPendingAt: null }, { recoveryPendingAt: { lt: staleBefore } }],
           },
           data: { credentialVersion: { increment: 1 }, recoveryPendingAt: now },

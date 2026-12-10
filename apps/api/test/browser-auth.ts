@@ -77,6 +77,11 @@ const provider: AuthProvider = {
     const account = consume("recovery", hash);
     return { identity: account.identity, updatePassword: async (password) => { account.password = password; } };
   },
+  async verifyPassword(email, password) {
+    const account = accounts.get(email);
+    if (!account?.confirmed || account.password !== password) throw new AuthError("INVALID_CREDENTIALS");
+    return { identity: account.identity, updatePassword: async (next) => { account.password = next; } };
+  },
 };
 
 const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: DATABASE_URL }) });

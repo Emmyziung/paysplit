@@ -22,12 +22,12 @@ export default async function OnboardingPage({ searchParams }: { searchParams: P
   if (result.status === "signed-out") redirect("/sign-in");
   if (result.status !== "ok") return <AccountUnavailable path="/onboarding" />;
   const view = result.value;
+  if (view.verification.completed) redirect("/dashboard");
   const query = await searchParams;
   const hasProfile = Boolean(view.profile.country && view.profile.phone);
   const showProfile = !hasProfile || query.edit === "1";
-  const approved = view.verification.status === "approved" && !view.verification.checking;
   const status = verificationCopy(view);
-  const activeStep = showProfile ? 0 : approved ? undefined : 1;
+  const activeStep = showProfile ? 0 : 1;
   return (
     <CustomerShell page="onboarding">
       <header className={styles.header}>
@@ -69,7 +69,7 @@ export default async function OnboardingPage({ searchParams }: { searchParams: P
                 <p className="mt-2 text-sm text-muted-foreground sm:text-base">{status.detail}</p>
                 {view.verification.checking && <span className="mt-3 block"><BrandLoader label="Checking the latest Didit result…" inline /></span>}
               </div>
-              {!approved && view.verification.nextAction !== "unavailable" && (
+              {view.verification.nextAction !== "unavailable" && (
                 <p className="mt-5 text-sm text-muted-foreground sm:text-base">
                   {view.profile.country === "NG"
                     ? "Choose either BVN or NIN in Didit, then follow the camera instructions."

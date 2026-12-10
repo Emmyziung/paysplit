@@ -2,90 +2,159 @@ import { resourceId } from "@paysplit/contracts/destinations";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { Input } from "../../../components/ui/input";
+import { Label } from "../../../components/ui/label";
+import { ChangePasswordForm } from "../../../features/auth/change-password-form";
+import { CustomerDialog } from "../../../features/customer/customer-dialog";
 import { AccountUnavailable, CustomerShell } from "../../../features/customer/customer-shell";
-import { formatNaira } from "../../../features/destinations/money";
+import { PhoneForm } from "../../../features/onboarding/phone-form";
 import { AccountDetailsControls } from "../../../features/salary-account/account-details-controls";
-import { ExpectedSalaryForm, RetrySalaryAccount, SavedSalaryPayer } from "../../../features/salary-account/salary-forms";
-import { formatSalaryDate, formatSalaryMonth, SalaryForecast } from "../../../features/salary-account/salary-summary";
+import { DepositActivity } from "../../../features/salary-account/deposit-activity";
+import { DeleteEmployerForm, RetrySalaryAccount } from "../../../features/salary-account/salary-forms";
+import { SalaryIncomeForm } from "../../../features/salary-account/salary-income-form";
+import { formatSalaryMonth, SalaryForecast } from "../../../features/salary-account/salary-summary";
+import { onboardingApi } from "../../../lib/server/onboarding-api";
 import { requireCustomer } from "../../../lib/server/require-customer";
 import { salaryAccountApi } from "../../../lib/server/salary-account-api";
+import styles from "./profile.module.css";
 
-export const metadata: Metadata = { title: "Salary account" };
+export const metadata: Metadata = { title: "Profile & Settings" };
 
-const panel = "grid gap-4 rounded-2xl border border-border bg-card p-5 sm:p-6";
+const countries = new Intl.DisplayNames(["en-NG"], { type: "region" });
+const memberSince = new Intl.DateTimeFormat("en-NG", { month: "long", year: "numeric", timeZone: "Africa/Lagos" });
 
-export default async function SalaryAccountPage({ searchParams }: { searchParams: Promise<{ after?: string }> }) {
-  if (!await requireCustomer({ allowSalaryReview: true })) return <AccountUnavailable path="/salary-account" />;
+const fallbackField = "—";
+function ProfileField({ id, label, value }: { id: string; label: string; value?: string | null }) {
+  return (
+    <div className={styles.field}>
+      <Label htmlFor={id}>{label}</Label>
+      <Input id={id} readOnly value={value || fallbackField} className={styles.readOnly} />
+    </div>
+  );
+}
+
+export default async function SalaryAccountPage({ searchParams }: {
+  searchParams: Promise<{ after?: string; action?: string }>;
+}) {
+  const customer = await requireCustomer();
+  if (!customer) return <AccountUnavailable path="/salary-account" />;
   const query = await searchParams;
   const cursor = resourceId.safeParse(query.after).data;
-  const result = await salaryAccountApi.overview(cursor);
-  if (result.status === "signed-out") redirect("/sign-in");
-  if (result.status === "not-found" && cursor) redirect("/salary-account");
-  if (result.status !== "ok") return <AccountUnavailable path="/salary-account" />;
+  const [result, profile] = await Promise.all([salaryAccountApi.overview(cursor), onboardingApi.overview()]);
+  if (result.status === "signed-out" || profile.status === "signed-out") redirect("/sign-in");
+  if (result.status === "not-found" && cursor) redirect("/salary-account#confirmed-deposits");
+  if (result.status !== "ok" || profile.status !== "ok") return <AccountUnavailable path="/salary-account" />;
   const view = result.value;
-  if (view.monthReview) redirect("/salary-account/review");
+  const { country, phone } = profile.value.profile;
+  const name = [customer.firstName, customer.lastName].filter(Boolean).join(" ") || "Your profile";
+  const hasEmployer = Boolean(view.preferences.employerName || view.savedPayerBankName);
 
   const details = view.status === "active" ? await salaryAccountApi.details() : undefined;
   if (details?.status === "signed-out") redirect("/sign-in");
+
   return (
     <CustomerShell page="dashboard">
-      <div className="grid gap-5">
-        <h1 className="text-2xl font-semibold">Salary account</h1>
-        <div className="grid gap-4 lg:grid-cols-2">
-          <section aria-label="Salary account details" className={panel}>
-            <div>
-              <h2 className="font-semibold">Account details</h2>
-              <p className="mt-2 text-2xl font-semibold">{formatNaira(view.balanceMinor)}</p>
-              <p className="text-sm text-muted-foreground">Confirmed account balance</p>
+      <header className={styles.pageHeading}>
+        <h1>Profile &amp; Settings</h1>
+        <nav aria-label="Breadcrumb">
+          <Link href="/dashboard" className="text-link">Dashboard</Link>
+          <span aria-hidden="true">/</span>
+          <span aria-current="page">Profile &amp; Settings</span>
+        </nav>
+      </header>
+      <div className={styles.profile}>
+        <aside className={styles.overview} aria-label="Account overview">
+          <section className={styles.identity} aria-label="Profile overview">
+            <div className={styles.identityName}>
+              <span className={styles.avatar} aria-hidden="true" />
+              <h2>{name}</h2>
             </div>
-            {details?.status === "ok" ? <>
-              <dl className="grid gap-2">
-                <div><dt className="text-sm text-muted-foreground">Account name</dt><dd>{details.value.accountName}</dd></div>
-                <div><dt className="text-sm text-muted-foreground">Account number</dt><dd>{details.value.accountNumber}</dd></div>
-                <div><dt className="text-sm text-muted-foreground">Bank</dt><dd>{details.value.bankName}</dd></div>
-              </dl>
-              <AccountDetailsControls {...details.value} />
-            </> : <>
-              {view.status === "restricted" && <p>Salary accounts require a supported market and approved verification. <Link href="/onboarding" className="text-link underline">View verification</Link></p>}
-              {view.status === "active" && <p role="alert">Account details are temporarily unavailable.</p>}
-              {view.status === "unavailable" && <p role="alert">Salary account setup is temporarily unavailable.</p>}
-              {view.status === "pending" && <p role="status">We’re setting up your salary account. <Link href="/salary-account" prefetch={false} className="text-link underline">Check again</Link></p>}
-              {view.status === "failed" && <><p>We couldn’t finish setting up your salary account.</p><RetrySalaryAccount /></>}
-            </>}
+            <dl className={styles.identityDetails}>
+              <div><dt>Account ID</dt><dd>{customer.id}</dd></div>
+              {profile.value.memberSince && <div>
+                <dt>Member since</dt>
+                <dd><time dateTime={profile.value.memberSince}>{memberSince.format(new Date(profile.value.memberSince))}</time></dd>
+              </div>}
+            </dl>
           </section>
-          <section aria-labelledby="salary-settings-heading" className={panel}>
-            <h2 id="salary-settings-heading" className="font-semibold">Salary settings</h2>
-            <SalaryForecast view={view} />
-            {view.noSplitMonth && <p className="text-sm text-muted-foreground">No split for {formatSalaryMonth(view.noSplitMonth)}.</p>}
-            <ExpectedSalaryForm preferences={view.preferences} />
-            {view.savedPayerBankName && <SavedSalaryPayer bankName={view.savedPayerBankName} />}
+          <div className={styles.group}>
+            <section id="account-details" aria-labelledby="account-details-heading">
+              <h2 id="account-details-heading">Account Details</h2>
+              <div className={styles.card}>
+                {details?.status === "ok" ? <>
+                  <dl className={styles.bankDetails}>
+                    <div><dt>Account Number</dt><dd className={styles.accountNumber}>{details.value.accountNumber}</dd></div>
+                    <div><dt>Account Name</dt><dd>{details.value.accountName}</dd></div>
+                    <div><dt>Bank Name</dt><dd>{details.value.bankName}</dd></div>
+                  </dl>
+                  <AccountDetailsControls {...details.value} />
+                </> : <div className="grid gap-3 text-sm">
+                  {view.status === "restricted" && (profile.value.verification.completed
+                    ? <p>Salary account access is currently unavailable.</p>
+                    : <p>Complete verification to set up your salary account. <Link href="/onboarding" className="text-link underline">Complete onboarding</Link></p>)}
+                  {view.status === "active" && <p role="alert">Account details are temporarily unavailable.</p>}
+                  {view.status === "unavailable" && <p role="alert">Salary account setup is temporarily unavailable.</p>}
+                  {view.status === "pending" && <p role="status">We’re setting up your salary account. <Link href="/salary-account" prefetch={false} className="text-link underline">Check again</Link></p>}
+                  {view.status === "failed" && <><p>We couldn’t finish setting up your salary account.</p><RetrySalaryAccount /></>}
+                </div>}
+              </div>
+            </section>
+            <section id="confirmed-deposits" aria-labelledby="confirmed-deposits-heading">
+              <h2 id="confirmed-deposits-heading">Confirmed deposits</h2>
+              <DepositActivity deposits={view.deposits} />
+              {view.nextCursor && <Link className={styles.more} href={`/salary-account?after=${view.nextCursor}#confirmed-deposits`}>More deposits <span aria-hidden="true">→</span></Link>}
+              {cursor && <Link className={styles.more} href="/salary-account#confirmed-deposits">Latest deposits</Link>}
+            </section>
+          </div>
+        </aside>
+
+        <div className={styles.group}>
+          <section aria-labelledby="personal-details-heading">
+            <h2 id="personal-details-heading">Personal details</h2>
+            <div className={styles.card}>
+              <div className={styles.personalFields}>
+                <ProfileField id="settings-first-name" label="First name" value={customer.firstName} />
+                <ProfileField id="settings-last-name" label="Last name" value={customer.lastName} />
+                <ProfileField id="settings-email" label="Email address" value={profile.value.email} />
+                <ProfileField id="settings-phone-display" label="Phone Number" value={phone} />
+                <ProfileField id="settings-country" label="Country" value={country ? countries.of(country) : null} />
+              </div>
+              <div className={styles.fieldActions}>
+                {country && <Link className="text-link" href="/salary-account?action=phone">Edit phone number</Link>}
+                {!profile.value.verification.completed && <Link className="text-link" href="/onboarding?edit=1">Edit profile</Link>}
+              </div>
+            </div>
+          </section>
+          <section id="salary-income" aria-labelledby="salary-income-heading">
+            <h2 id="salary-income-heading">Salary Income Source</h2>
+            <div className={styles.card}>
+              <SalaryIncomeForm preferences={view.preferences} hasEmployer={hasEmployer} />
+              {(view.nextExpectedDate || view.awaitingDate) && <div className={styles.forecast}><SalaryForecast view={view} /></div>}
+              {view.noSplitMonth && <p className="mt-3 text-sm text-muted-foreground">No split for {formatSalaryMonth(view.noSplitMonth)}.</p>}
+            </div>
+          </section>
+          <section aria-labelledby="notifications-heading">
+            <h2 id="notifications-heading">Notifications</h2>
+            <div className={styles.notifications} />
+          </section>
+          <section aria-labelledby="security-heading">
+            <h2 id="security-heading">Security</h2>
+            <div className={`${styles.card} ${styles.password}`}>
+              <p>Password</p>
+              <Link className={styles.changePassword} href="/salary-account?action=password">Change password</Link>
+            </div>
           </section>
         </div>
-        <section aria-labelledby="salary-deposits-heading" className={panel}>
-          <h2 id="salary-deposits-heading" className="font-semibold">Confirmed deposits</h2>
-          {view.deposits.length ? (
-            <ul className="grid gap-3">
-              {view.deposits.map((receipt) => (
-                <li className="grid gap-1 rounded-xl border border-border p-3 sm:grid-cols-[1fr_auto]" key={receipt.id}>
-                  <div className="min-w-0">
-                    <span className="font-semibold">{formatNaira(receipt.amountMinor)}</span>
-                    <p className="text-sm text-muted-foreground"><time dateTime={receipt.paidAt}>{formatSalaryDate(receipt.paidAt)}</time></p>
-                    <p className="break-all text-xs text-muted-foreground">{receipt.reference}</p>
-                  </div>
-                  {receipt.reviewReason && view.status === "active" ? (
-                    <Link className="self-center text-link underline" href={`/salary-account/review?deposit=${receipt.id}${cursor ? `&after=${cursor}` : ""}`}>
-                      {receipt.reviewReason === "pay_change" ? "Review changed salary" : "Confirm salary"}
-                    </Link>
-                  ) : <p className="text-sm text-muted-foreground">
-                    {receipt.splitQueued ? "Split queued" : receipt.classification === "salary" ? "Salary received" : "Transfer received"}
-                  </p>}
-                </li>
-              ))}
-            </ul>
-          ) : <p>No confirmed deposits yet.</p>}
-          {view.nextCursor && <Link className="text-link underline" href={`/salary-account?after=${view.nextCursor}`}>More deposits</Link>}
-        </section>
       </div>
+      {query.action === "password" && (
+        <CustomerDialog title="Change password" closeHref="/salary-account"><ChangePasswordForm /></CustomerDialog>
+      )}
+      {query.action === "phone" && country && (
+        <CustomerDialog title="Edit phone number" closeHref="/salary-account"><PhoneForm phone={phone} /></CustomerDialog>
+      )}
+      {query.action === "employer" && hasEmployer && (
+        <CustomerDialog title="Delete employer?" closeHref="/salary-account"><DeleteEmployerForm /></CustomerDialog>
+      )}
     </CustomerShell>
   );
 }

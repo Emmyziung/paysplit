@@ -47,6 +47,10 @@ const provider: AuthProvider = {
     if (proof !== validProof || !proofs.delete("recovery")) throw new AuthError("INVALID_LINK");
     return { identity, updatePassword: async (next) => { activePassword = next; } };
   },
+  async verifyPassword(input, supplied) {
+    const verifiedIdentity = await this.signIn(input, supplied);
+    return { identity: verifiedIdentity, updatePassword: async (next) => { activePassword = next; } };
+  },
 };
 const clock = () => new Date(clockMs);
 const api = request(createApp(db, { bffToken, auth: createAuthService({
@@ -95,6 +99,22 @@ describe("customer auth with isolated PostgreSQL and a controlled AuthProvider",
     const fresh = issuedSession.parse((await login().expect(200)).body);
     clockMs += 30 * 60_000;
     await read(fresh.credential).expect(401);
+  });
+
+  it("requires the current password and rotates all prior sessions after a password change", async () => {
+    const first = issuedSession.parse((await login().expect(200)).body);
+    const second = issuedSession.parse((await login().expect(200)).body);
+    const change = (currentPassword: string) => command(authPaths.changePassword)
+      .set(authHeaders.session, first.credential).send({ currentPassword, password: resetPassword });
+    await command(authPaths.changePassword).send({ currentPassword: password, password: resetPassword }).expect(401);
+    await change("Wrong1!").expect(401);
+    await read(first.credential).expect(200);
+    const updated = issuedSession.parse((await change(password).expect(200)).body);
+    await read(first.credential).expect(401);
+    await read(second.credential).expect(401);
+    await read(updated.credential).expect(200);
+    await login().expect(401);
+    await login(resetPassword).expect(200);
   });
 
   it("switches accounts without retaining the prior customer's session", async () => {

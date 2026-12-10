@@ -1,7 +1,7 @@
 import { createClient, type AuthError as SupabaseError, type User } from "@supabase/supabase-js";
 import { z } from "zod";
 import { AuthError } from "../../modules/auth/auth.errors.ts";
-import type { AuthProvider, VerifiedIdentity } from "../../modules/auth/auth.types.ts";
+import type { AuthProvider, PasswordProof, VerifiedIdentity } from "../../modules/auth/auth.types.ts";
 
 const identityFields = z.object({ id: z.uuid(), email: z.email(), email_confirmed_at: z.string().min(1) });
 const profileMetadata = z.object({ firstName: z.string().trim().min(1).max(80), lastName: z.string().trim().min(1).max(80) });
@@ -55,6 +55,29 @@ export function supabaseAuth(url: string, key: string, callbackUrl: string): Aut
     return { auth, identity: verifiedIdentity(verified.data.user) };
   }
 
+  async function provePassword(email: string, password: string) {
+    const auth = client();
+    const { data, error } = await auth.signInWithPassword({ email, password });
+    proofResult(error, "password");
+    if (!data.session) throw new AuthError("INVALID_CREDENTIALS");
+    const verified = await auth.getUser(data.session.access_token);
+    proofResult(verified.error, "password");
+    return { auth, identity: verifiedIdentity(verified.data.user) };
+  }
+
+  function passwordProof({ auth, identity }: Awaited<ReturnType<typeof provePassword>>): PasswordProof {
+    return {
+      identity,
+      async updatePassword(password) {
+        const { error } = await auth.updateUser({ password });
+        if (error?.code === "same_password" || error?.code === "weak_password") {
+          throw new AuthError("VALIDATION_FAILED", { fields: { password: ["Choose a different, strong password."] } });
+        }
+        if (error) throw new AuthError("AUTH_UNAVAILABLE");
+      },
+    };
+  }
+
   return {
     async register({ email, password, firstName, lastName }) {
       const { error } = await client().signUp({
@@ -70,30 +93,17 @@ export function supabaseAuth(url: string, key: string, callbackUrl: string): Aut
       return (await proveLink(tokenHash, "email")).identity;
     },
     async signIn(email, password) {
-      const auth = client();
-      const { data, error } = await auth.signInWithPassword({ email, password });
-      proofResult(error, "password");
-      if (!data.session) throw new AuthError("INVALID_CREDENTIALS");
-      const verified = await auth.getUser(data.session.access_token);
-      proofResult(verified.error, "password");
-      return verifiedIdentity(verified.data.user);
+      return (await provePassword(email, password)).identity;
     },
     async requestRecovery(email) {
       const { error } = await client().resetPasswordForEmail(email, { redirectTo: callbackUrl });
       mailResult(error);
     },
     async verifyRecovery(tokenHash) {
-      const { auth, identity } = await proveLink(tokenHash, "recovery");
-      return {
-        identity,
-        async updatePassword(password) {
-          const { error } = await auth.updateUser({ password });
-          if (error?.code === "same_password" || error?.code === "weak_password") {
-            throw new AuthError("VALIDATION_FAILED", { fields: { password: ["Choose a different, strong password."] } });
-          }
-          if (error) throw new AuthError("AUTH_UNAVAILABLE");
-        },
-      };
+      return passwordProof(await proveLink(tokenHash, "recovery"));
+    },
+    async verifyPassword(email, password) {
+      return passwordProof(await provePassword(email, password));
     },
   };
 }

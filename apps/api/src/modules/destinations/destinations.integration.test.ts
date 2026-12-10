@@ -22,7 +22,7 @@ const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: database
 const bffToken = "test-only-destinations-bff";
 const fail = async () => { throw Error("Unexpected fixture authentication call"); };
 const provider: AuthProvider = {
-  register: fail, resend: fail, confirm: fail, signIn: fail, requestRecovery: fail, verifyRecovery: fail,
+  register: fail, resend: fail, confirm: fail, signIn: fail, requestRecovery: fail, verifyRecovery: fail, verifyPassword: fail,
 };
 const accounts = createSessionRepository(db);
 const auth = createAuthService({ provider, repository: accounts, limit: async () => {} });

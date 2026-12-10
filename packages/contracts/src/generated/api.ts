@@ -95,6 +95,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/auth/password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["changePassword"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/auth/session": {
         parameters: {
             query?: never;
@@ -612,6 +628,7 @@ export interface components {
             preferences: {
                 expectedDay: number | null;
                 expectedAmountMinor: string | null;
+                employerName?: string | null;
             };
             savedPayerBankName: string | null;
             /** @constant */
@@ -625,6 +642,21 @@ export interface components {
             awaitingDate: string | null;
             noSplitMonth: string | null;
             monthReview: {
+                /** Format: uuid */
+                id: string;
+                reference: string;
+                amountMinor: string;
+                /** Format: date-time */
+                paidAt: string;
+                /** @enum {string} */
+                classification: "unclassified" | "not_salary" | "salary";
+                reviewReason: ("first_salary" | "pay_change") | null;
+                selectedMonth: string | null;
+                splitQueued: boolean;
+                monthChoices: string[];
+            } | null;
+            /** @default null */
+            depositReview: {
                 /** Format: uuid */
                 id: string;
                 reference: string;
@@ -655,11 +687,16 @@ export interface components {
             nextCursor: string | null;
         };
         OnboardingView: {
+            /** Format: email */
+            email?: string;
+            /** Format: date-time */
+            memberSince?: string;
             profile: {
                 country: ("NG" | "AR" | "US") | null;
                 phone: string | null;
             };
             verification: {
+                completed: boolean;
                 /** @enum {string} */
                 status: "not_started" | "in_progress" | "pending_review" | "action_required" | "approved" | "rejected" | "reverification_required";
                 method: ("nigerian_lookup" | "bvn" | "nin" | "document") | null;
@@ -1189,6 +1226,111 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Malformed request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The BFF or customer credential is missing or invalid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Request body exceeds the limit */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description JSON content is required */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Invalid fields or invalid, expired, or already used email proof */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Too many attempts */
+            429: {
+                headers: {
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Account access is temporarily unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    changePassword: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Client IP supplied by the authenticated BFF for throttling */
+                "X-PaySplit-Client-IP": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    currentPassword: string;
+                    /** @description Use at least 8 characters, including an uppercase letter, a lowercase letter, a number, and a special character. Maximum 72 UTF-8 bytes. */
+                    password: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Rotated session credential for the BFF */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        customer: {
+                            /** Format: uuid */
+                            id: string;
+                            firstName: string | null;
+                            lastName: string | null;
+                        };
+                        /** Format: date-time */
+                        expiresAt: string;
+                        credential: string;
+                    };
+                };
             };
             /** @description Malformed request */
             400: {
@@ -3756,6 +3898,7 @@ export interface operations {
                 "application/json": {
                     expectedDay: number | null;
                     expectedAmountMinor: string | null;
+                    employerName?: string | null;
                 };
             };
         };

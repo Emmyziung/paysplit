@@ -1,5 +1,5 @@
 import {
-  authPaths, confirmInput, emailInput, recoveryInput, registerInput, signInInput,
+  authPaths, changePasswordInput, confirmInput, emailInput, recoveryInput, registerInput, signInInput,
 } from "@paysplit/contracts";
 import express, { type ErrorRequestHandler } from "express";
 import { safeEqual } from "../../security.ts";
@@ -56,6 +56,9 @@ export function createAuthRouter({ bffToken, auth, reportError }: Options) {
     router.post(authPaths.recoveryComplete, json, authCommand(recoveryInput, async (input, req, res) => {
       await auth.completeRecovery(input, clientIp(req));
       res.sendStatus(204);
+    }));
+    router.post(authPaths.changePassword, json, authCommand(changePasswordInput, async (input, req, res) => {
+      res.json(await auth.changePassword(requireCredential(req), input, clientIp(req)));
     }));
     router.get(authPaths.session, async (req, res) => {
       res.json(await auth.readSession(requireCredential(req)));

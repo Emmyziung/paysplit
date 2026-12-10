@@ -25,7 +25,7 @@ const secret = "test-only-didit-webhook";
 const workflows = { NG: randomUUID(), AR: randomUUID(), US: randomUUID() };
 const fail = async () => { throw Error("Unexpected fixture authentication call"); };
 const authProvider: AuthProvider = {
-  register: fail, resend: fail, confirm: fail, signIn: fail, requestRecovery: fail, verifyRecovery: fail,
+  register: fail, resend: fail, confirm: fail, signIn: fail, requestRecovery: fail, verifyRecovery: fail, verifyPassword: fail,
 };
 const authRepository = createSessionRepository(db);
 const auth = createAuthService({ provider: authProvider, repository: authRepository, limit: async () => {} });
@@ -122,7 +122,7 @@ describe("Module 3 onboarding on PostgreSQL", () => {
     expect((await read()).capabilities).toMatchObject({ disburse: true, provisionSalaryAccount: true, returnWalletFunds: false });
   });
 
-  it("deduplicates callbacks, removes capability on revocation, and ignores a superseded attempt", async () => {
+  it("locks the country and closes onboarding after approval while revocation still removes capability", async () => {
     await profile();
     const attempt = await start();
     attempt.status = "approved";
@@ -130,6 +130,9 @@ describe("Module 3 onboarding on PostgreSQL", () => {
     const receipt = randomUUID();
     await webhook(attempt.sessionId, receipt).expect(200);
     expect((await runCron()).body.verificationChecks).toBe(1);
+    expect((await read()).verification).toMatchObject({ completed: true, nextAction: "none" });
+    await authorized("put", onboardingPaths.profile).send({ country: "US", phone: "2025550173" }).expect(422);
+    expect((await profile("NG", "08023456780")).profile).toEqual({ country: "NG", phone: "+2348023456780" });
     await webhook(attempt.sessionId, receipt).expect(200);
     expect((await runCron()).body.verificationChecks).toBe(0);
     attempt.status = "declined";
@@ -141,12 +144,9 @@ describe("Module 3 onboarding on PostgreSQL", () => {
     await runCron();
     expect((await read()).verification.status).toBe("reverification_required");
     expect((await read()).capabilities.disburse).toBe(false);
-    const replacement = await start();
-    expect(replacement.sessionId).not.toBe(attempt.sessionId);
-    attempt.status = "approved";
-    await webhook(attempt.sessionId).expect(200);
-    expect((await runCron()).body.verificationChecks).toBe(0);
-    expect((await read()).capabilities.disburse).toBe(false);
+    expect((await read()).verification).toMatchObject({ completed: true, nextAction: "none" });
+    await authorized("post", onboardingPaths.start).expect(409);
+    await authorized("put", onboardingPaths.profile).send({ country: "US", phone: "2025550173" }).expect(422);
   });
 
   it("fails closed on invalid webhooks, mismatched decisions and verified markets without payment support", async () => {
@@ -164,6 +164,8 @@ describe("Module 3 onboarding on PostgreSQL", () => {
     expect((await read()).verification.checking).toBe(true);
     expect((await read()).capabilities.disburse).toBe(false);
     expect((await profile("US", "2025550173")).verification.status).toBe("not_started");
+    await webhook(attempt.sessionId).expect(200);
+    expect((await runCron()).body.verificationChecks).toBe(0);
     const american = await start();
     american.status = "approved";
     american.approvedMethod = "document";

@@ -10,7 +10,7 @@ import { initialAuthFormState, type AuthFormState } from "./form-state";
 
 type Action = (state: AuthFormState, form: FormData) => Promise<AuthFormState>;
 
-export function AuthForm({ action, rows = [], submit, children, footer, separateFooter = true, intent }: {
+export function AuthForm({ action, rows = [], submit, children, footer, separateFooter = true, intent, afterSuccess }: {
   action: Action;
   rows?: readonly (readonly Field[])[];
   submit: string;
@@ -18,9 +18,17 @@ export function AuthForm({ action, rows = [], submit, children, footer, separate
   footer?: ReactNode;
   separateFooter?: boolean;
   intent?: "welcome";
+  afterSuccess?: ReactNode;
 }) {
   const [result, submitAction, pending] = useActionState(action, initialAuthFormState);
   const [attempted, setAttempted] = useState(false);
+
+  if (afterSuccess && result.status === "success") return (
+    <div className="grid justify-items-center gap-3 px-5 pb-6 text-center">
+      <p role="status">{result.message}</p>
+      {afterSuccess}
+    </div>
+  );
 
   return (
     <form action={submitAction} aria-busy={pending} onSubmit={() => setAttempted(true)} onInvalidCapture={() => setAttempted(true)}>

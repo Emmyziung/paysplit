@@ -1,34 +1,9 @@
 "use client";
 
-import type { SalaryDeposit, SalaryPreferences } from "@paysplit/contracts/salary-account";
+import type { SalaryDeposit } from "@paysplit/contracts/salary-account";
 import { useActionState, useState } from "react";
 import { Button } from "../../components/ui/button";
-import { Input } from "../../components/ui/input";
-import { Label } from "../../components/ui/label";
-import { decimalFromMinor } from "../destinations/money";
-import { clearSalaryPayer, resolveSalaryDeposit, retrySalaryAccount, saveSalaryPreferences } from "./actions";
-
-export function ExpectedSalaryForm({ preferences }: { preferences: SalaryPreferences }) {
-  const [result, action, pending] = useActionState(saveSalaryPreferences, {});
-  return (
-    <form action={action} className="grid gap-4">
-      <div className="grid gap-2">
-        <Label htmlFor="salary-day">Expected payday</Label>
-        <Input id="salary-day" name="day" type="number" min="1" max="31" defaultValue={preferences.expectedDay ?? ""}
-          aria-describedby="salary-day-help" />
-        <p id="salary-day-help" className="text-sm text-muted-foreground">Enter a day from 1 to 31. Shorter months use their last day.</p>
-      </div>
-      <div className="grid gap-2">
-        <Label htmlFor="salary-amount">Usual take-home pay (₦)</Label>
-        <Input id="salary-amount" name="amount" inputMode="decimal"
-          defaultValue={preferences.expectedAmountMinor ? decimalFromMinor(preferences.expectedAmountMinor) : ""} />
-      </div>
-      <Button className="w-fit" disabled={pending}>{pending ? "Saving…" : "Save salary settings"}</Button>
-      {result.error && <p role="alert" className="text-sm text-destructive">{result.error}</p>}
-      {result.saved && <p role="status" className="text-sm">Salary settings saved.</p>}
-    </form>
-  );
-}
+import { clearSalaryPayer, resolveSalaryDeposit, retrySalaryAccount } from "./actions";
 
 export function RetrySalaryAccount() {
   const [result, action, pending] = useActionState(retrySalaryAccount, {});
@@ -41,17 +16,14 @@ export function RetrySalaryAccount() {
   );
 }
 
-export function SavedSalaryPayer({ bankName }: { bankName: string }) {
+export function DeleteEmployerForm() {
   const [result, action, pending] = useActionState(clearSalaryPayer, {});
   return (
-    <details className="grid gap-2">
-      <summary className="w-fit cursor-pointer text-link underline">Clear saved employer ({bankName})</summary>
-      <form action={action} className="mt-2 grid gap-2">
-        <p className="text-sm text-muted-foreground">Confirm your salary again to set up an employer.</p>
-        <Button type="submit" variant="outline" className="w-fit" disabled={pending}>Clear saved employer</Button>
-        {result.error && <p role="alert" className="text-sm text-destructive">{result.error}</p>}
-      </form>
-    </details>
+    <form action={action} className="grid gap-4" aria-busy={pending}>
+      <p className="text-sm text-muted-foreground">PaySplit will ask you to confirm your next matching salary deposit to set up your employer again.</p>
+      <Button type="submit" className="min-h-12 bg-destructive text-white" disabled={pending}>{pending ? "Deleting…" : "Delete employer"}</Button>
+      {result.error && <p role="alert" className="text-sm text-destructive">{result.error}</p>}
+    </form>
   );
 }
 
@@ -68,24 +40,24 @@ export function ReviewSalaryForm({ deposit, missingAmount }: { deposit: SalaryDe
       {choices.length > 0 ? (
         confirmClose && arrival ? (
           <>
-            <p>Closing this review will use the payment for {label(arrival)} and queue that month’s split if it’s still open.</p>
-            <div className="flex flex-wrap gap-2">
+            <p className="rounded-xl bg-[#fff4dc] p-3 text-sm text-[#714b0e]">Closing this review will use the payment for {label(arrival)} and queue that month’s split if it’s still open.</p>
+            <div className="grid gap-2 sm:grid-cols-[1fr_auto]">
               <Button name="choice" value={arrival} disabled={pending}>Use for {label(arrival)} and continue</Button>
               <Button type="button" variant="outline" onClick={() => setConfirmClose(false)} disabled={pending}>Back</Button>
             </div>
           </>
         ) : (
-          <div className="flex flex-wrap gap-2">
+          <div className="grid gap-2">
             {choices.map((month) => (
-              <Button key={month} name="choice" value={month} disabled={pending}>{label(month)} salary</Button>
+              <Button key={month} name="choice" value={month} disabled={pending} className="min-h-12">{label(month)} salary</Button>
             ))}
-            {choices.length > 1 && <Button type="button" variant="outline" onClick={() => setConfirmClose(true)} disabled={pending}>Close</Button>}
+            {choices.length > 1 && <Button type="button" variant="link" onClick={() => setConfirmClose(true)} disabled={pending}>Close</Button>}
           </div>
         )
       ) : (
-        <div className="flex flex-wrap gap-2">
+        <div className="grid gap-2">
           <input type="hidden" name="reviewKind" value={deposit.reviewReason ?? ""} />
-          <Button name="choice" value="yes" disabled={pending}>
+          <Button name="choice" value="yes" disabled={pending} className="min-h-12">
             {deposit.reviewReason === "pay_change" ? "Yes, update my usual pay" : missingAmount ? "Yes, save as my usual pay" : "Yes, this is my salary"}
           </Button>
           <Button name="choice" value="no" variant="outline" disabled={pending}>No, this is another transfer</Button>

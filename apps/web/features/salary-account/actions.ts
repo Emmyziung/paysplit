@@ -2,13 +2,14 @@
 
 import { resourceId } from "@paysplit/contracts/destinations";
 import { salaryDepositReview, salaryPreferences } from "@paysplit/contracts/salary-account";
+import type { SalaryPreferences } from "@paysplit/contracts/salary-account";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { salaryAccountApi } from "../../lib/server/salary-account-api";
 import { isSameOrigin } from "../../lib/server/web-origin";
 import { minorFromDecimal } from "../destinations/money";
 
-type ActionState = { error?: string; saved?: boolean };
+type ActionState = { error?: string; saved?: boolean; preferences?: SalaryPreferences };
 
 export async function saveSalaryPreferences(_state: ActionState, form: FormData): Promise<ActionState> {
   if (!await isSameOrigin()) return { error: "Open PaySplit directly and try again." };
@@ -17,13 +18,18 @@ export async function saveSalaryPreferences(_state: ActionState, form: FormData)
   const parsed = salaryPreferences.safeParse({
     expectedDay: day === "" ? null : /^\d{1,2}$/.test(day) ? Number(day) : undefined,
     expectedAmountMinor: amount === "" ? null : minorFromDecimal(amount),
+    employerName: form.has("employerName") ? String(form.get("employerName") ?? "").trim() || null : undefined,
   });
-  if (!parsed.success) return { error: "Enter a day from 1 to 31 and a positive salary amount with up to two decimal places." };
+  if (!parsed.success) {
+    const employerError = parsed.error.issues.some((issue) => issue.path[0] === "employerName");
+    return { error: employerError ? "Enter an employer name of 160 characters or fewer."
+      : "Enter a day from 1 to 31 and a positive salary amount with up to two decimal places." };
+  }
   const result = await salaryAccountApi.preferences(parsed.data);
   if (result.status === "signed-out") redirect("/sign-in");
   if (result.status !== "ok") return { error: "Could not save your salary settings. Try again." };
   revalidatePath("/salary-account");
-  return { saved: true };
+  return { saved: true, preferences: result.value.preferences };
 }
 
 export async function retrySalaryAccount(_state: ActionState, _form: FormData): Promise<ActionState> {
@@ -41,7 +47,7 @@ export async function clearSalaryPayer(_state: ActionState, _form: FormData): Pr
   if (result.status === "signed-out") redirect("/sign-in");
   if (result.status !== "ok") return { error: "Could not clear the saved employer. Try again." };
   revalidatePath("/salary-account");
-  return { saved: true };
+  redirect("/salary-account");
 }
 
 export async function resolveSalaryDeposit(
@@ -60,5 +66,5 @@ export async function resolveSalaryDeposit(
   if (result.status === "failed" && result.problem?.code === "REVIEW_REQUIRED") redirect("/salary-account/review");
   if (result.status !== "ok") return { error: "Could not save your choice. Refresh and try again." };
   revalidatePath("/salary-account", "layout");
-  redirect(result.value.monthReview ? "/salary-account/review" : "/salary-account");
+  redirect(result.value.monthReview || result.value.depositReview ? "/salary-account/review" : "/salary-account");
 }

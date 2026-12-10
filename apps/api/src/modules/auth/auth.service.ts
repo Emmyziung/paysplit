@@ -1,7 +1,7 @@
-import type { recoveryInput, signInInput } from "@paysplit/contracts";
+import type { changePasswordInput, recoveryInput, signInInput } from "@paysplit/contracts";
 import type { z } from "zod";
 import { AuthError } from "./auth.errors.ts";
-import type { AuthProvider, Registration } from "./auth.types.ts";
+import type { AuthProvider, PasswordProof, Registration } from "./auth.types.ts";
 import type { AuthRateLimit } from "./rate-limit.ts";
 import type { SessionRepository } from "./session.repository.ts";
 import { createSessionService } from "./session.service.ts";
@@ -10,6 +10,23 @@ export function createAuthService({ provider, repository, limit, clock = () => n
   provider: AuthProvider; repository: SessionRepository; limit: AuthRateLimit; clock?: () => Date;
 }) {
   const sessions = createSessionService(repository, clock);
+
+  async function replacePassword(customerId: string, proof: PasswordProof, password: string, expectedVersion?: number) {
+    const now = clock();
+    const version = await repository.startRecovery(customerId, now, new Date(now.getTime() - 60_000), expectedVersion);
+    if (version === null) throw new AuthError("AUTH_UNAVAILABLE");
+    try {
+      await proof.updatePassword(password);
+    } catch (error) {
+      // Only a definitive provider rejection can safely clear the credential-change fence.
+      if (error instanceof AuthError && error.code === "VALIDATION_FAILED") {
+        await repository.finishRecovery(customerId, version);
+      }
+      throw error;
+    }
+    if (!await repository.finishRecovery(customerId, version)) throw new AuthError("AUTH_UNAVAILABLE");
+    return version;
+  }
 
   return {
     async register(input: Registration, ip: string) {
@@ -51,19 +68,19 @@ export function createAuthService({ provider, repository, limit, clock = () => n
       await limit("recoveryComplete", ip);
       const proof = await provider.verifyRecovery(input.tokenHash);
       const customer = await repository.ensureCustomer(proof.identity);
-      const now = clock();
-      const version = await repository.startRecovery(customer.id, now, new Date(now.getTime() - 60_000));
-      if (version === null) throw new AuthError("AUTH_UNAVAILABLE");
-      try {
-        await proof.updatePassword(input.password);
-      } catch (error) {
-        // Only a definitive provider rejection can safely clear the recovery fence.
-        if (error instanceof AuthError && error.code === "VALIDATION_FAILED") {
-          await repository.finishRecovery(customer.id, version);
-        }
-        throw error;
+      await replacePassword(customer.id, proof, input.password);
+    },
+    async changePassword(credential: string, input: z.infer<typeof changePasswordInput>, ip: string) {
+      const { customer: { id } } = await sessions.read(credential);
+      await limit("stepUp", ip, id);
+      const customer = await repository.currentIdentity(id);
+      if (!customer) throw new AuthError("UNAUTHENTICATED");
+      const proof = await provider.verifyPassword(customer.email, input.currentPassword);
+      if (proof.identity.supabaseUserId !== customer.supabaseUserId || proof.identity.email !== customer.email) {
+        throw new AuthError("INVALID_CREDENTIALS");
       }
-      if (!await repository.finishRecovery(customer.id, version)) throw new AuthError("AUTH_UNAVAILABLE");
+      const version = await replacePassword(id, proof, input.password, customer.credentialVersion);
+      return sessions.issue(id, version);
     },
     readSession: sessions.read,
     signOut: sessions.revoke,

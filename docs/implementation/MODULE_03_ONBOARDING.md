@@ -32,3 +32,8 @@
 - All four current attempts had approval timestamps and server-side decision audit entries. The deployed US dashboard and onboarding pages showed approval at 390 px, and the dashboard showed that salary accounts and transfers were unavailable for the US.
 - GitHub Actions exposed a clean-install permission gap. The runtime role could not insert webhook receipts because the grants on the older sandbox tables had been provisioned outside Prisma. The additive migration `20261208000300_sandbox_runtime_callbacks` makes those grants repeatable. All 10 integration tests passed after applying every migration to a fresh isolated PostgreSQL 17 database with the restricted role.
 - On December 8, 2026, the full GitHub Actions checkpoint at `c4ee63e` passed lint, builds, unit and contract tests, PostgreSQL migrations and integration tests, and the Playwright suite. [GitHub Actions run](https://github.com/Emmyziung/paysplit/actions/runs/48130497604)
+
+## 5. Close onboarding after first approval
+
+- The API checks historical approval before allowing a country change or new identity verification. It uses the existing attempt history and serializes approval with profile changes. The dashboard and onboarding route use the same completion flag.
+- An approved customer can edit their phone in Profile & Settings. Provider revocation continues to block restricted operations. [Customer account access decision](../adr/004-customer-account-access.md) · [Onboarding tests](../../apps/api/src/modules/onboarding/onboarding.integration.test.ts)

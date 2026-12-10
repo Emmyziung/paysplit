@@ -1,6 +1,6 @@
 "use server";
 
-import { emailInput, registerInput, resetPasswordInput, signInInput } from "@paysplit/contracts";
+import { changePasswordInput, emailInput, registerInput, resetPasswordInput, signInInput } from "@paysplit/contracts";
 import { redirect } from "next/navigation";
 import { accountApi, type Problem } from "../../lib/server/auth-api";
 import { clearProof, clearSessionCookie, confirmationFingerprint, readEmailVerification, readProof, setEmailVerification, setSessionCookie } from "../../lib/server/auth-cookies";
@@ -109,6 +109,22 @@ export async function resetPasswordAction(_state: AuthFormState, form: FormData)
   const remainingSession = await accountApi.readSession();
   if (remainingSession.status === "signed-out") await clearSessionCookie();
   redirect("/sign-in?result=reset");
+}
+
+export async function changePasswordAction(_state: AuthFormState, form: FormData): Promise<AuthFormState> {
+  if (!await allowed()) return requestRejected;
+  const input = readAuthForm(changePasswordInput, form, ["currentPassword", "password"]);
+  if (!input.ok) return input.state;
+  const result = await accountApi.changePassword(input.value);
+  if (!result.ok) {
+    if (result.problem?.code === "UNAUTHENTICATED") redirect("/sign-in");
+    if (result.problem?.code === "INVALID_CREDENTIALS") return {
+      status: "error", fields: { currentPassword: ["Check your current password."] },
+    };
+    return failed(result.problem);
+  }
+  await setSessionCookie(result.value.credential, result.value.expiresAt);
+  return { status: "success", message: "Password updated." };
 }
 
 export async function signOutAction(_state: AuthFormState): Promise<AuthFormState> {

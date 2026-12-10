@@ -2,7 +2,7 @@ import type { ZodType } from "zod";
 import { createDocument } from "zod-openapi";
 import {
   authHeaders, authPaths, confirmInput, emailAccepted, emailInput, issuedSession, problemDetails,
-  recoveryInput, registerInput, sessionSummary, signInInput,
+  changePasswordInput, recoveryInput, registerInput, sessionSummary, signInInput,
 } from "../src/auth.ts";
 import { onboardingPaths, onboardingView, profileInput, verificationStart } from "../src/onboarding.ts";
 import {
@@ -122,6 +122,12 @@ export const document = createDocument({
     [authPaths.signIn]: { post: post("signIn", signInInput, 200, json(issuedSession, "Session credential for the BFF")) },
     [authPaths.recoveryRequest]: { post: post("requestRecovery", emailAddressSchema, 200, json(emailAcceptedSchema, "Request received")) },
     [authPaths.recoveryComplete]: { post: post("completeRecovery", recoveryInput, 204, empty) },
+    [authPaths.changePassword]: {
+      post: {
+        ...post("changePassword", changePasswordInput, 200, json(issuedSession, "Rotated session credential for the BFF")),
+        security: sessionSecurity,
+      },
+    },
     [authPaths.session]: {
       get: { operationId: "readSession", security: sessionSecurity,
         responses: { 200: json(sessionSummary), 401: unauthorized, 503: unavailable } },

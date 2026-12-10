@@ -9,6 +9,7 @@ const balanceMinor = z.string().regex(/^\d+$/);
 export const salaryPreferences = z.strictObject({
   expectedDay: salaryDay.nullable(),
   expectedAmountMinor: salaryAmountMinor.nullable(),
+  employerName: z.string().trim().min(1).max(160).nullable().optional(),
 });
 
 export const salaryAccountDetails = z.object({
@@ -48,6 +49,7 @@ export const salaryAccountView = z.object({
   awaitingDate: z.iso.date().nullable(),
   noSplitMonth: salaryMonth.nullable(),
   monthReview: salaryDeposit.nullable(),
+  depositReview: salaryDeposit.nullable().default(null),
   deposits: z.array(salaryDeposit),
   nextCursor: resourceId.nullable(),
 });

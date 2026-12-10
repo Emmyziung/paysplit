@@ -86,6 +86,32 @@ export function salaryRepository(
     return null;
   }
 
+  function pendingClassification(tx: Prisma.TransactionClient, customerId: string, preferences: SalaryPreference | null) {
+    const expected = preferences?.expectedAmountMinor ?? null;
+    const savedPayer = preferences?.payerId;
+    const canReadLegacy = Boolean(legacyPayer && matcher);
+    return tx.salaryReceipt.findFirst({
+      where: {
+        customerId,
+        classification: "unclassified",
+        ...(savedPayer ? {
+          payerId: savedPayer,
+          payerBankName: { not: null },
+          reviewReason: "pay_change",
+          reviewExpectedMinor: expected,
+          ...(expected === null ? {} : { amountMinor: { not: expected } }),
+        } : {
+          ...(expected === null ? {} : { amountMinor: expected }),
+          OR: [
+            { reviewReason: "first_salary", payerId: { not: null }, payerBankName: { not: null } },
+            ...(canReadLegacy ? [{ verifiedAt: null }] : []),
+          ],
+        }),
+      },
+      orderBy: [{ creditedAt: "asc" }, { id: "asc" }],
+    });
+  }
+
   function depositView(
     receipt: SalaryReceipt & { cycle?: { receiptId: string | null } | null }, reason: ReturnType<typeof reviewReason>, choices: string[],
   ) {
@@ -106,7 +132,9 @@ export function salaryRepository(
         const cycles = await tx.salaryCycle.findMany({ where: { customerId }, select: { month: true, status: true } });
         const settled = new Set(cycles.map((cycle) => cycle.month));
         const history = await paydayHistory(tx, customerId);
-        const pending = access.provisionSalaryAccount ? await pendingMonth(tx, customerId) : null;
+        const canReview = access.provisionSalaryAccount && enabled && account?.status === "active";
+        const pending = canReview ? await pendingMonth(tx, customerId) : null;
+        const unclassified = canReview && !pending ? await pendingClassification(tx, customerId, preferences) : null;
         if (after && !await tx.salaryReceipt.findFirst({ where: { id: after, customerId }, select: { id: true } })) {
           throw new AuthError("RESOURCE_NOT_FOUND");
         }
@@ -136,6 +164,7 @@ export function salaryRepository(
           preferences: {
             expectedDay: preferences?.expectedDay ?? null,
             expectedAmountMinor: preferences?.expectedAmountMinor ? String(preferences.expectedAmountMinor) : null,
+            employerName: preferences?.employerName ?? null,
           },
           ...forecast,
           awaitingDate,
@@ -145,6 +174,7 @@ export function salaryRepository(
             ? { bankName: account.bankName, last4: account.accountLast4 } : null,
           noSplitMonth: cycles.filter((cycle) => cycle.status === "no_split").map((cycle) => cycle.month).sort().at(-1) ?? null,
           monthReview: pending ? viewDeposit(pending) : null,
+          depositReview: unclassified ? viewDeposit(unclassified) : null,
           deposits: receipts.slice(0, pageSize).map(viewDeposit),
           nextCursor: receipts.length > pageSize ? receipts[pageSize - 1]?.id : null,
         });
@@ -164,7 +194,11 @@ export function salaryRepository(
     },
 
     preferences(actor: ConfigurationActor, input: SalaryPreferences) {
-      const data = { expectedDay: input.expectedDay, expectedAmountMinor: input.expectedAmountMinor ? BigInt(input.expectedAmountMinor) : null };
+      const data = {
+        expectedDay: input.expectedDay,
+        expectedAmountMinor: input.expectedAmountMinor ? BigInt(input.expectedAmountMinor) : null,
+        ...(input.employerName === undefined ? {} : { employerName: input.employerName }),
+      };
       return configurationWrite(db, actor, async (tx, now) => {
         const prior = await tx.salaryPreference.findUnique({ where: { customerId: actor.customerId } });
         await tx.salaryPreference.upsert({
@@ -182,7 +216,7 @@ export function salaryRepository(
 
     clearPayer(actor: ConfigurationActor) {
       return configurationWrite(db, actor, (tx) => tx.salaryPreference.updateMany({
-        where: { customerId: actor.customerId }, data: { payerId: null, payerBankName: null },
+        where: { customerId: actor.customerId }, data: { employerName: null, payerId: null, payerBankName: null },
       }));
     },
 

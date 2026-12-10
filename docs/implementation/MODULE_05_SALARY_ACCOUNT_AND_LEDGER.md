@@ -52,3 +52,23 @@ Local checks passed for the clean migration, upgrade, builds, API contract gener
 - A previously approved synthetic Nigerian customer received a genuine ₦1,000 Demo Bank deposit ending in `xgvqot9`. Customer confirmation saved Demo Bank as the payer and queued one split.
 - A second ₦1,000 deposit ending in `xgvsdie` qualified automatically. A third deposit for ₦1,200 ending in `xgvthw7` prompted for changed pay. Confirming it updated the saved usual pay to ₦1,200.
 - Clearing the employer left three salary receipts and one queued instruction. Ledger debits and credits each totalled 320,000 kobo. Each new receipt preserved Paystack payment time, verification time, and credit time in order. The journal posting time matched its credit time.
+
+## 5. Dashboard and profile follow-up
+
+### Dashboard and Profile & Settings
+
+- The dashboard has the four summary cards, two chart panels, and desktop activity and wallet previews from the supplied designs. It links to the customer's salary account details, salary settings, split rules, and wallets. The mobile carousel overlaps the header and puts Salary Partition first.
+- The salary account route opens Profile & Settings. Personal details are read-only, with a separate phone dialog. The Security panel opens a password-change dialog that verifies the old password and rotates the session. Notifications has an empty panel.
+- The salary income form stores the optional employer display name in its own nullable column. It never uses that name to identify salary. Deleting the employer clears the name and payer identity together, while retaining the configured amount, payday, and past receipts. The KYC lock uses existing verification history and requires no migration.
+- Confirmed deposits feed the profile and dashboard activity. The cash flow and partition panels use the empty split state until execution produces the relevant ledger records. [Design references](../design/MODULE_05_SALARY_ACCOUNT_AND_LEDGER.md#dashboard-and-profile-follow-up) · [Data migration](../../apps/api/prisma/migrations/20261210000200_salary_employer_name/migration.sql)
+
+### Mandatory salary review
+
+- The authenticated page guard opens the shared customer dialog for a pending first salary, changed pay, or month selection. An unresolved month decision takes precedence. The API finds pending classification independently of receipt pagination and suppresses requests that no longer match the current employer and amount.
+- Closing the month prompt requires explicit confirmation of the current-credit-month option. Review still uses server-side eligibility, receipt ownership, and cycle rules. [Review UI](../../apps/web/app/(customer)/salary-account/review/page.tsx) · [Salary repository](../../apps/api/src/modules/salary/salary.repository.ts)
+
+### Verification
+
+- Lint, the API and web builds, generated contracts, 75 API tests, 14 contract tests, and all 8 Chromium journeys passed. The browser exercises the permanent onboarding redirect, salary review from other customer pages, saved employer details, salary changes, phone and password edits, and the carousel and panel order at mobile and desktop sizes.
+- PostgreSQL accepted the employer migration on the existing test database and assessment sandbox. A fresh PostgreSQL database applied all eight migrations and the restricted runtime role could read the new field.
+- Compared the rendered desktop empty state, funded dashboard with three wallets, desktop profile, and mobile stack with the supplied Figma screenshots. [Empty dashboard](../design/.references/module-05-dashboard-empty-browser.png) · [Funded dashboard](../design/.references/module-05-dashboard-populated-browser.png) · [Profile & Settings](../design/.references/module-05-profile-settings-browser.png) · [Mobile dashboard](../design/.references/module-05-dashboard-mobile-browser.png) · [Salary dialog](../design/.references/module-05-salary-review-browser.png)

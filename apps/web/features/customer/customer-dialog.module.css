@@ -32,6 +32,7 @@
 }
 
 .header h2 { font-size: 22px; font-weight: 600; }
+.header h2:focus { outline: none; }
 
 .close {
   position: absolute;

@@ -42,6 +42,7 @@ export function effectiveStatus(attempt: VerificationState, now: Date): Verifica
 
 export function onboardingViewFor(
   profile: Profile, attempt: VerificationState | null, workflows: MarketWorkflows, nigeriaPayments: boolean, now: Date,
+  completed = attempt?.status === "approved",
 ): OnboardingView {
   const parsedCountry = marketCountry.safeParse(profile.country);
   const country = parsedCountry.success ? parsedCountry.data : null;
@@ -53,7 +54,8 @@ export function onboardingViewFor(
   const financiallyEligible = country === "NG" && nigeriaPayments && status === "approved" && !checking;
   const method = verificationMethod.safeParse(current?.method);
   let nextAction: OnboardingView["verification"]["nextAction"] = "none";
-  if (!country || !profile.phone) nextAction = "complete_profile";
+  if (completed) nextAction = "none";
+  else if (!country || !profile.phone) nextAction = "complete_profile";
   else if (!configured) nextAction = "unavailable";
   else if (checking || status === "pending_review") nextAction = "refresh";
   else if (status === "not_started") nextAction = "start";
@@ -62,7 +64,7 @@ export function onboardingViewFor(
 
   return {
     profile: { country, phone: profile.phone },
-    verification: { status, method: method.success ? method.data : null, checking, nextAction },
+    verification: { completed, status, method: method.success ? method.data : null, checking, nextAction },
     capabilities: {
       configureDrafts: true,
       provisionSalaryAccount: financiallyEligible,

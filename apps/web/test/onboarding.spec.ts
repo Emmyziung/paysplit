@@ -53,9 +53,11 @@ test("saves and resumes onboarding across Didit, verifies server status and reta
   await expect(page).toHaveURL(/\/onboarding\?returned=1$/);
   await expect(page.getByRole("heading", { name: "Approved", exact: true })).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Pending review", exact: true })).toBeVisible({ timeout: 12_000 });
-  await expect(page.getByRole("heading", { name: "Approved", exact: true })).toBeVisible({ timeout: 15_000 });
-  await page.getByRole("link", { name: "Back to dashboard" }).click();
-  await expect(page.getByRole("heading", { name: "Identity verified" })).toBeVisible();
-  await expect(page.getByText("Salary accounts and transfers are unavailable for your country.")).toBeVisible();
+  await expect(page).toHaveURL(/\/dashboard$/, { timeout: 15_000 });
+  await expect(page.getByRole("link", { name: "Continue onboarding" })).toHaveCount(0);
+  await page.goto("/onboarding?edit=1");
+  await expect(page).toHaveURL(/\/dashboard$/);
+  await page.goto("/onboarding/return");
+  await expect(page).toHaveURL(/\/dashboard$/);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
 });

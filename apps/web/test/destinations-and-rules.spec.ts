@@ -152,7 +152,7 @@ test("reviews and confirms an external rule and pauses it when the Beneficiary b
   await page.getByRole("button", { name: "Start verification" }).click();
   await expect(page).toHaveURL(/^https:\/\/verify\.didit\.me\/session\//);
   await page.goto("/onboarding/return");
-  await expect(page.getByRole("heading", { name: "Approved", exact: true })).toBeVisible({ timeout: 25_000 });
+  await expect(page).toHaveURL(/\/dashboard$/, { timeout: 25_000 });
 
   await page.goto(ruleUrl);
   await page.getByText("Remove rule", { exact: true }).click();

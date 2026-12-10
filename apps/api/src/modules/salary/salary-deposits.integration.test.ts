@@ -169,7 +169,7 @@ describe("salary deposits on PostgreSQL", () => {
 
   it("learns a payer, restricts prompts, accepts a confirmed raise and resets the employer", async () => {
     const { actor, transfer } = await owner(true, false);
-    await repository.preferences(actor, { expectedDay: null, expectedAmountMinor: "100000" });
+    await repository.preferences(actor, { expectedDay: null, expectedAmountMinor: "100000", employerName: "Example Employer" });
     const otherPayer = { ...demoBankPayer, accountNumber: "0012345678", bankName: "Another Bank" };
     const receive = async (payment: ReturnType<typeof transfer>) => {
       expect(await repository.postDeposit(payment, payment.amountMinor)).toBe("posted");
@@ -181,9 +181,11 @@ describe("salary deposits on PostgreSQL", () => {
 
     const unmatched = await receive({ ...transfer(), amountMinor: 123_000n });
     expect(unmatched.reviewReason).toBeNull();
+    expect((await repository.overview(actor.customerId, true)).depositReview).toBeNull();
     await expect(repository.review(actor, unmatched.id, { kind: "classification", isSalary: true })).rejects.toMatchObject({ status: 409 });
     const first = await receive(transfer());
     expect(first.reviewReason).toBe("first_salary");
+    expect((await repository.overview(actor.customerId, true, first.id)).depositReview?.id).toBe(first.id);
     await repository.review(actor, first.id, { kind: "classification", isSalary: true });
     expect((await repository.overview(actor.customerId, true)).savedPayerBankName).toBe("Demo Bank");
     expect(await receive(transfer())).toMatchObject({ classification: "salary", reviewReason: null, splitQueued: false });
@@ -191,12 +193,17 @@ describe("salary deposits on PostgreSQL", () => {
 
     const raise = await receive({ ...transfer(), amountMinor: 120_000n });
     expect(raise.reviewReason).toBe("pay_change");
+    expect((await repository.overview(actor.customerId, true)).depositReview?.id).toBe(raise.id);
     await repository.review(actor, raise.id, { kind: "pay_change", isSalary: true });
-    expect((await repository.overview(actor.customerId, true)).preferences.expectedAmountMinor).toBe("120000");
+    expect((await repository.overview(actor.customerId, true)).preferences).toMatchObject({
+      expectedAmountMinor: "120000", employerName: "Example Employer",
+    });
     expect(await receive({ ...transfer(), amountMinor: 120_000n })).toMatchObject({ classification: "salary", reviewReason: null });
 
     await repository.clearPayer(actor);
-    expect((await repository.overview(actor.customerId, true)).savedPayerBankName).toBeNull();
+    expect(await repository.overview(actor.customerId, true)).toMatchObject({
+      savedPayerBankName: null, preferences: { employerName: null, expectedAmountMinor: "120000" },
+    });
     const newEmployer = await receive({ ...transfer(), payer: otherPayer, amountMinor: 120_000n });
     expect(newEmployer.reviewReason).toBe("first_salary");
     await repository.review(actor, newEmployer.id, { kind: "classification", isSalary: true });

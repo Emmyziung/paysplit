@@ -10,14 +10,17 @@ export type VerifiedIdentity = {
   lastName: string | null;
 };
 
+export type PasswordProof = {
+  identity: VerifiedIdentity;
+  updatePassword(password: string): Promise<void>;
+};
+
 export interface AuthProvider {
   register(input: Registration): Promise<void>;
   resend(email: string): Promise<void>;
   confirm(tokenHash: string): Promise<VerifiedIdentity>;
   signIn(email: string, password: string): Promise<VerifiedIdentity>;
   requestRecovery(email: string): Promise<void>;
-  verifyRecovery(tokenHash: string): Promise<{
-    identity: VerifiedIdentity;
-    updatePassword(password: string): Promise<void>;
-  }>;
+  verifyRecovery(tokenHash: string): Promise<PasswordProof>;
+  verifyPassword(email: string, password: string): Promise<PasswordProof>;
 }

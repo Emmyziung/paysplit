@@ -1,0 +1,93 @@
+.pageHeading {
+  display: grid;
+  gap: 8px;
+  max-width: 1440px;
+  margin: 0 auto;
+  padding: 20px 36px;
+}
+
+.pageHeading h1 { font: 400 24px / 32px "Arimo Variable", Arial, sans-serif; }
+.pageHeading nav { display: flex; gap: 8px; color: #475467; font-size: 14px; }
+
+.profile {
+  display: grid;
+  grid-template-columns: minmax(0, 420fr) minmax(0, 932fr);
+  align-items: start;
+  gap: 16px;
+  width: calc(100% - 40px);
+  max-width: 1400px;
+  margin: 0 auto 24px;
+  padding: 15px;
+  border: 1px solid #e4e4e4;
+  border-radius: 32px;
+  background: #fff;
+}
+
+.overview { display: grid; min-width: 0; align-content: start; gap: 14px; }
+.identity { padding: 20px; border-radius: 20px; background: linear-gradient(#e7f4fd, #fff); }
+.identityName { display: flex; align-items: center; gap: 18px; min-height: 80px; }
+.identityName h2 { font: 400 28px / 1.2 "Arimo Variable", Arial, sans-serif; overflow-wrap: anywhere; }
+
+.avatar {
+  position: relative;
+  flex: 0 0 80px;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border: 4px solid #fff;
+  border-radius: 50%;
+  background: #d3edff;
+}
+
+.avatar::before, .avatar::after { content: ""; position: absolute; left: 50%; translate: -50%; background: #297ab2; }
+.avatar::before { top: 14px; width: 21px; height: 21px; border-radius: 50%; }
+.avatar::after { top: 39px; width: 43px; height: 30px; border-radius: 24px 24px 0 0; }
+
+.identityDetails { display: grid; gap: 11px; margin-top: 20px; padding-top: 20px; border-top: 1px solid #d9ecf8; }
+.identityDetails div { display: flex; justify-content: space-between; gap: 12px; min-width: 0; }
+.identityDetails dt, .bankDetails dt { color: #586475; font-size: 14px; }
+.identityDetails dt { flex: 0 0 auto; }
+.identityDetails dd { min-width: 0; max-width: 72%; overflow-wrap: anywhere; text-align: right; font-size: 14px; }
+
+.group {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  padding: 8px;
+  border: 1px solid #e4e4e4;
+  border-radius: 24px;
+  background: #f7f7f7;
+}
+
+.group h2 { padding: 9px 15px 16px; color: #171918; font-size: 18px; font-weight: 400; }
+
+.card, .notifications { padding: 14px; border: 1px solid #e4e4e4; border-radius: 20px; background: #fff; }
+.notifications { min-height: 64px; }
+.bankDetails { display: grid; gap: 12px; margin-bottom: 14px; }
+.bankDetails dd { margin-top: 3px; overflow-wrap: anywhere; font-weight: 500; }
+.bankDetails .accountNumber { margin-top: 4px; font: 400 clamp(27px, 3vw, 40px) / 1.2 "Arimo Variable", Arial, sans-serif; letter-spacing: .015em; }
+
+.personalFields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 20px; }
+.field { display: grid; min-width: 0; gap: 6px; }
+.field label { color: #344054; }
+.field .readOnly { min-height: 60px; min-width: 0; border: 1px solid #cbd5e1; border-radius: 12px; background: #fff; color: #475467; }
+.fieldActions { display: flex; flex-wrap: wrap; gap: 0 16px; }
+.fieldActions a, .more { display: inline-flex; align-items: center; min-height: 44px; font-size: 14px; }
+.more { gap: 6px; margin-inline: 9px; color: #075e97; text-decoration: underline; }
+.forecast { margin-top: 14px; padding-top: 12px; border-top: 1px solid #e4e4e4; }
+
+.password { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.changePassword { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; border: 1px solid #33a7f5; border-radius: 14px; padding-inline: 20px; color: #075e97; font-size: 14px; }
+.changePassword:hover { background: #edf8ff; }
+
+@media (max-width: 960px) {
+  .profile { grid-template-columns: minmax(0, 1fr); }
+  .overview { grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr); align-items: start; }
+}
+@media (max-width: 650px) {
+  .pageHeading { padding: 16px; }
+  .profile { width: calc(100% - 24px); padding: 8px; border-radius: 23px; }
+  .overview, .personalFields { grid-template-columns: minmax(0, 1fr); }
+  .group { border-radius: 18px; }
+  .identityName h2 { font-size: 24px; }
+  .avatar { flex-basis: 68px; }
+}

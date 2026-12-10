@@ -33,6 +33,10 @@ export const resetPasswordInput = z.strictObject(confirmation)
   .refine((value) => value.password === value.confirmPassword, passwordsMatch);
 export const recoveryInput = z.strictObject({ tokenHash: emailProof, ...confirmation })
   .refine((value) => value.password === value.confirmPassword, passwordsMatch);
+export const changePasswordInput = z.strictObject({ currentPassword: credentialPassword, password: newPassword })
+  .refine((value) => value.password !== value.currentPassword, {
+    path: ["password"], message: "Choose a different password.",
+  });
 
 export const sessionCredential = z.string().regex(/^[A-Za-z0-9_-]{43}$/);
 export const authHeaders = {
@@ -46,6 +50,7 @@ export const authPaths = {
   signIn: "/v1/auth/sign-in",
   recoveryRequest: "/v1/auth/recovery/request",
   recoveryComplete: "/v1/auth/recovery/complete",
+  changePassword: "/v1/auth/password",
   session: "/v1/auth/session",
 } as const;
 

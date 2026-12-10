@@ -4,10 +4,14 @@ import { AuthError } from "../auth/auth.errors.ts";
 import type { MarketWorkflows, ProviderDecision } from "./onboarding.domain.ts";
 
 const current = { supersededAt: null };
+const approved = { OR: [{ approvedAt: { not: null } }, { status: "approved" }] };
 const snapshotFields = {
+  email: true,
+  createdAt: true,
   country: true,
   phone: true,
   verificationAttempts: { where: current, take: 1 },
+  _count: { select: { verificationAttempts: { where: approved } } },
 } as const;
 
 export function onboardingRepository(db: PrismaClient) {
@@ -27,7 +31,13 @@ export function onboardingRepository(db: PrismaClient) {
       where: { id: customerId, disabledAt: null, recoveryPendingAt: null }, select: snapshotFields,
     });
     if (!customer) throw new AuthError("UNAUTHENTICATED");
-    return { profile: { country: customer.country, phone: customer.phone }, attempt: customer.verificationAttempts[0] ?? null };
+    return {
+      email: customer.email,
+      memberSince: customer.createdAt.toISOString(),
+      profile: { country: customer.country, phone: customer.phone },
+      attempt: customer.verificationAttempts[0] ?? null,
+      completed: customer._count.verificationAttempts > 0,
+    };
   }
 
   async function supersede(tx: Prisma.TransactionClient, attempt: VerificationAttempt, now: Date) {
@@ -46,13 +56,21 @@ export function onboardingRepository(db: PrismaClient) {
       return withCustomer(customerId, async (tx) => {
         const prior = await tx.customer.findUniqueOrThrow({ where: { id: customerId }, select: snapshotFields });
         const attempt = prior.verificationAttempts[0];
-        if (attempt && prior.country !== profile.country) await supersede(tx, attempt, now);
+        if (prior.country !== profile.country) {
+          if (prior._count.verificationAttempts > 0) {
+            throw new AuthError("VALIDATION_FAILED", {
+              fields: { country: ["Your country is locked after identity verification."] },
+            });
+          }
+          if (attempt) await supersede(tx, attempt, now);
+        }
         await tx.customer.update({ where: { id: customerId }, data: profile });
       });
     },
     reserve(customerId: string, workflows: MarketWorkflows, replace: { id: string; revision: number } | undefined, now: Date) {
       return withCustomer(customerId, async (tx) => {
         const customer = await tx.customer.findUniqueOrThrow({ where: { id: customerId }, select: snapshotFields });
+        if (customer._count.verificationAttempts > 0) throw new AuthError("VERIFICATION_CONFLICT");
         const country = marketCountry.safeParse(customer.country);
         if (!country.success || !customer.phone) throw new AuthError("VERIFICATION_CONFLICT");
         const workflowId = workflows[country.data];
@@ -86,12 +104,14 @@ export function onboardingRepository(db: PrismaClient) {
     },
     async saveDecision(attempt: VerificationAttempt, until: Date, decision: ProviderDecision, status: VerificationStatus, now: Date) {
       return db.$transaction(async (tx) => {
+        await tx.$queryRaw`SELECT id FROM "sandbox"."Customer" WHERE id = ${attempt.customerId}::uuid FOR UPDATE`;
         const method = status === "approved" ? decision.approvedMethod : null;
         const update = await tx.verificationAttempt.updateMany({
           where: { id: attempt.id, revision: attempt.revision, claimUntil: until, ...current },
           data: {
             status, method, captureExpiresAt: decision.expiresAt ?? attempt.captureExpiresAt,
-            reviewedAt: now, approvedAt: status === "approved" ? attempt.approvedAt ?? now : attempt.approvedAt,
+            reviewedAt: now,
+            approvedAt: attempt.approvedAt ?? (status === "approved" || attempt.status === "approved" ? now : null),
             refreshAt: null, refreshFailures: 0, revision: { increment: 1 },
           },
         });

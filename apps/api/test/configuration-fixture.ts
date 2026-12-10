@@ -41,7 +41,7 @@ export function configurationFixture() {
   const identities = new Map<string, VerifiedIdentity>();
   const fail = async () => { throw Error("Unexpected provider call"); };
   const authentication: AuthProvider = {
-    register: fail, resend: fail, confirm: fail, requestRecovery: fail, verifyRecovery: fail,
+    register: fail, resend: fail, confirm: fail, requestRecovery: fail, verifyRecovery: fail, verifyPassword: fail,
     async signIn(email, password) {
       const identity = identities.get(email);
       if (password !== fixturePassword || !identity) throw new AuthError("INVALID_CREDENTIALS");

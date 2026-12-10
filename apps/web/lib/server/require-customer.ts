@@ -10,7 +10,9 @@ export async function requireCustomer({ allowSalaryReview = false } = {}) {
   if (result.status !== "signed-in") return null;
   if (!allowSalaryReview) {
     const salary = await salaryAccountApi.overview();
-    if (salary.status === "ok" && salary.value.monthReview) redirect("/salary-account/review");
+    if (salary.status === "ok" && (salary.value.monthReview || salary.value.depositReview?.reviewReason)) {
+      redirect("/salary-account/review");
+    }
   }
   return result.session.customer;
 }
