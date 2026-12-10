@@ -20,5 +20,11 @@ Automatic splits and Run Now use the same salary claim and Paystack Test Mode pa
 ## 4. Verification
 
 - The migrations applied to local PostgreSQL and upgraded the assessment database after Module 6. The assessment cron now checks for due payouts.
-- The workspace build, 62 unit and contract tests, and 42 PostgreSQL integration tests passed. They cover accepted timeouts, expired leases, duplicate and invalid callbacks, amount mismatches, KYC changes, definitive failure, reversals, Wallet-first priority, and a replayed Run Now.
-- Hosted payout and webhook evidence is pending.
+- The workspace build, 62 unit and contract tests, 42 PostgreSQL integration tests, and 9 browser journeys passed. They cover accepted timeouts, expired leases, duplicate and invalid callbacks, amount mismatches, KYC changes, definitive failure, reversals, Wallet-first priority, and a replayed Run Now. The browser checks show the hold, settlement, and linked reversal. GitHub Checks passed for `dce5045`.
+
+### Hosted sandbox acceptance
+
+- On **10 December 2026**, a genuine **₦1,000 Paystack Demo Bank deposit** posted to the assessment salary account. The synthetic customer's automatic cycle was already used, so Run Now claimed and split the distinct new receipt.
+- Scheduled recovery settled the **₦100 Beneficiary payout** without OTP and resumed the **₦300 Wallet allocation**. Paystack independently verified Test Mode success, with the reference ending in `6ed23f5a`. The **₦600 remainder** stayed in the salary account.
+- The database recorded one salary claim, one submission attempt, one signed `transfer.success` event, one balanced pair of ₦100 settlement entries, and zero open holds. Paystack reported a ₦10 merchant fee. The customer fee was zero.
+- Vercel showed the confirmed transfer in Beneficiary history and Transactions. Split details and the dashboard chart agreed with the ledger. Reversal and provider-outage evidence came from fault-injection and browser fixtures.

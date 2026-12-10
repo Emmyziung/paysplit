@@ -99,12 +99,12 @@ Use each **Done when** gate to verify what works, what is rejected, and what rec
 
 **Goal** — Complete the external payout path and recover safely from uncertain outcomes.
 
-- [ ] **Backend** — Create payout instructions with stable references and holds. Verify callbacks and reconcile pending transfers before retrying.
-- [ ] **Backend** — Connect Beneficiary transfer statuses and completed settlement postings to the shared transaction view and dashboard chart.
-- [ ] **Backend** — Recover durable work through scheduled jobs. Record reversals as linked movements. Add Wallet-to-salary returns only if supported under FR-11.
-- [ ] **Frontend** — Show pending, skipped, failed, partial, successful, and reversed outcomes as applicable. Connect Wallet returns if enabled.
+- [x] **Backend** — Create payout instructions with stable references and holds. Verify callbacks and reconcile pending transfers before retrying.
+- [x] **Backend** — Connect Beneficiary transfer statuses and completed settlement postings to the shared transaction view and dashboard chart.
+- [x] **Backend** — Recover durable work through scheduled jobs and record reversals as linked movements. FR-11 Wallet returns remain unavailable pending provider support.
+- [x] **Frontend** — Show pending, skipped, failed, partial, successful, and reversed outcomes as applicable.
 
-**Done when** — A real sandbox payout reconciles to the ledger. A timeout after provider acceptance retains the hold and cannot produce a second payout. Restart and delayed-event tests pass alongside the full money-flow checkpoint suite.
+**Done** — A real ₦100 Paystack Test Mode payout reconciled to the ledger. Accepted-timeout, restart, and delayed-event tests passed alongside the full money-flow checkpoint suite. [Module 7 verification](../implementation/MODULE_07_BENEFICIARY_PAYOUTS.md#4-verification)
 
 ## Module 8 — Admin dashboard and sandbox pay-ins
 
