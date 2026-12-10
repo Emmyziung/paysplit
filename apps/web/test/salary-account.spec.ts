@@ -2,7 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
 import { accessibilityViolations } from "./accessibility";
 
-test("a funded customer uses profile settings and resolves mandatory salary reviews", async ({ page, request }) => {
+test("a funded customer uses profile settings and resolves mandatory salary reviews", async ({ page, request, browser }) => {
   test.setTimeout(120_000);
   const email = `salary-${randomUUID()}@example.test`;
   const password = "PaySplit1!";
@@ -152,6 +152,20 @@ test("a funded customer uses profile settings and resolves mandatory salary revi
   await expect(chart.getByRole("status")).toContainText("Beneficiary transfers ₦0");
   await page.keyboard.press("Escape");
   await expect(chart.getByRole("status")).toHaveCount(0);
+  const touch = await browser.newContext({
+    javaScriptEnabled: false, hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 },
+    storageState: await page.context().storageState(),
+  });
+  try {
+    const phone = await touch.newPage();
+    await phone.goto(new URL("/dashboard", page.url()).href);
+    const touchChart = phone.getByRole("region", { name: "Salary Allocation & Split Cash Flow" });
+    await touchChart.getByRole("button", { name: /Wallet allocations ₦650/ }).tap();
+    await expect(touchChart.getByRole("status")).toContainText("Wallet allocations ₦650");
+    await expect(touchChart.getByRole("status")).toContainText("Beneficiary transfers ₦0");
+  } finally {
+    await touch.close();
+  }
   const salaryPartition = page.getByRole("region", { name: "Salary Partition" });
   await expect(salaryPartition).toContainText("Salary Remaining₦520");
   await expect(salaryPartition.getByRole("link", { name: "See rules" })).toHaveAttribute("href", "/split-rules");

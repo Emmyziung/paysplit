@@ -1,8 +1,6 @@
-"use client";
-
 import type { executionDashboard } from "@paysplit/contracts/split-execution";
 import Link from "next/link";
-import { useState, type CSSProperties } from "react";
+import type { CSSProperties } from "react";
 import type { z } from "zod";
 import { formatNaira } from "../../../features/destinations/money";
 import styles from "./dashboard.module.css";
@@ -33,25 +31,23 @@ function tickMoney(minor: bigint) {
 export function CashFlow({ months, previousHref, nextHref }: {
   months?: readonly Month[]; previousHref?: string; nextHref?: string;
 }) {
-  const [selectedMonth, select] = useState<string | null>(null);
   const rows = months ?? [];
-  const active = rows.find((row) => row.month === selectedMonth);
   const totalAndMaximum = rows.reduce(({ total, maximum }, row) => {
     const wallet = BigInt(row.walletAllocatedMinor);
     const beneficiary = BigInt(row.beneficiaryTransferredMinor);
     return { total: total + wallet + beneficiary, maximum: [maximum, wallet, beneficiary].reduce((max, value) => value > max ? value : max) };
   }, { total: 0n, maximum: 0n });
   const step = tickStep(totalAndMaximum.maximum);
-  const peak = step * BigInt(tickCount);
-  const ticks = Array.from({ length: tickCount + 1 }, (_, offset) => step * BigInt(tickCount - offset));
+  const { maximum } = totalAndMaximum;
+  const intervals = maximum > 0n ? Number((maximum + step - 1n) / step) : tickCount;
+  const peak = step * BigInt(intervals);
+  const ticks = Array.from({ length: intervals + 1 }, (_, offset) => step * BigInt(intervals - offset));
   const height = (amount: string) => `${Number(BigInt(amount) * 1000n / peak) / 10}%`;
   const first = rows[0];
   const last = rows.at(-1);
   const period = first && last ? `${monthShort.format(monthDate(first.month))}${first.month === last.month ? "" : ` – ${monthShort.format(monthDate(last.month))}`}` : null;
 
-  return <section className={styles.flow} aria-labelledby="cash-flow-heading" id="cash-flow" onKeyDown={(event) => {
-    if (event.key === "Escape") select(null);
-  }}>
+  return <section className={styles.flow} aria-labelledby="cash-flow-heading" id="cash-flow">
     <h2 id="cash-flow-heading">Salary Allocation &amp; Split Cash Flow</h2>
     <div className={styles.flowHeading}>
       <div><p>{months ? formatNaira(String(totalAndMaximum.total)) : "—"}</p><span className="text-xs text-muted-foreground">Allocated this period</span></div>
@@ -74,23 +70,24 @@ export function CashFlow({ months, previousHref, nextHref }: {
             <div className={styles.gridLines} aria-hidden="true">{ticks.map((tick) => <span key={String(tick)} />)}</div>
             {rows.map((row) => {
               const label = monthLong.format(monthDate(row.month));
+              const tipId = `cash-flow-${row.month}`;
               return <div className={styles.month} key={row.month}>
-                <button type="button" className={styles.barGroup} aria-pressed={row.month === selectedMonth}
-                  aria-label={`${label}. Wallet allocations ${formatNaira(row.walletAllocatedMinor)}. Beneficiary transfers ${formatNaira(row.beneficiaryTransferredMinor)}.`}
-                  onClick={() => select(row.month === selectedMonth ? null : row.month)}>
+                <button type="button" className={styles.barGroup} popoverTarget={tipId}
+                  aria-label={`${label}. Wallet allocations ${formatNaira(row.walletAllocatedMinor)}. Beneficiary transfers ${formatNaira(row.beneficiaryTransferredMinor)}.`}>
                   <span style={{ height: height(row.walletAllocatedMinor) }} />
                   <span style={{ height: height(row.beneficiaryTransferredMinor) }} />
                 </button>
                 <span className={styles.monthLabel} aria-hidden="true">{monthShort.format(monthDate(row.month))}</span>
+                <div id={tipId} className={styles.chartTip} popover="auto" role="status">
+                  <strong>{label}</strong>
+                  <div><i aria-hidden="true" />Wallet allocations <b>{formatNaira(row.walletAllocatedMinor)}</b></div>
+                  <div><i aria-hidden="true" />Beneficiary transfers <b>{formatNaira(row.beneficiaryTransferredMinor)}</b></div>
+                </div>
               </div>;
             })}
           </div>
         </div>
-        {active && <div className={styles.chartTip} role="status">
-          <strong>{monthLong.format(monthDate(active.month))}</strong>
-          <div><i aria-hidden="true" />Wallet allocations <b>{formatNaira(active.walletAllocatedMinor)}</b></div>
-          <div><i aria-hidden="true" />Beneficiary transfers <b>{formatNaira(active.beneficiaryTransferredMinor)}</b></div>
-        </div>}
+
       </div>}
   </section>;
 }
