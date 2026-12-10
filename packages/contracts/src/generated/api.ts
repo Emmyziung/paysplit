@@ -796,7 +796,7 @@ export interface components {
                 paidAt: string;
                 /** @enum {string} */
                 classification: "unclassified" | "not_salary" | "salary";
-                reviewReason: ("first_salary" | "pay_change") | null;
+                reviewReason: ("first_salary" | "pay_change" | "matching_salary") | null;
                 selectedMonth: string | null;
                 splitQueued: boolean;
                 monthChoices: string[];
@@ -811,7 +811,7 @@ export interface components {
                 paidAt: string;
                 /** @enum {string} */
                 classification: "unclassified" | "not_salary" | "salary";
-                reviewReason: ("first_salary" | "pay_change") | null;
+                reviewReason: ("first_salary" | "pay_change" | "matching_salary") | null;
                 selectedMonth: string | null;
                 splitQueued: boolean;
                 monthChoices: string[];
@@ -825,7 +825,7 @@ export interface components {
                 paidAt: string;
                 /** @enum {string} */
                 classification: "unclassified" | "not_salary" | "salary";
-                reviewReason: ("first_salary" | "pay_change") | null;
+                reviewReason: ("first_salary" | "pay_change" | "matching_salary") | null;
                 selectedMonth: string | null;
                 splitQueued: boolean;
                 monthChoices: string[];

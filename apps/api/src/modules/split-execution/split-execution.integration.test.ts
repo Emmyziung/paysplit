@@ -533,3 +533,17 @@ it("rejects a pending payout after an intervening pause even if the original val
   expect(test.provider.submit).not.toHaveBeenCalled();
   expect((await test.execution.read(test.actor, test.run.id)).outcomes[0].reason).toBe("authorization_changed");
 });
+
+it("keeps a second matching salary reviewable without duplicating the automatic cycle", async () => {
+  const { actor, deposit } = await fixture();
+  const first = await deposit();
+  const second = await deposit();
+  await salary.review(actor, first.receipt.id, { kind: "classification", isSalary: true });
+  const overview = await salary.overview(actor.customerId, true);
+  expect(overview).toMatchObject({ balanceMinor: "200000", depositReview: { id: second.receipt.id, reviewReason: "matching_salary" } });
+  expect((await runs.receipts(actor, { limit: 20 })).items).toHaveLength(0);
+  await salary.review(actor, second.receipt.id, { kind: "classification", isSalary: true });
+  await salary.review(actor, second.receipt.id, { kind: "classification", isSalary: true });
+  expect((await runs.receipts(actor, { limit: 20 })).items.map(row => row.receiptId)).toEqual([second.receipt.id]);
+  expect(await db.salaryCycle.count({ where: { customerId: actor.customerId } })).toBe(1);
+});

@@ -38,6 +38,7 @@ export default async function SalaryReviewPage({ searchParams }: {
           <p className="text-center text-sm text-muted-foreground">
             {needsMonth ? "Which month is this salary for?" : changedPay
               ? "Your saved employer sent a different amount. Confirm it to update your usual pay."
+              : deposit.reviewReason === "matching_salary" ? "This deposit matches your saved employer and usual pay. Confirm whether it is salary."
               : "Confirm this deposit to recognise future salary payments from this employer."}
           </p>
           <dl className="grid gap-2 rounded-2xl bg-[#edf8ff] p-4">

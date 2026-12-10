@@ -32,7 +32,7 @@ export const salaryDeposit = z.object({
   amountMinor: salaryAmountMinor,
   paidAt: z.iso.datetime(),
   classification: z.enum(["unclassified", "not_salary", "salary"]),
-  reviewReason: z.enum(["first_salary", "pay_change"]).nullable(),
+  reviewReason: z.enum(["first_salary", "pay_change", "matching_salary"]).nullable(),
   selectedMonth: salaryMonth.nullable(),
   splitQueued: z.boolean(),
   monthChoices: z.array(salaryMonth).max(2),

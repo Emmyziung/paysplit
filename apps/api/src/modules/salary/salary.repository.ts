@@ -82,6 +82,8 @@ export function salaryRepository(
     if (receipt.classification !== "unclassified") return null;
     const expected = preferences?.expectedAmountMinor ?? null;
     const result = salaryDecision(preferences?.payerId ?? null, expected, receiptPayer(receipt)?.payerId ?? null, receipt.amountMinor);
+    if (result === "automatic" && receipt.verifiedAt && receipt.payerId &&
+        (receipt.reviewReason === "first_salary" || receipt.reviewReason === "pay_change")) return "matching_salary";
     if (result === "first_salary" && (receipt.reviewReason === result || receipt.verifiedAt === null)) return result;
     if (result === "pay_change" && receipt.reviewReason === result && receipt.reviewExpectedMinor === expected) return result;
     return null;
@@ -98,9 +100,10 @@ export function salaryRepository(
         ...(savedPayer ? {
           payerId: savedPayer,
           payerBankName: { not: null },
-          reviewReason: "pay_change",
-          reviewExpectedMinor: expected,
-          ...(expected === null ? {} : { amountMinor: { not: expected } }),
+          OR: [
+            { reviewReason: "pay_change", reviewExpectedMinor: expected, ...(expected === null ? {} : { amountMinor: { not: expected } }) },
+            ...(expected === null ? [] : [{ reviewReason: { in: ["first_salary", "pay_change"] }, verifiedAt: { not: null }, amountMinor: expected }]),
+          ],
         } : {
           ...(expected === null ? {} : { amountMinor: expected }),
           OR: [
@@ -300,21 +303,21 @@ export function salaryRepository(
         const history = await paydayHistory(tx, actor.customerId);
         const open = creditedCycleOpen(receipt, now, preferences, history, account.activatedAt);
         if (input.kind !== "month") {
-          const reason = input.kind === "pay_change" ? "pay_change" : "first_salary";
+          const reason = reviewReason(receipt, preferences);
           const payer = receiptPayer(receipt);
-          if (!payer || reviewReason(receipt, preferences) !== reason) throw new AuthError("STALE_CONFIGURATION");
+          if (!payer || !reason || (input.kind === "pay_change") !== (reason === "pay_change")) throw new AuthError("STALE_CONFIGURATION");
           await tx.salaryReceipt.update({ where: { id: receiptId }, data: {
             classification: input.isSalary ? "salary" : "not_salary", reviewedAt: now,
           } });
-          if (input.isSalary) {
+          if (input.isSalary && reason !== "matching_salary") {
             const expectedAmountMinor = receipt.amountMinor;
             await tx.salaryPreference.upsert({
               where: { customerId: actor.customerId },
               create: { customerId: actor.customerId, expectedAmountMinor, ...payer },
               update: { expectedAmountMinor, ...payer },
             });
-            if (!receipt.previousMonth) await assignMonth(tx, receipt, receipt.arrivalMonth, now, open, false);
           }
+          if (input.isSalary && !receipt.previousMonth) await assignMonth(tx, receipt, receipt.arrivalMonth, now, open, false);
           return;
         }
 

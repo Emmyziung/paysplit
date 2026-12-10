@@ -17,3 +17,7 @@ All 15 salary adapter and deposit checks passed, including recovery by cron with
 ## 3. Mandate continuity
 
 [Split authorization](../../apps/api/src/modules/split-execution/split-progress.ts) accepts intervening revisions only when every revision preserves the active instruction and recipient. The original snapshot supplies the historical name and payment details. All 19 execution and rule integration checks passed, including rename and pause/resume during a pending payout.
+
+## 4. Overlapping salary reviews
+
+The existing [review form](../../apps/web/features/salary-account/salary-forms.tsx) confirms a matching, already-credited receipt independently of payroll preferences. The backend checks its original review evidence and current payer and amount. The new response reason uses the existing classification command. All 27 deposit and execution checks passed with one automatic cycle and a separately reviewable receipt.

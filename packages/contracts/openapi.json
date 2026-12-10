@@ -10103,7 +10103,8 @@
                         "type": "string",
                         "enum": [
                           "first_salary",
-                          "pay_change"
+                          "pay_change",
+                          "matching_salary"
                         ]
                       },
                       {
@@ -10191,7 +10192,8 @@
                         "type": "string",
                         "enum": [
                           "first_salary",
-                          "pay_change"
+                          "pay_change",
+                          "matching_salary"
                         ]
                       },
                       {
@@ -10278,7 +10280,8 @@
                       "type": "string",
                       "enum": [
                         "first_salary",
-                        "pay_change"
+                        "pay_change",
+                        "matching_salary"
                       ]
                     },
                     {
