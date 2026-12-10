@@ -42,7 +42,7 @@ export function CashFlow({ months, previousHref, nextHref }: {
   const intervals = maximum > 0n ? Number((maximum + step - 1n) / step) : tickCount;
   const peak = step * BigInt(intervals);
   const ticks = Array.from({ length: intervals + 1 }, (_, offset) => step * BigInt(intervals - offset));
-  const height = (amount: string) => `${Number(BigInt(amount) * 1000n / peak) / 10}%`;
+  const height = (amount: string) => Number(BigInt(amount) * 1000n / peak) / 10;
   const first = rows[0];
   const last = rows.at(-1);
   const period = first && last ? `${monthShort.format(monthDate(first.month))}${first.month === last.month ? "" : ` – ${monthShort.format(monthDate(last.month))}`}` : null;
@@ -65,19 +65,27 @@ export function CashFlow({ months, previousHref, nextHref }: {
         <ul className={styles.axis} aria-label="Allocation scale in naira">
           {ticks.map((tick) => <li key={String(tick)}>{tickMoney(tick)}</li>)}
         </ul>
-        <div className={styles.chartScroll}>
-          <div className={styles.chartGrid} style={{ "--month-count": rows.length } as CSSProperties}>
-            <div className={styles.gridLines} aria-hidden="true">{ticks.map((tick) => <span key={String(tick)} />)}</div>
+        <div className={styles.chartScroll} data-cash-flow-plot>
+          <div className={styles.chartGrid} style={{ "--month-count": rows.length, "--mobile-columns": Math.max(4, rows.length) } as CSSProperties}>
+            <div className={styles.gridLines} data-cash-flow-grid aria-hidden="true">{ticks.map((tick) => <span key={String(tick)} />)}</div>
             {rows.map((row) => {
               const label = monthLong.format(monthDate(row.month));
               const tipId = `cash-flow-${row.month}`;
-              return <div className={styles.month} key={row.month}>
+              const shortLabel = monthShort.formatToParts(monthDate(row.month));
+              const walletHeight = height(row.walletAllocatedMinor);
+              const beneficiaryHeight = height(row.beneficiaryTransferredMinor);
+              return <div className={styles.month} key={row.month} style={{
+                "--month-anchor": `--${tipId}`,
+                "--bar-tip": `${Math.max(walletHeight, beneficiaryHeight)}%`,
+              } as CSSProperties}>
                 <button type="button" className={styles.barGroup} popoverTarget={tipId}
                   aria-label={`${label}. Wallet allocations ${formatNaira(row.walletAllocatedMinor)}. Beneficiary transfers ${formatNaira(row.beneficiaryTransferredMinor)}.`}>
-                  <span style={{ height: height(row.walletAllocatedMinor) }} />
-                  <span style={{ height: height(row.beneficiaryTransferredMinor) }} />
+                  <span style={{ height: `${walletHeight}%` }} />
+                  <span style={{ height: `${beneficiaryHeight}%` }} />
+                  <i className={styles.barTipAnchor} aria-hidden="true" />
                 </button>
-                <span className={styles.monthLabel} aria-hidden="true">{monthShort.format(monthDate(row.month))}</span>
+                <span className={styles.monthLabel} aria-hidden="true">{shortLabel.map(({ type, value }) => type === "year"
+                  ? <span key={type}>{value}</span> : value)}</span>
                 <div id={tipId} className={styles.chartTip} popover="auto" role="status">
                   <strong>{label}</strong>
                   <div><i aria-hidden="true" />Wallet allocations <b>{formatNaira(row.walletAllocatedMinor)}</b></div>
@@ -87,7 +95,6 @@ export function CashFlow({ months, previousHref, nextHref }: {
             })}
           </div>
         </div>
-
       </div>}
   </section>;
 }

@@ -112,19 +112,20 @@
 .period { display: inline-flex; align-items: center; gap: 5px; min-height: 35px; padding: 0 9px; border: 1px solid #e0e2e3; border-radius: 11px; background: #f7f7f7; font-size: 13px; }
 .period a { display: grid; min-width: 31px; min-height: 33px; place-items: center; color: #075e97; font-size: 19px; }
 .period a:where(:hover) { background: #eaf5fc; }
-.graph { --chart-plot-height: 265px; anchor-name: --cash-flow-plot; position: relative; display: grid; grid-template-columns: 61px minmax(0, 1fr); min-width: 0; margin: 10px 0 0; padding-top: 7px; }
+.graph { --chart-plot-height: 265px; position: relative; display: grid; grid-template-columns: 61px minmax(0, 1fr); min-width: 0; margin: 10px 0 0; padding-top: 7px; }
 .axis { display: flex; flex-direction: column; justify-content: space-between; height: calc(var(--chart-plot-height) + 13px); margin-top: -6px; padding-inline-end: 8px; text-align: end; color: #555653; font-size: 11px; line-height: 13px; }
-.chartScroll { overflow: auto; min-width: 0; }
-.chartGrid { position: relative; display: grid; grid-template-columns: repeat(var(--month-count), minmax(47px, calc(100% / 9))); min-width: calc(var(--month-count) * 47px); padding-inline: 1px; }
+.chartScroll { anchor-name: --cash-flow-plot; min-width: 0; }
+.chartGrid { position: relative; display: grid; grid-template-columns: repeat(var(--month-count), minmax(0, calc(100% / 9))); padding-inline: 1px; }
 .gridLines { position: absolute; z-index: 0; inset: 0 0 auto; height: var(--chart-plot-height); display: flex; flex-direction: column; justify-content: space-between; pointer-events: none; }
 .gridLines span { border-top: 1px solid #e9ebec; }
 .gridLines span:where(:last-child) { border-color: #9da5ac; }
+.chartGrid:where(:focus-within, :has(:popover-open)) .gridLines { background: #eaf6ff80; }
 .month { position: relative; display: grid; grid-template-rows: var(--chart-plot-height) auto; justify-items: stretch; }
-.barGroup { display: flex; align-items: flex-end; justify-content: center; gap: 3px; padding-inline: 5px; border-inline-start: 1px dashed #ebedef; touch-action: manipulation; }
+.barGroup { position: relative; display: flex; align-items: flex-end; justify-content: center; gap: 3px; padding-inline: 5px; border-inline-start: 1px dashed #ebedef; touch-action: manipulation; }
 .barGroup:where(:focus-visible) { outline: 2px solid #075e97; outline-offset: -2px; }
-.barGroup:where(:hover), .month:where(:has(:popover-open)) .barGroup { background: #eaf6ff80; }
 .barGroup span { width: 36%; max-width: 34px; border-radius: 5px 5px 0 0; background: linear-gradient(#33a7f5, #75c7fb); }
 .barGroup span + span { background: linear-gradient(#171918, #536069); }
+.barTipAnchor { anchor-name: var(--month-anchor); position: absolute; left: 50%; bottom: var(--bar-tip); }
 .monthLabel { margin-top: 9px; text-align: center; white-space: nowrap; color: #555653; font-size: 12px; }
 .chartTip {
   position: fixed;
@@ -142,7 +143,22 @@
 }
 .chartTip:where(:popover-open) { display: grid; }
 @supports (position-anchor: --cash-flow-plot) {
-  .chartTip { position-anchor: --cash-flow-plot; inset: clamp(12px, calc(anchor(top) + 14px), calc(100% - 140px)) max(12px, calc(anchor(right) + 10px)) auto auto; }
+  .chartTip {
+    --tip-width: min(220px, calc(100vw - 122px));
+    position-anchor: var(--month-anchor);
+    inset: auto;
+    width: var(--tip-width);
+    top: clamp(
+      calc(anchor(--cash-flow-plot top) + 6px),
+      calc(anchor(top) - 76px),
+      calc(anchor(--cash-flow-plot top) + var(--chart-plot-height) - 94px)
+    );
+    left: clamp(
+      calc(anchor(--cash-flow-plot left) + 6px),
+      calc(anchor(center) + 10px),
+      calc(anchor(--cash-flow-plot right) - var(--tip-width) - 6px)
+    );
+  }
 }
 .chartTip > strong { color: #505b63; font-weight: 500; }
 .chartTip > div { display: grid; grid-template-columns: 7px minmax(0, 1fr) auto; align-items: center; gap: 6px; }
@@ -249,6 +265,10 @@
   .flowHeading p { font-size: 25px; }
   .graph { --chart-plot-height: 214px; grid-template-columns: 47px minmax(0, 1fr); }
   .axis { padding-inline-end: 5px; font-size: 10px; }
+  .chartGrid { grid-template-columns: repeat(var(--mobile-columns), minmax(0, 1fr)); }
+  .barGroup { gap: 2px; padding-inline: 2px; }
+  .monthLabel { font-size: 10px; }
+  .monthLabel span { display: block; }
 }
 
 
