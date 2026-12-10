@@ -22,7 +22,7 @@ The Next.js BFF, real sandbox integrations, and accurate money processing are es
 ### Providers and access
 
 - **Markets** — Cover Nigeria and provider-supported international KYC. Verify BVN/NIN, challenges, liveness, and local identity fields. Confirm payment support separately for each market.
-- **Admin pay-in** — Verify a supported Paystack sandbox flow that the admin can initiate for the selected user and amount. Confirm the resulting deposit through the normal salary receipt flow. See [ADR 003](003-sandbox-provider-boundaries.md#admin-pay-in-fr-32).
+- **Admin pay-in** — Use one pending request per assessment salary account and match the verified Demo Bank transfer automatically through the normal salary receipt flow. Verify the linked result in the deployed admin dashboard. [ADR 003](003-sandbox-provider-boundaries.md#admin-pay-in-fr-32)
 - **Wallet returns** — FR-11 is conditional on provider and operating model. Confirm fees, limits, settlement, authorization, and accounting for refunds/reversals.
 - **Auth assurance** — The owner approved a customer MFA exception for the assessment sandbox. Verify recovery and server-only customer sessions in Module 2. Admin MFA is required in Module 8. [ADR 004](004-customer-account-access.md)
 

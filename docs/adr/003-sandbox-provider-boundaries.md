@@ -31,7 +31,7 @@ Use **Paystack Test Mode** for payment verification and **Didit Sandbox** for KY
 
 FR-32 requires the admin to initiate a simulated pay-in through the provider for the selected user and amount. The deposit must exercise the provider event flow used to confirm incoming salary. The sandbox supplies the test funds. Match the confirmed deposit to the admin request before processing the split.
 
-A manual Demo Bank deposit can prove receipt and reconciliation. Verify whether a supported Demo Bank handoff or another supported Paystack flow lets the admin initiate that same simulation from the PaySplit admin flow. The implementation method remains open until tested. [Paystack test payments](https://paystack.com/docs/v2/developer-tools/integration/test-payments#dedicated-virtual-accounts)
+**Assessment decision approved by the project owner on 2026-12-10.** Use Paystack Demo Bank and the customer's existing Test Bank salary account. PaySplit records one pending request per account before opening Demo Bank. The operator completes the transfer there. The existing salary receipt flow verifies the incoming payment and matches it automatically by the assigned account, exact NGN amount, and provider payment time at or after the request. Store the verified provider reference with the receipt link before queuing any applicable split. Use synthetic accounts controlled for this assessment flow. [Module 8 acceptance checks](../delivery/MODULE_08_ADMIN_DASHBOARD_AND_SANDBOX_PAYINS.md#4-delivery-and-acceptance) · [Paystack test payments](https://paystack.com/docs/v2/developer-tools/integration/test-payments#dedicated-virtual-accounts)
 
 ## Alternatives and consequences
 
