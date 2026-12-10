@@ -39,3 +39,13 @@ The [onboarding integration checks](../../apps/api/src/modules/onboarding/onboar
 On an approved assessment release, apply the three additive migrations before starting the repaired API. They grant narrow reads for payout events and mandate revisions and add the nullable continuation time with a partial due index. Release the API with the matching salary review contract and web client, then update the existing Supabase job with [the Module 7 cron script](../../scripts/module7-assessment-cron.sql). Check that the job invokes the repaired worker for a due verification and a due continuation. Existing history needs no backfill.
 
 If a rollback becomes necessary, pause dispatch and retain the schema and markers. Resume with a compatible worker before allowing new sends. Review known conflicts, historical exception rows and any missed late reversal individually against provider evidence. A signed reversal can still wake a settled payout beyond its routine one-day check. A permanently missed later reversal requires owner review.
+
+## 8. Final local verification
+
+The complete repair branch passed these checks using the documented Node 22.23.2 fallback and PostgreSQL 17.
+
+- `pnpm lint` and `pnpm contracts:check` passed. All 14 contract tests and 49 API unit tests passed under `pnpm test`.
+- All 14 migrations applied to an empty database. `pnpm db:test` passed all 58 integration cases on both the newly created database and the upgraded local test database using the restricted runtime role. PostgreSQL also parsed and planned the updated cron selection query.
+- `pnpm build` completed the contracts, API, and production web builds. All nine Playwright customer journeys passed against the final production web build and local fixture API, including payout holds, settlement and reversal across screens.
+- One intermediate integration run on this Mac exceeded the existing five-second timeout while browser and unit checks ran concurrently. The two final database runs passed sequentially with the original timeout.
+- These checks used controlled provider responses and local test data. Hosted migration, scheduler, and provider acceptance for the repaired branch are pending release approval.
