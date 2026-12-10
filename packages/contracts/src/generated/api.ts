@@ -335,6 +335,102 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/split-executions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listSplitExecutions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/split-executions/{executionId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["readSplitExecution"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/split-executions/dashboard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["readSplitDashboard"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/split-executions/receipts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listRunNowDeposits"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/split-executions/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["reviewRunNow"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/split-executions/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["confirmRunNow"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/salary-account": {
         parameters: {
             query?: never;
@@ -511,7 +607,7 @@ export interface components {
             title: string;
             status: number;
             /** @enum {string} */
-            code: "INVALID_REQUEST" | "VALIDATION_FAILED" | "INVALID_CREDENTIALS" | "INVALID_LINK" | "UNAUTHENTICATED" | "UNSUPPORTED_MEDIA_TYPE" | "PAYLOAD_TOO_LARGE" | "RATE_LIMITED" | "AUTH_UNAVAILABLE" | "VERIFICATION_CONFLICT" | "VERIFICATION_UNAVAILABLE" | "CAPABILITY_DENIED" | "RESOURCE_NOT_FOUND" | "STALE_CONFIGURATION" | "RULE_EXISTS" | "REVIEW_REQUIRED" | "BUDGET_EXCEEDED" | "RECIPIENT_INVALID" | "CONFIGURATION_UNAVAILABLE";
+            code: "INVALID_REQUEST" | "VALIDATION_FAILED" | "INVALID_CREDENTIALS" | "INVALID_LINK" | "UNAUTHENTICATED" | "UNSUPPORTED_MEDIA_TYPE" | "PAYLOAD_TOO_LARGE" | "RATE_LIMITED" | "AUTH_UNAVAILABLE" | "VERIFICATION_CONFLICT" | "VERIFICATION_UNAVAILABLE" | "CAPABILITY_DENIED" | "RESOURCE_NOT_FOUND" | "STALE_CONFIGURATION" | "RULE_EXISTS" | "REVIEW_REQUIRED" | "WALLET_HAS_FUNDS" | "BUDGET_EXCEEDED" | "RECIPIENT_INVALID" | "CONFIGURATION_UNAVAILABLE";
             requestId: string;
             /** Format: uuid */
             resourceId?: string;
@@ -3617,6 +3713,778 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SplitRule"];
+                };
+            };
+            /** @description Malformed request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The BFF or customer credential is missing or invalid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The required capability is unavailable */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The requested resource is unavailable in this account */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflicting instruction, stale revision, or invalidated review */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Request body exceeds the limit */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description JSON content is required */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Invalid fields, recipient, or active budget */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Too many attempts */
+            429: {
+                headers: {
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Destination or rule service temporarily unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    listSplitExecutions: {
+        parameters: {
+            query?: {
+                after?: string;
+                limit?: number;
+                ruleId?: string;
+                walletId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Completed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            allocatedMinor: string;
+                            remainderMinor: string;
+                            /** Format: uuid */
+                            id: string;
+                            source: {
+                                /** Format: uuid */
+                                receiptId: string;
+                                amountMinor: string;
+                                /** Format: date-time */
+                                paidAt: string;
+                                month: string;
+                            };
+                            /** Format: date-time */
+                            executedAt: string;
+                            /** @enum {string} */
+                            trigger: "manual" | "automatic";
+                            /** @enum {string} */
+                            status: "successful" | "partial" | "no_allocation";
+                            outcomes: {
+                                /** Format: uuid */
+                                ruleId: string;
+                                ruleName: string;
+                                /** Format: uuid */
+                                destinationId: string;
+                                destinationName: string;
+                                /** @enum {string} */
+                                destinationKind: "wallet" | "beneficiary";
+                                priority: number;
+                                requestedMinor: string;
+                                actualMinor: string;
+                                transactionId: string | null;
+                                reason: ("insufficient_funds" | "rounded_to_zero" | "beneficiary_unavailable") | null;
+                            }[];
+                        }[];
+                        nextCursor: string | null;
+                    };
+                };
+            };
+            /** @description The BFF or customer credential is missing or invalid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The required capability is unavailable */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The requested resource is unavailable in this account */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflicting instruction, stale revision, or invalidated review */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Invalid fields, recipient, or active budget */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Too many attempts */
+            429: {
+                headers: {
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Destination or rule service temporarily unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    readSplitExecution: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                executionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Completed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        allocatedMinor: string;
+                        remainderMinor: string;
+                        /** Format: uuid */
+                        id: string;
+                        source: {
+                            /** Format: uuid */
+                            receiptId: string;
+                            amountMinor: string;
+                            /** Format: date-time */
+                            paidAt: string;
+                            month: string;
+                        };
+                        /** Format: date-time */
+                        executedAt: string;
+                        /** @enum {string} */
+                        trigger: "manual" | "automatic";
+                        /** @enum {string} */
+                        status: "successful" | "partial" | "no_allocation";
+                        outcomes: {
+                            /** Format: uuid */
+                            ruleId: string;
+                            ruleName: string;
+                            /** Format: uuid */
+                            destinationId: string;
+                            destinationName: string;
+                            /** @enum {string} */
+                            destinationKind: "wallet" | "beneficiary";
+                            priority: number;
+                            requestedMinor: string;
+                            actualMinor: string;
+                            transactionId: string | null;
+                            reason: ("insufficient_funds" | "rounded_to_zero" | "beneficiary_unavailable") | null;
+                        }[];
+                    };
+                };
+            };
+            /** @description The BFF or customer credential is missing or invalid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The required capability is unavailable */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The requested resource is unavailable in this account */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflicting instruction, stale revision, or invalidated review */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Invalid fields, recipient, or active budget */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Too many attempts */
+            429: {
+                headers: {
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Destination or rule service temporarily unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    readSplitDashboard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Completed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        latest: {
+                            allocatedMinor: string;
+                            remainderMinor: string;
+                            /** Format: uuid */
+                            id: string;
+                            source: {
+                                /** Format: uuid */
+                                receiptId: string;
+                                amountMinor: string;
+                                /** Format: date-time */
+                                paidAt: string;
+                                month: string;
+                            };
+                            /** Format: date-time */
+                            executedAt: string;
+                            /** @enum {string} */
+                            trigger: "manual" | "automatic";
+                            /** @enum {string} */
+                            status: "successful" | "partial" | "no_allocation";
+                            outcomes: {
+                                /** Format: uuid */
+                                ruleId: string;
+                                ruleName: string;
+                                /** Format: uuid */
+                                destinationId: string;
+                                destinationName: string;
+                                /** @enum {string} */
+                                destinationKind: "wallet" | "beneficiary";
+                                priority: number;
+                                requestedMinor: string;
+                                actualMinor: string;
+                                transactionId: string | null;
+                                reason: ("insufficient_funds" | "rounded_to_zero" | "beneficiary_unavailable") | null;
+                            }[];
+                        } | null;
+                        months: {
+                            month: string;
+                            salaryReceivedMinor: string;
+                            walletAllocatedMinor: string;
+                        }[];
+                    };
+                };
+            };
+            /** @description The BFF or customer credential is missing or invalid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The required capability is unavailable */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The requested resource is unavailable in this account */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflicting instruction, stale revision, or invalidated review */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Invalid fields, recipient, or active budget */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Too many attempts */
+            429: {
+                headers: {
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Destination or rule service temporarily unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    listRunNowDeposits: {
+        parameters: {
+            query?: {
+                after?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Completed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: uuid */
+                            receiptId: string;
+                            amountMinor: string;
+                            /** Format: date-time */
+                            paidAt: string;
+                            month: string;
+                        }[];
+                        nextCursor: string | null;
+                    };
+                };
+            };
+            /** @description The BFF or customer credential is missing or invalid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The required capability is unavailable */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The requested resource is unavailable in this account */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflicting instruction, stale revision, or invalidated review */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Invalid fields, recipient, or active budget */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Too many attempts */
+            429: {
+                headers: {
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Destination or rule service temporarily unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    reviewRunNow: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    receiptId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Completed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        allocatedMinor: string;
+                        remainderMinor: string;
+                        source: {
+                            /** Format: uuid */
+                            receiptId: string;
+                            amountMinor: string;
+                            /** Format: date-time */
+                            paidAt: string;
+                            month: string;
+                        };
+                        reviewId: string | null;
+                        expiresAt: string | null;
+                        outcomes: {
+                            /** Format: uuid */
+                            ruleId: string;
+                            ruleName: string;
+                            /** Format: uuid */
+                            destinationId: string;
+                            destinationName: string;
+                            /** @enum {string} */
+                            destinationKind: "wallet" | "beneficiary";
+                            priority: number;
+                            requestedMinor: string;
+                            actualMinor: string;
+                            transactionId: string | null;
+                            reason: ("insufficient_funds" | "rounded_to_zero" | "beneficiary_unavailable") | null;
+                        }[];
+                    };
+                };
+            };
+            /** @description Malformed request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The BFF or customer credential is missing or invalid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The required capability is unavailable */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The requested resource is unavailable in this account */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflicting instruction, stale revision, or invalidated review */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Request body exceeds the limit */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description JSON content is required */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Invalid fields, recipient, or active budget */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Too many attempts */
+            429: {
+                headers: {
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Destination or rule service temporarily unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    confirmRunNow: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Trusted client IP from the authenticated BFF */
+                "X-PaySplit-Client-IP": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    receiptId: string;
+                    /** Format: uuid */
+                    reviewId: string;
+                    password: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Completed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        allocatedMinor: string;
+                        remainderMinor: string;
+                        /** Format: uuid */
+                        id: string;
+                        source: {
+                            /** Format: uuid */
+                            receiptId: string;
+                            amountMinor: string;
+                            /** Format: date-time */
+                            paidAt: string;
+                            month: string;
+                        };
+                        /** Format: date-time */
+                        executedAt: string;
+                        /** @enum {string} */
+                        trigger: "manual" | "automatic";
+                        /** @enum {string} */
+                        status: "successful" | "partial" | "no_allocation";
+                        outcomes: {
+                            /** Format: uuid */
+                            ruleId: string;
+                            ruleName: string;
+                            /** Format: uuid */
+                            destinationId: string;
+                            destinationName: string;
+                            /** @enum {string} */
+                            destinationKind: "wallet" | "beneficiary";
+                            priority: number;
+                            requestedMinor: string;
+                            actualMinor: string;
+                            transactionId: string | null;
+                            reason: ("insufficient_funds" | "rounded_to_zero" | "beneficiary_unavailable") | null;
+                        }[];
+                    };
                 };
             };
             /** @description Malformed request */

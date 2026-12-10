@@ -91,7 +91,6 @@
 :where(.balance) .metricFoot { justify-content: flex-start; gap: 4px 14px; }
 .actionLink, .activityLink { display: inline-flex; align-items: center; gap: 6px; min-height: 30px; color: #075e97; font-weight: 500; }
 .actionLink:where(:hover), .activityLink:where(:hover) { text-decoration: underline; }
-.percent { color: #227544; }
 .fundStatus { border-radius: 20px; padding: 4px 8px; background: #f6ebeb; color: #953531; font-size: 12px; }
 .fundStatus[data-awaiting="true"] { background: #fff1d6; color: #71490f; }
 .carouselControls { display: none; }
@@ -121,7 +120,6 @@
 }
 .plot::after { content: ""; position: absolute; inset: 50% 0 auto; border-top: 1px dashed #9da5ac; }
 .plot p { z-index: 1; padding: 6px 14px; border: 1px solid #dcecf7; border-radius: 20px; background: #f8fcff; color: #475467; font-size: 13px; }
-.axisZero { position: absolute; top: 50%; right: calc(100% + 10px); translate: 0 -50%; color: #555653; font-size: 12px; }
 .months { display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); margin-inline-start: 39px; text-align: center; color: #555653; font-size: 12px; }
 
 .partition, .activity, .wallets { min-width: 0; padding: 7px; border: 1px solid #e4e4e4; border-radius: 24px; background: #f7f7f7; }
@@ -222,3 +220,13 @@
   .months { grid-template-columns: repeat(5, minmax(0, 1fr)); margin-inline-start: 30px; }
   .months span:nth-child(2n) { display: none; }
 }
+
+
+.splitActions { order: 2; display: flex; justify-content: flex-end; width: calc(100% - 40px); max-width: 1400px; margin: 0 auto 12px; }
+.flowBars { grid-template-columns: repeat(9, minmax(0, 1fr)); align-content: stretch; place-items: stretch; padding: 0 10px; }
+.flowBars::after { display: none; }
+.barGroup { display: flex; align-items: flex-end; justify-content: center; gap: 3px; padding: 0 3px; }
+.barGroup span { width: 34%; max-width: 30px; border-radius: 5px 5px 0 0; background: #33a7f5; }
+.barGroup span + span { background: #171918; }
+.postedRing { border: 0; background: conic-gradient(#33a7f5 0 var(--allocation), #e5edf3 var(--allocation) 100%); }
+.postedRing div { background: #fff; }

@@ -8,6 +8,7 @@
     "./destinations": "./src/destinations.ts",
     "./split-rules": "./src/split-rules.ts",
     "./salary-account": "./src/salary-account.ts",
+    "./split-execution": "./src/split-execution.ts",
     "./api": "./src/generated/api.ts"
   },
   "scripts": {

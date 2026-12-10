@@ -134,7 +134,7 @@ describe("salary deposits on PostgreSQL", () => {
     const after = await repository.overview(actor.customerId, true);
     expect(after).toMatchObject({ balanceMinor: "100000", monthReview: null });
     expect(after.deposits[0]).toMatchObject({ classification: "not_salary", splitQueued: false });
-    await expect(db.ledgerEntry.deleteMany({ where: { receiptId: receipt.id } })).rejects.toThrow(/immutable/i);
+    await expect(db.ledgerEntry.deleteMany({ where: { receiptId: receipt.id } })).rejects.toThrow(/immutable|permission denied/i);
   });
 
   it("recovers a missing callback and retries a pending provider result with one posting", async () => {

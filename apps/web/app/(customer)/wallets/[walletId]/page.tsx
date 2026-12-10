@@ -48,8 +48,8 @@ export default async function WalletPage({ params }: { params: Promise<{ walletI
             <Link href={`/split-rules/new?destination=${wallet.id}`} className="text-link">Create split rule</Link>
           )}
         </section>
-        <WalletActivity />
-        <RemoveWalletForm wallet={wallet} />
+        <WalletActivity wallet={wallet} />
+        {wallet.balanceMinor === "0" && <RemoveWalletForm wallet={wallet} />}
       </div>
     </WalletScreen>
   );

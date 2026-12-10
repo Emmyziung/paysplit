@@ -1,3 +1,4 @@
+import { createSplitExecution } from "./modules/split-execution/split-execution.service.ts";
 import { PrismaPg } from "@prisma/adapter-pg";
 import * as Sentry from "@sentry/node";
 import pino from "pino";
@@ -66,6 +67,7 @@ const app = createApp(db, {
   auth,
   onboarding,
   splitRules: createSplitRulesService(db, onboarding),
+  splitExecution: auth ? createSplitExecution(db, eligibility, auth) : undefined,
   ruleReviews: auth ? createSplitRuleReviews(db, eligibility, auth) : undefined,
   destinations: createDestinationsService(destinations, { encryption, provider, limit }),
   bankChanges: auth && encryption && provider ? createBankChangesService(destinations, encryption, eligibility, auth) : undefined,

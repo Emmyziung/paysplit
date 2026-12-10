@@ -141,6 +141,8 @@ model Destination {
   recipients   RecipientRevision[]
   rules        SplitRule[]
   instructions SplitRuleRevision[]
+  splitOutcomes SplitOutcome[]
+  walletAllocationEntries WalletAllocationEntry[]
 
   @@unique([customerId, id])
   @@index([customerId, archivedAt, createdAt, id])
@@ -215,6 +217,8 @@ model SplitRuleRevision {
   basisPoints     Int?
   priority        Int
   createdAt       DateTime           @default(now()) @db.Timestamptz(3)
+
+  splitOutcomes SplitOutcome[]
 
   @@id([customerId, ruleId, number])
   @@schema("sandbox")
@@ -345,6 +349,7 @@ model LedgerJournal {
   currency   String        @db.VarChar(3)
   postedAt   DateTime      @default(now()) @db.Timestamptz(3)
   entries    LedgerEntry[]
+  splitExecutions SplitExecution[]
 
   @@unique([receiptId, customerId])
   @@unique([receiptId, customerId, currency])
@@ -371,6 +376,7 @@ model SalaryCycle {
   customer   Customer       @relation(fields: [customerId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   month      String         @db.VarChar(7)
   status     String
+  retryAt    DateTime?      @db.Timestamptz(3)
   receiptId  String?        @unique @db.Uuid
   receipt    SalaryReceipt? @relation(fields: [receiptId, customerId], references: [id, customerId], onDelete: Restrict, onUpdate: Restrict)
   createdAt  DateTime       @default(now()) @db.Timestamptz(3)
@@ -388,5 +394,68 @@ model SalaryScan {
   page        Int      @default(1)
   dueAt       DateTime @default(now()) @db.Timestamptz(3)
 
+  @@schema("sandbox")
+}
+
+model SplitExecution {
+  id             String   @id @db.Uuid
+  customerId     String   @db.Uuid
+  receiptId      String   @unique @db.Uuid
+  journal        LedgerJournal @relation(fields: [receiptId, customerId], references: [receiptId, customerId], onDelete: Restrict, onUpdate: Restrict)
+  month          String   @db.VarChar(7)
+  trigger        String   @db.VarChar(10)
+  status         String   @db.VarChar(16)
+  originalMinor  BigInt
+  allocatedMinor BigInt
+  executedAt     DateTime @db.Timestamptz(3)
+  claimedAt      DateTime? @db.Timestamptz(3)
+  outcomes       SplitOutcome[]
+
+  @@unique([id, customerId])
+  @@index([customerId, executedAt, id])
+  @@schema("sandbox")
+}
+
+model SplitOutcome {
+  id            String @id @db.Uuid
+  executionId   String @db.Uuid
+  customerId    String @db.Uuid
+  execution     SplitExecution @relation(fields: [executionId, customerId], references: [id, customerId], onDelete: Restrict, onUpdate: Restrict)
+  ruleId        String @db.Uuid
+  revision      Int
+  ruleName      String
+  destinationId String @db.Uuid
+  destinationName String
+  destinationKind String @db.VarChar(16)
+  priority      Int
+  position      Int
+  fixedMinor    BigInt?
+  basisPoints   Int?
+  requestedMinor BigInt
+  actualMinor   BigInt
+  reason        String? @db.VarChar(32)
+  entries       WalletAllocationEntry[]
+  rule          SplitRuleRevision @relation(fields: [customerId, ruleId, revision], references: [customerId, ruleId, number], onDelete: Restrict, onUpdate: Restrict)
+  destination   Destination @relation(fields: [customerId, destinationId], references: [customerId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([executionId, position])
+  @@unique([id, customerId])
+  @@schema("sandbox")
+}
+
+model WalletAllocationEntry {
+  outcomeId      String @db.Uuid
+  customerId     String @db.Uuid
+  destinationId  String? @db.Uuid
+  outcome        SplitOutcome @relation(fields: [outcomeId, customerId], references: [id, customerId], onDelete: Restrict, onUpdate: Restrict)
+  destination    Destination? @relation(fields: [customerId, destinationId], references: [customerId, id], onDelete: Restrict, onUpdate: Restrict)
+  account        String @db.VarChar(20)
+  side           String @db.VarChar(6)
+  currency       String @db.VarChar(3)
+  amountMinor    BigInt
+  postedAt       DateTime @db.Timestamptz(3)
+
+  @@id([outcomeId, account])
+  @@index([customerId, account, destinationId])
   @@schema("sandbox")
 }

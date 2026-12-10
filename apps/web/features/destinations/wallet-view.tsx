@@ -73,11 +73,14 @@ export function WalletCard({ wallet }: { wallet: Wallet }) {
   );
 }
 
-export function WalletActivity() {
+export function WalletActivity({ wallet }: { wallet?: Wallet }) {
   return (
     <section className="rounded-2xl bg-white p-5" aria-label="Wallet activity">
-      <h2 className="font-medium">Recent activity</h2>
-      <p className="mt-3 text-sm text-muted-foreground">No Wallet activity yet.</p>
+      <h2 className="mb-2 font-medium">Wallet activity</h2>
+      {wallet?.balanceMinor === "0" && <p className="mb-2 text-sm text-muted-foreground">No Wallet activity yet.</p>}
+      <Link href={wallet ? `/split-rules/history?walletId=${wallet.id}` : "/split-rules/history"} className="text-link">
+        {wallet ? "View Wallet split history" : "View split history"}
+      </Link>
     </section>
   );
 }

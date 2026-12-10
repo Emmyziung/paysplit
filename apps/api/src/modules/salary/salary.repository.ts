@@ -10,6 +10,7 @@ import { configurationWrite, type ConfigurationActor } from "../destinations/des
 import type { recipientEncryption } from "../destinations/recipient-encryption.ts";
 import { awaitedPayday, paymentMonth, priorMonthCutoff, salaryForecast, shiftMonth, type PaydaySetting } from "./salary-calendar.ts";
 
+import { salaryBalance } from "../split-execution/ledger-balances.ts";
 import { salaryDecision, type PayerMatcher, type SalaryPayer } from "./salary-payer.ts";
 
 export const salaryEncryptionScope = "salary:test-bank";
@@ -45,7 +46,7 @@ async function assignMonth(
   await tx.salaryReceipt.update({ where: { id: receipt.id }, data: { selectedMonth: month, reviewedAt: now } });
   if (open) {
     await tx.salaryCycle.createMany({
-      data: { customerId: receipt.customerId, month, receiptId: receipt.id, status: "queued" }, skipDuplicates: true,
+      data: { customerId: receipt.customerId, month, receiptId: receipt.id, status: "queued", createdAt: now }, skipDuplicates: true,
     });
   }
 }
@@ -113,12 +114,12 @@ export function salaryRepository(
   }
 
   function depositView(
-    receipt: SalaryReceipt & { cycle?: { receiptId: string | null } | null }, reason: ReturnType<typeof reviewReason>, choices: string[],
+    receipt: SalaryReceipt & { cycle?: { receiptId: string | null; status: string } | null }, reason: ReturnType<typeof reviewReason>, choices: string[],
   ) {
     return salaryDeposit.parse({
       id: receipt.id, reference: receipt.reference, amountMinor: String(receipt.amountMinor), paidAt: receipt.paidAt.toISOString(),
       classification: receipt.classification, reviewReason: reason, selectedMonth: receipt.selectedMonth,
-      splitQueued: Boolean(receipt.cycle), monthChoices: choices,
+      splitQueued: receipt.cycle?.status === "queued", monthChoices: choices,
     });
   }
 
@@ -139,13 +140,10 @@ export function salaryRepository(
           throw new AuthError("RESOURCE_NOT_FOUND");
         }
         const receipts = await tx.salaryReceipt.findMany({
-          where: { customerId }, include: { cycle: { select: { receiptId: true } } }, take: pageSize + 1,
+          where: { customerId }, include: { cycle: { select: { receiptId: true, status: true } } }, take: pageSize + 1,
           orderBy: [{ paidAt: "desc" }, { id: "desc" }], ...(after ? { cursor: { id: after }, skip: 1 } : {}),
         });
-        const [balance] = await tx.$queryRaw<{ amount: string }[]>`
-          SELECT coalesce(sum(CASE side WHEN 'credit' THEN "amountMinor" ELSE -"amountMinor" END), 0)::text AS amount
-          FROM "sandbox"."LedgerEntry" WHERE "customerId" = ${customerId}::uuid AND "account" = 'salary_liability'
-        `;
+        const balance = await salaryBalance(tx, customerId);
         const day = preferences?.expectedDay ?? null;
         const forecast = salaryForecast(now, day, settled);
         const currentMonth = paymentMonth(now);
@@ -155,7 +153,7 @@ export function salaryRepository(
           ? (settled.has(currentMonth) ? null : currentDue)
           : (!settled.has(previousMonth) && priorMonthCutoff(currentMonth, day, now)
             ? awaitedPayday(previousMonth, history, account?.activatedAt ?? null, now) : null);
-        const viewDeposit = (receipt: SalaryReceipt & { cycle?: { receiptId: string | null } | null }) => depositView(
+        const viewDeposit = (receipt: SalaryReceipt & { cycle?: { receiptId: string | null; status: string } | null }) => depositView(
           receipt, reviewReason(receipt, preferences),
           monthChoices(receipt, hasPriorOption(receipt, settled, history, account?.activatedAt ?? null), now),
         );
@@ -169,7 +167,7 @@ export function salaryRepository(
           ...forecast,
           awaitingDate,
           savedPayerBankName: preferences?.payerBankName ?? null,
-          currency: "NGN", balanceMinor: balance?.amount ?? "0",
+          currency: "NGN", balanceMinor: balance,
           account: access.provisionSalaryAccount && account?.status === "active"
             ? { bankName: account.bankName, last4: account.accountLast4 } : null,
           noSplitMonth: cycles.filter((cycle) => cycle.status === "no_split").map((cycle) => cycle.month).sort().at(-1) ?? null,

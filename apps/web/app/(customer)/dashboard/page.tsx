@@ -1,12 +1,12 @@
-import type { SalaryAccountView } from "@paysplit/contracts/salary-account";
-import type { RuleBudget } from "@paysplit/contracts/split-rules";
+import type { executionDashboard, ExecutionResult } from "@paysplit/contracts/split-execution";
+import type { z } from "zod";
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { buttonVariants } from "../../../components/ui/button";
 import { AccountUnavailable, CustomerShell } from "../../../features/customer/customer-shell";
-import { decimalFromMinor, formatNaira } from "../../../features/destinations/money";
+import { formatNaira } from "../../../features/destinations/money";
 import type { Wallet } from "../../../features/destinations/wallet-view";
 import { verificationCopy } from "../../../features/onboarding/verification-status";
 import { BalanceValue } from "../../../features/salary-account/balance-value";
@@ -16,7 +16,8 @@ import { destinationsApi } from "../../../lib/server/destinations-api";
 import { onboardingApi } from "../../../lib/server/onboarding-api";
 import { requireCustomer } from "../../../lib/server/require-customer";
 import { salaryAccountApi } from "../../../lib/server/salary-account-api";
-import { splitRulesApi } from "../../../lib/server/split-rules-api";
+import { splitExecutionApi } from "../../../lib/server/split-execution-api";
+import { executionStatus } from "../../../features/split-execution/history";
 import styles from "./dashboard.module.css";
 import { SummaryCarousel } from "./summary-carousel";
 
@@ -55,15 +56,6 @@ async function walletSummary() {
   return { preview, balance: balance.toString(), targets, count };
 }
 
-function allocationValue(budget: RuleBudget | undefined, salary: SalaryAccountView | undefined) {
-  if (!budget) return "—";
-  const expected = salary?.preferences.expectedAmountMinor;
-  if (expected) return money((BigInt(budget.fixedMinor) + BigInt(expected) * BigInt(budget.basisPoints) / 10_000n).toString());
-  if (!budget.basisPoints) return money(budget.fixedMinor);
-  const percentage = decimalFromMinor(String(budget.basisPoints)).replace(/\.00$/, "");
-  return budget.fixedMinor === "0" ? `${percentage}%` : `${percentage}% + ${money(budget.fixedMinor)}`;
-}
-
 function Metric({ label, href, value, children }: { label: string; href: string; value: ReactNode; children: ReactNode }) {
   return (
     <li className={styles.metric}>
@@ -74,42 +66,62 @@ function Metric({ label, href, value, children }: { label: string; href: string;
   );
 }
 
-function CashFlow({ now }: { now: Date }) {
-  const local = new Intl.DateTimeFormat("en-NG", { timeZone, year: "numeric", month: "numeric" }).formatToParts(now);
-  const year = Number(local.find(({ type }) => type === "year")?.value);
-  const month = Number(local.find(({ type }) => type === "month")?.value);
-  const months = Array.from({ length: 9 }, (_, index) => cashflowMonth.format(new Date(Date.UTC(year, month - 9 + index, 1))));
+type CashFlowMonth = z.infer<typeof executionDashboard>["months"][number];
+
+function CashFlow({ months }: { months?: readonly CashFlowMonth[] }) {
+  const rows = months ?? [];
+  const max = rows.reduce((maximum, row) => [row.salaryReceivedMinor, row.walletAllocatedMinor]
+    .reduce((largest, amount) => BigInt(amount) > largest ? BigInt(amount) : largest, maximum), 0n);
+  const total = rows.reduce((amount, row) => amount + BigInt(row.walletAllocatedMinor), 0n);
+  const scale = (amount: string) => max > 0n ? Number(BigInt(amount) * 1000n / max) / 10 : 0;
+  const monthLabel = (month: string) => cashflowMonth.format(new Date(`${month}-01T00:00:00Z`));
   return (
     <section className={styles.flow} aria-labelledby="cash-flow-heading">
       <h2 id="cash-flow-heading">Salary Allocation &amp; Split Cash Flow</h2>
       <div className={styles.flowHeading}>
-        <p>{zero}</p>
-        <div className={styles.legend}><span>Wallets</span><span>Beneficiaries</span></div>
+        <div><p>{money(months ? total.toString() : undefined)}</p><span className="text-xs text-muted-foreground">Allocated to Wallets over nine months</span></div>
+        <div className={styles.legend}><span>Salary received</span><span>Wallet allocations</span></div>
       </div>
-      <div className={styles.plot}>
-        <span className={styles.axisZero} aria-hidden="true">₦0</span>
-        <p>No completed splits yet</p>
-      </div>
-      <div className={styles.months} aria-hidden="true">{months.map((label) => <span key={label}>{label}</span>)}</div>
+      {max > 0n ? (
+        <>
+          <div className={`${styles.plot} ${styles.flowBars}`} aria-hidden="true">
+            {rows.map((row) => <div key={row.month} className={styles.barGroup}>
+              <span style={{ height: `${scale(row.salaryReceivedMinor)}%` }} />
+              <span style={{ height: `${scale(row.walletAllocatedMinor)}%` }} />
+            </div>)}
+          </div>
+          <ul className="sr-only" aria-label="Cash flow by month">
+            {rows.map((row) => <li key={row.month}>{monthLabel(row.month)}. Salary received {money(row.salaryReceivedMinor)}. Wallet allocations {money(row.walletAllocatedMinor)}.</li>)}
+          </ul>
+        </>
+      ) : <div className={styles.plot}><p>{months ? "No salary or Wallet activity yet" : "Cash flow is temporarily unavailable"}</p></div>}
+      <div className={styles.months} aria-hidden="true">{rows.map(({ month }) => <span key={month}>{monthLabel(month)}</span>)}</div>
     </section>
   );
 }
 
-function SalaryPartition({ balance }: { balance?: string }) {
+function SalaryPartition({ balance, run }: { balance?: string; run?: ExecutionResult | null }) {
+  const allocation = run ? Number(BigInt(run.allocatedMinor) * 1000n / BigInt(run.source.amountMinor)) / 10 : 0;
+  const skipped = run?.outcomes.filter((outcome) => outcome.reason).length ?? 0;
   return (
     <section className={styles.partition} aria-labelledby="salary-partition-heading">
       <header className={styles.panelHeading}>
         <h2 id="salary-partition-heading">Salary Partition</h2>
-        <Link href="/split-rules" className={styles.actionLink}>See rules <span className={styles.chevron} aria-hidden="true" /></Link>
+        <Link href={run ? `/split-rules/history/${run.id}` : "/split-rules/history"} className={styles.actionLink}>
+          {run ? "View split" : "Split history"} <span className={styles.chevron} aria-hidden="true" />
+        </Link>
       </header>
       <div className={styles.partitionCard}>
-        <div className={styles.ring}>
-          <div><span>Salary Remaining</span><strong>{money(balance)}</strong></div>
+        <div className={`${styles.ring} ${styles.postedRing}`} style={{ "--allocation": `${allocation}%` } as CSSProperties}>
+          <div><span>{run ? "Latest split remainder" : "Salary Remaining"}</span><strong>{money(run?.remainderMinor ?? balance)}</strong></div>
         </div>
         <div className={styles.partitions}>
-          <Link href="/wallets"><strong>{zero}</strong><span>Wallets</span><i className={styles.chevron} aria-hidden="true" /></Link>
+          <Link href="/wallets"><strong>{money(run?.allocatedMinor ?? "0")}</strong><span>Wallets</span><i className={styles.chevron} aria-hidden="true" /></Link>
           <Link href="/beneficiaries"><strong>{zero}</strong><span>Beneficiaries</span><i className={styles.chevron} aria-hidden="true" /></Link>
         </div>
+        {run && <p className="justify-self-start text-xs text-muted-foreground">
+          {executionStatus[run.status]}{skipped > 0 && ` · ${skipped} skipped ${skipped === 1 ? "rule" : "rules"}`}
+        </p>}
       </div>
     </section>
   );
@@ -141,13 +153,14 @@ function WalletPreview({ wallets }: { wallets: Wallet[] | undefined }) {
 export default async function DashboardPage() {
   const customer = await requireCustomer();
   if (!customer) return <AccountUnavailable path="/dashboard" />;
-  const [result, account, wallets, rules] = await Promise.all([
+  const [result, account, wallets, executions, eligible] = await Promise.all([
     onboardingApi.overview(), salaryAccountApi.overview(), walletSummary(),
-    splitRulesApi.list(new URLSearchParams({ status: "active", limit: "50" })),
+    splitExecutionApi.dashboard(), splitExecutionApi.receipts(undefined, "1"),
   ]);
   const profile = result.status === "ok" ? result.value : undefined;
   const salary = account.status === "ok" ? account.value : undefined;
-  const active = rules.status === "ok" ? rules.value : undefined;
+  const execution = executions.status === "ok" ? executions.value : undefined;
+  const latestRun = execution?.latest;
   const now = new Date();
   const localHour = Number(hour.format(now));
   const greeting = localHour < 12 ? "Good Morning" : localHour < 18 ? "Good Afternoon" : "Good Evening";
@@ -196,11 +209,9 @@ export default async function DashboardPage() {
               <Link href="/salary-account" className={styles.actionLink}>View Account Details</Link>
             </div>
           </li>
-          <Metric label={metricLabels[1]} href="/split-rules" value={allocationValue(active?.activeBudget, salary)}>
-            <span>{active ? active.items.length ? `${active.items.length}${active.nextCursor ? "+" : ""} active ${active.items.length === 1 ? "rule" : "rules"}` : "No set rule" : "Unavailable"}</span>
-            {active?.activeBudget.basisPoints ? <span className={styles.percent}>
-              {decimalFromMinor(String(active.activeBudget.basisPoints)).replace(/\.00$/, "")}% of salary
-            </span> : null}
+          <Metric label={metricLabels[1]} href="/split-rules/history" value={money(execution ? latestRun?.allocatedMinor ?? "0" : undefined)}>
+            <span>{latestRun ? "Latest split" : execution ? "No split yet" : "Unavailable"}</span>
+            {latestRun && <span>{executionStatus[latestRun.status]}</span>}
           </Metric>
           <Metric label={metricLabels[2]} href="/wallets" value={money(wallets?.balance)}>
             <span>{wallets ? `${wallets.count} active ${wallets.count === 1 ? "wallet" : "wallets"}` : "Unavailable"}</span>
@@ -214,14 +225,22 @@ export default async function DashboardPage() {
           </Metric>
         </SummaryCarousel>
 
+        {eligible.status === "ok" && eligible.value.items.length > 0 && (
+          <div className={styles.splitActions}>
+            <Link href="/split-rules/run-now?from=dashboard" className={buttonVariants()}>Run Now</Link>
+          </div>
+        )}
         <div className={styles.panels}>
           <div className={styles.charts}>
-            <CashFlow now={now} />
-            <SalaryPartition balance={salary?.balanceMinor} />
+            <CashFlow months={execution?.months} />
+            <SalaryPartition balance={salary?.balanceMinor} run={latestRun} />
           </div>
           <div className={styles.desktopDetails}>
             <section className={styles.activity} aria-labelledby="activity-heading">
               <header className={styles.panelHeading}><h2 id="activity-heading">Recent Activity &amp; Splits</h2></header>
+              {latestRun && <Link href={`/split-rules/history/${latestRun.id}`} className="mb-2 block rounded-xl bg-[#edf8ff] p-3 text-sm text-link">
+                {latestRun.trigger === "automatic" ? "Automatic split" : "Run Now"} · {money(latestRun.allocatedMinor)} to Wallets
+              </Link>}
               <DepositActivity mode="recent" deposits={salary?.deposits.slice(0, 3) ?? []} unavailable={!salary} />
               {latest && <Link href="/salary-account#confirmed-deposits" className={styles.activityLink}>View Confirmed Deposits <span aria-hidden="true">→</span></Link>}
             </section>

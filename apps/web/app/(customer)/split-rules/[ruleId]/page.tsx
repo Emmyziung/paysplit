@@ -37,6 +37,7 @@ export default async function SplitRulePage({ params }: { params: Promise<{ rule
           <Link href="/onboarding" className="text-link">Check verification</Link>
         </p>}
       </section>
+      <Link href={`/split-rules/history?ruleId=${rule.id}`} className="inline-flex min-h-11 items-center text-link">View rule history</Link>
       <SplitRuleControls key={rule.revision} rule={rule} />
       </div>
     </WalletScreen>

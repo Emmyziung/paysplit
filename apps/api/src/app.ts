@@ -11,6 +11,8 @@ import { createDestinationsRouter } from "./modules/destinations/destinations.ro
 import type { DestinationsService } from "./modules/destinations/destinations.service.ts";
 import { createOnboardingRouter } from "./modules/onboarding/onboarding.routes.ts";
 import type { OnboardingService } from "./modules/onboarding/onboarding.service.ts";
+import { createSplitExecutionRouter } from "./modules/split-execution/split-execution.routes.ts";
+import type { createSplitExecution } from "./modules/split-execution/split-execution.service.ts";
 import type { SplitRuleReviews } from "./modules/split-rules/split-rule-reviews.service.ts";
 import { createSplitRulesRouter, type SplitRulesService } from "./modules/split-rules/split-rules.routes.ts";
 import type { salaryProvisioning } from "./modules/salary/salary-account.service.ts";
@@ -38,6 +40,7 @@ type AppOptions = {
   bankChanges?: BankChangesService;
   splitRules?: SplitRulesService;
   ruleReviews?: SplitRuleReviews;
+  splitExecution?: ReturnType<typeof createSplitExecution>;
   onboardingLimit?: AuthRateLimit;
   reportAuthError?: (requestId: string) => void;
   bffToken?: string;
@@ -77,6 +80,7 @@ export function createApp(db: Pick<PrismaClient, "check" | "providerEvent">, opt
   if (options.splitRules) app.use(createSplitRulesRouter(options.splitRules, options.auth, options.bffToken, options.ruleReviews));
   if (options.destinations) app.use(createDestinationsRouter(options.destinations, options.auth, options.bffToken, options.bankChanges));
 
+  if (options.splitExecution) app.use(createSplitExecutionRouter(options.splitExecution, options.auth, options.bffToken));
   if (options.salary) app.use(createSalaryRouter(options.salary, Boolean(options.salaryProvisioning), options.auth, options.bffToken));
 
   const callbackBody = express.raw({ type: "application/json", limit: "64kb", inflate: false });
@@ -134,7 +138,8 @@ export function createApp(db: Pick<PrismaClient, "check" | "providerEvent">, opt
     const onboarding = options.onboarding ? { verificationChecks: await options.onboarding.recover() } : {};
     const salaryAccounts = await options.salaryProvisioning?.();
     const salaryDeposits = await options.salaryDeposits?.recover();
-    res.json({ completed: result.count, instanceStartedAt, ...onboarding, salaryAccounts, salaryDeposits });
+    const splitExecutions = await options.splitExecution?.recover();
+    res.json({ completed: result.count, instanceStartedAt, ...onboarding, salaryAccounts, salaryDeposits, splitExecutions });
   });
 
   const onError: ErrorRequestHandler = (error: unknown, _req, res, _next) => {

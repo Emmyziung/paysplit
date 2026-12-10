@@ -20,6 +20,7 @@ const definitions = {
   STALE_CONFIGURATION: [409, "This configuration changed. Refresh and review it again."],
   RULE_EXISTS: [409, "This destination already has a rule"],
   REVIEW_REQUIRED: [409, "Review the current details before confirming"],
+  WALLET_HAS_FUNDS: [409, "A Wallet with funds cannot be removed"],
   BUDGET_EXCEEDED: [422, "The active allocations exceed the allowed salary budget"],
   RECIPIENT_INVALID: [422, "Check the account number and selected bank"],
   CONFIGURATION_UNAVAILABLE: [503, "This service is temporarily unavailable. Try again shortly."],

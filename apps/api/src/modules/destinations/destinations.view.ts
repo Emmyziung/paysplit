@@ -15,7 +15,7 @@ export function recipientSummary(customerId: string, recipient: SealedRecipient,
   };
 }
 
-export function toDestinationView(row: DestinationRow, encryption?: RecipientEncryption): DestinationView {
+export function toDestinationView(row: DestinationRow, encryption?: RecipientEncryption, balanceMinor = "0"): DestinationView {
   const rule = row.rules[0];
   const common = {
     id: row.id, revision: row.revision, name: row.name, currency: row.currency, category: row.category,
@@ -24,7 +24,7 @@ export function toDestinationView(row: DestinationRow, encryption?: RecipientEnc
   };
   if (row.kind === "wallet") {
     return destinationView.parse({
-      ...common, kind: row.kind, description: row.description, targetMinor: row.targetMinor?.toString() ?? null, balanceMinor: "0",
+      ...common, kind: row.kind, description: row.description, targetMinor: row.targetMinor?.toString() ?? null, balanceMinor,
     });
   }
   const recipient = row.recipients[0];

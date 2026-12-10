@@ -19,6 +19,12 @@ import {
   salaryPreferences,
 } from "../src/salary-account.ts";
 
+import { listPage } from "../src/destinations.ts";
+import {
+  executionDashboard, executionHistory, executionParams, executionPaths, executionQuery, executionReceipts,
+  executionResult, executionReview, runNowConfirmation, runNowInput,
+} from "../src/split-execution.ts";
+
 const security = [{ bff: [] }];
 const sessionSecurity = [{ bff: [], customerSession: [] }];
 const empty = { description: "Completed" };
@@ -74,8 +80,8 @@ function post(operationId: string, schema: ZodType, status: number, result: type
 function configurationOperation(
   operationId: string,
   { result, path, query, body, status = 200, throttled = false }: {
-    result?: ZodType; path?: typeof destinationParams | typeof splitRuleParams | typeof salaryDepositParams;
-    query?: typeof destinationQuery | typeof splitRuleQuery;
+    result?: ZodType; path?: typeof destinationParams | typeof splitRuleParams | typeof salaryDepositParams | typeof executionParams;
+    query?: typeof destinationQuery | typeof splitRuleQuery | typeof listPage | typeof executionQuery;
     body?: ZodType; status?: number; throttled?: boolean;
   },
 ) {
@@ -177,6 +183,12 @@ export const document = createDocument({
     [splitRulePaths.confirm]: {
       post: configurationOperation("confirmSplitRule", { result: rule, path: splitRuleParams, body: confirmReview, throttled: true }),
     },
+    [executionPaths.history]: { get: configurationOperation("listSplitExecutions", { result: executionHistory, query: executionQuery }) },
+    [executionPaths.detail]: { get: configurationOperation("readSplitExecution", { result: executionResult, path: executionParams }) },
+    [executionPaths.dashboard]: { get: configurationOperation("readSplitDashboard", { result: executionDashboard }) },
+    [executionPaths.receipts]: { get: configurationOperation("listRunNowDeposits", { result: executionReceipts, query: listPage }) },
+    [executionPaths.review]: { post: configurationOperation("reviewRunNow", { result: executionReview, body: runNowInput }) },
+    [executionPaths.confirm]: { post: configurationOperation("confirmRunNow", { result: executionResult, body: runNowConfirmation, throttled: true }) },
     [salaryPaths.overview]: {
       get: configurationOperation("readSalaryAccount", { result: salary, query: salaryOverviewQuery }),
     },

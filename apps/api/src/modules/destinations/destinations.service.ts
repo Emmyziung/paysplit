@@ -10,6 +10,7 @@ import {
 import { toDestinationView } from "./destinations.view.ts";
 import { consumeLookup, createRecipientLookups, ownedLookup, type RecipientEncryption } from "./recipient-lookups.ts";
 import type { RecipientProvider } from "../../infrastructure/payments/paystack-recipients.ts";
+import { walletBalances } from "../split-execution/ledger-balances.ts";
 import type { AuthRateLimit } from "../auth/rate-limit.ts";
 
 function walletData(input: Extract<CreateDestination | EditDestination, { kind: "wallet" }>) {
@@ -27,11 +28,15 @@ export function createDestinationsService(
     ...createRecipientLookups({ repository, provider, encryption, limit }),
     async list(actor: ConfigurationActor, query: z.infer<typeof destinationQuery>) {
       const rows = await repository.list(actor, query);
-      const items = rows.slice(0, query.limit).map((row) => toDestinationView(row, encryption));
+      const page = rows.slice(0, query.limit);
+      const balances = await walletBalances(repository.db, actor.customerId, page.filter((row) => row.kind === "wallet").map((row) => row.id));
+      const items = page.map((row) => toDestinationView(row, encryption, balances.get(row.id)));
       return { items, nextCursor: rows.length > query.limit ? items.at(-1)?.id ?? null : null };
     },
     async read(actor: ConfigurationActor, id: string) {
-      return toDestinationView(await repository.read(actor, id), encryption);
+      const row = await repository.read(actor, id);
+      const balances = await walletBalances(repository.db, actor.customerId, row.kind === "wallet" ? [row.id] : []);
+      return toDestinationView(row, encryption, balances.get(row.id));
     },
     create(actor: ConfigurationActor, input: CreateDestination) {
       return repository.write(actor, async (tx, now) => {
@@ -68,7 +73,8 @@ export function createDestinationsService(
           data: { ...fields, revision: { increment: 1 } }, include: destinationRelations,
         });
         await auditConfiguration(tx, actor, row, `${input.kind}.edited`);
-        return toDestinationView(row, encryption);
+        const balances = await walletBalances(tx, actor.customerId, row.kind === "wallet" ? [row.id] : []);
+        return toDestinationView(row, encryption, balances.get(row.id));
       });
     },
     archive(actor: ConfigurationActor, id: string, input: z.infer<typeof archiveDestination>) {
@@ -78,7 +84,9 @@ export function createDestinationsService(
         if (prior.revision !== input.revision || rule?.id !== input.linkedRule?.id.toLowerCase() ||
             rule?.revision !== input.linkedRule?.revision) throw new AuthError("STALE_CONFIGURATION");
 
-        // These Wallets are configuration-only until the ledger module supplies the funds and pending-activity guard.
+        if (prior.kind === "wallet" && BigInt((await walletBalances(tx, actor.customerId, [prior.id])).get(prior.id) ?? "0") > 0n) {
+          throw new AuthError("WALLET_HAS_FUNDS");
+        }
         if (rule) {
           const archived = await tx.splitRule.update({
             where: { customerId_id: { customerId: actor.customerId, id: rule.id } },

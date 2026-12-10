@@ -23,6 +23,7 @@ export async function lockedEligibility(
   return {
     ...view.capabilities,
     credentialVersion: customer.credentialVersion,
+    checking: view.verification.checking,
     stamp: [view.profile.country, attempt?.id, attempt?.revision, view.verification.status,
       view.verification.checking, view.capabilities.activateRules].join("/"),
   };

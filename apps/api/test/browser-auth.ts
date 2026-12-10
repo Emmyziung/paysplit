@@ -20,6 +20,7 @@ import { paymentMonth, shiftMonth } from "../src/modules/salary/salary-calendar.
 import { salaryEncryptionScope, salaryRepository } from "../src/modules/salary/salary.repository.ts";
 import { createSplitRuleReviews } from "../src/modules/split-rules/split-rule-reviews.service.ts";
 import { createSplitRulesService } from "../src/modules/split-rules/split-rules.service.ts";
+import { createSplitExecution } from "../src/modules/split-execution/split-execution.service.ts";
 import { fixtureRecipients } from "./configuration-fixture.ts";
 import { verificationFixture } from "./verification-fixture.ts";
 
@@ -113,6 +114,7 @@ if (!encryption || !matcher) throw Error("Missing fixture encryption");
 const salary = salaryRepository(db, eligibility, encryption, matcher, demoBankPayer);
 const app = createApp(db, {
   bffToken: BFF_TOKEN, auth, onboarding,
+  splitExecution: createSplitExecution(db, eligibility, auth),
   salary,
   salaryProvisioning: async () => ({ activated: 0, failed: 0 }),
   destinations: createDestinationsService(destinations, { encryption, limit, provider: fixtureRecipients }),
