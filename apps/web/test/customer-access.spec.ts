@@ -136,11 +136,16 @@ test("shows live password requirements and toggles the password by touch at both
       await expect(checklist.locator('[data-status="unmet"]')).toHaveCount(4);
       await input.fill(password);
       await expect(checklist.locator('[data-status="met"]')).toHaveCount(5);
-      await page.getByRole("button", { name: "Show password", exact: true }).tap();
+      const show = page.getByRole("button", { name: "Show password", exact: true });
+      await expect(show.locator("img")).toHaveAttribute("src", "/brand/eye-off.svg");
+      await show.tap();
       await expect(input).toHaveAttribute("type", "text");
       await expect(input).toHaveValue(password);
-      await page.getByRole("button", { name: "Hide password", exact: true }).tap();
+      const hide = page.getByRole("button", { name: "Hide password", exact: true });
+      await expect(hide.locator("img")).toHaveAttribute("src", "/brand/show-password.svg");
+      await hide.tap();
       await expect(input).toHaveAttribute("type", "password");
+      await expect(show.locator("img")).toHaveAttribute("src", "/brand/eye-off.svg");
     } finally {
       await page.context().close();
     }

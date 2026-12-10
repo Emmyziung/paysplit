@@ -1,5 +1,6 @@
 import { resourceId } from "@paysplit/contracts/destinations";
 import type { Metadata } from "next";
+import Image from "next/image";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Input } from "../../../components/ui/input";
@@ -8,11 +9,11 @@ import { ChangePasswordForm } from "../../../features/auth/change-password-form"
 import { CustomerDialog } from "../../../features/customer/customer-dialog";
 import { AccountUnavailable, CustomerShell } from "../../../features/customer/customer-shell";
 import { PhoneForm } from "../../../features/onboarding/phone-form";
-import { AccountDetailsControls } from "../../../features/salary-account/account-details-controls";
+import { AccountCopyControls } from "../../../features/salary-account/account-details-controls";
 import { DepositActivity } from "../../../features/salary-account/deposit-activity";
 import { DeleteEmployerForm, RetrySalaryAccount } from "../../../features/salary-account/salary-forms";
 import { SalaryIncomeForm } from "../../../features/salary-account/salary-income-form";
-import { formatSalaryMonth, SalaryForecast } from "../../../features/salary-account/salary-summary";
+import { formatSalaryDate, formatSalaryMonth } from "../../../features/salary-account/salary-summary";
 import { onboardingApi } from "../../../lib/server/onboarding-api";
 import { requireCustomer } from "../../../lib/server/require-customer";
 import { salaryAccountApi } from "../../../lib/server/salary-account-api";
@@ -68,6 +69,7 @@ export default async function SalaryAccountPage({ searchParams }: {
             <div className={styles.identityName}>
               <span className={styles.avatar} aria-hidden="true" />
               <h2>{name}</h2>
+              <AccountCopyControls accountId={customer.id} />
             </div>
             <dl className={styles.identityDetails}>
               <div><dt>Account ID</dt><dd>{customer.id}</dd></div>
@@ -79,16 +81,18 @@ export default async function SalaryAccountPage({ searchParams }: {
           </section>
           <div className={styles.group}>
             <section id="account-details" aria-labelledby="account-details-heading">
-              <h2 id="account-details-heading">Account Details</h2>
+              <div className={styles.accountDetailsHeading}>
+                <h2 id="account-details-heading">Account Details</h2>
+                {details?.status === "ok" && <AccountCopyControls details={details.value} />}
+              </div>
               <div className={styles.card}>
-                {details?.status === "ok" ? <>
+                {details?.status === "ok" ? (
                   <dl className={styles.bankDetails}>
                     <div><dt>Account Number</dt><dd className={styles.accountNumber}>{details.value.accountNumber}</dd></div>
                     <div><dt>Account Name</dt><dd>{details.value.accountName}</dd></div>
                     <div><dt>Bank Name</dt><dd>{details.value.bankName}</dd></div>
                   </dl>
-                  <AccountDetailsControls {...details.value} />
-                </> : <div className="grid gap-3 text-sm">
+                ) : <div className="grid gap-3 text-sm">
                   {view.status === "restricted" && (profile.value.verification.completed
                     ? <p>Salary account access is currently unavailable.</p>
                     : <p>Complete verification to set up your salary account. <Link href="/onboarding" className="text-link underline">Complete onboarding</Link></p>)}
@@ -129,13 +133,20 @@ export default async function SalaryAccountPage({ searchParams }: {
             <h2 id="salary-income-heading">Salary Income Source</h2>
             <div className={styles.card}>
               <SalaryIncomeForm preferences={view.preferences} hasEmployer={hasEmployer} />
-              {(view.nextExpectedDate || view.awaitingDate) && <div className={styles.forecast}><SalaryForecast view={view} /></div>}
+              {view.awaitingDate && <p className="mt-3 text-sm text-muted-foreground">
+                Awaiting salary expected on <time dateTime={view.awaitingDate}>{formatSalaryDate(view.awaitingDate)}</time>.
+              </p>}
               {view.noSplitMonth && <p className="mt-3 text-sm text-muted-foreground">No split for {formatSalaryMonth(view.noSplitMonth)}.</p>}
             </div>
           </section>
           <section aria-labelledby="notifications-heading">
             <h2 id="notifications-heading">Notifications</h2>
-            <div className={styles.notifications} />
+            <div className={styles.notifications}>
+              <span className={styles.notificationIcon} aria-hidden="true">
+                <Image src="/brand/envelope.svg" width={24} height={24} alt="" />
+              </span>
+              <p>No notifications yet</p>
+            </div>
           </section>
           <section aria-labelledby="security-heading">
             <h2 id="security-heading">Security</h2>

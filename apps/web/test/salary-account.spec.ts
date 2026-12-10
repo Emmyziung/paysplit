@@ -29,12 +29,17 @@ test("a funded customer uses profile settings and resolves mandatory salary revi
   await expect(page.getByLabel("Email address")).toHaveAttribute("readonly", "");
   await expect(page.getByRole("button", { name: "Save", exact: true })).toBeDisabled();
   await page.getByLabel("Employer", { exact: true }).fill("Example Employer");
-  await page.getByLabel("Expected payday", { exact: false }).selectOption("26");
+  const payday = page.getByLabel("Expected payday", { exact: false });
+  await payday.selectOption("26");
+  await expect(payday.locator("option:checked")).toHaveText("26th of each month");
   await page.getByLabel("Monthly Salary Amount").fill("1000");
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByRole("button", { name: "✓ Saved", exact: true })).toBeDisabled();
   await page.reload();
   await expect(page.getByLabel("Employer", { exact: true })).toHaveValue("Example Employer");
+  await expect(payday.locator("option:checked")).toHaveText("26th of each month");
+  await expect(page.getByText(/Next expected salary/)).toHaveCount(0);
+  await expect(page.getByText("No notifications yet", { exact: true })).toBeVisible();
 
   const funded = await request.post(`http://127.0.0.1:4911/fixture/salary-deposit/${encodeURIComponent(email)}`);
   expect(funded.status()).toBe(204);
@@ -55,6 +60,12 @@ test("a funded customer uses profile settings and resolves mandatory salary revi
   await expect(page.getByText("Split queued", { exact: true })).toBeVisible();
   await expect(page.getByText(/No split for/)).toBeVisible();
   await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  const displayedId = await page.getByText("Account ID", { exact: true }).locator("xpath=following-sibling::dd").textContent();
+  const copyId = page.getByRole("button", { name: "Copy account ID" });
+  await copyId.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByText("Account ID copied.", { exact: true })).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(displayedId);
   const copy = page.getByRole("button", { name: "Copy account details" });
   await copy.focus();
   await page.keyboard.press("Enter");
@@ -67,7 +78,7 @@ test("a funded customer uses profile settings and resolves mandatory salary revi
     Object.defineProperty(navigator.clipboard, "writeText", { configurable: true, value: async () => { throw Error("disabled"); } });
   });
   await copy.click();
-  await expect(page.getByText(/select the account details above/i)).toBeVisible();
+  await expect(page.getByText(/select the account details to copy/i)).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
   expect(await accessibilityViolations(page)).toEqual([]);
 
@@ -104,6 +115,15 @@ test("a funded customer uses profile settings and resolves mandatory salary revi
   await expect(page.getByRole("heading", { name: "Profile & Settings" })).toBeVisible();
 
   await page.goto("/dashboard");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveCSS("white-space", "nowrap");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveCSS("font-weight", "400");
+  const hideBalance = page.getByRole("button", { name: "Hide salary balance" });
+  await expect(hideBalance.locator("img")).toHaveAttribute("src", "/brand/show-password.svg");
+  await hideBalance.click();
+  const showBalance = page.getByRole("button", { name: "Show salary balance" });
+  await expect(showBalance.locator("img")).toHaveAttribute("src", "/brand/eye-off.svg");
+  await showBalance.click();
+  await expect(hideBalance.locator("img")).toHaveAttribute("src", "/brand/show-password.svg");
   const partition = page.getByRole("heading", { name: "Salary Partition" });
   const cashFlow = page.getByRole("heading", { name: "Salary Allocation & Split Cash Flow" });
   await expect(partition).toBeVisible();
@@ -115,6 +135,10 @@ test("a funded customer uses profile settings and resolves mandatory salary revi
   await expect(page.getByRole("button", { name: "Expected Next Split Run" })).toHaveAttribute("aria-current", "true");
   await page.setViewportSize({ width: 1440, height: 1200 });
   await expect(page.getByRole("heading", { name: "Recent Activity & Splits" })).toBeVisible();
+  for (const label of ["Split Allocation", "Total in Wallets", "Expected Next Split Run"]) {
+    const card = page.getByRole("listitem").filter({ has: page.getByRole("heading", { name: label, exact: true }) });
+    await expect(card.locator("p")).toHaveCSS("font-weight", "500");
+  }
   const [desktopPartition, desktopCashFlow] = await Promise.all([partition.boundingBox(), cashFlow.boundingBox()]);
   expect(desktopCashFlow?.x ?? Infinity).toBeLessThan(desktopPartition?.x ?? -Infinity);
   await page.getByRole("link", { name: "View Account Details" }).click();

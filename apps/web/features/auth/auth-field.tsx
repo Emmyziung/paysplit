@@ -43,7 +43,7 @@ export function AuthField({ field, errors, attempted }: { field: Field; errors?:
           <button type="button" aria-controls={id} aria-label={visible ? `Hide ${field.label.toLowerCase()}` : `Show ${field.label.toLowerCase()}`}
             onClick={() => setVisible((current) => !current)} aria-pressed={visible}
             className="absolute top-1/2 right-1 z-10 grid size-11 -translate-y-1/2 touch-manipulation place-items-center rounded-lg focus-visible:outline-2 focus-visible:outline-ring">
-            <Image className="pointer-events-none" src="/brand/show-password.svg" alt="" width={24} height={24} />
+            <Image className="pointer-events-none" src={visible ? "/brand/show-password.svg" : "/brand/eye-off.svg"} alt="" width={24} height={24} />
           </button>
         )}
       </div>

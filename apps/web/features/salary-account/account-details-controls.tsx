@@ -1,22 +1,31 @@
 "use client";
 
+import Image from "next/image";
 import { useState } from "react";
-import { Button } from "../../components/ui/button";
 
-export function AccountDetailsControls({ accountName, accountNumber, bankName }: {
-  accountName: string; accountNumber: string; bankName: string;
+const buttonClass = "grid size-11 shrink-0 place-items-center rounded-lg hover:bg-[#e6f3fc] focus-visible:outline-2 focus-visible:outline-ring";
+
+export function AccountCopyControls({ accountId, details }: {
+  accountId: string; details?: never;
+} | {
+  accountId?: never;
+  details: { accountName: string; accountNumber: string; bankName: string };
 }) {
   const [message, setMessage] = useState("");
-  const text = [accountName, accountNumber, bankName].join("\n");
+  const text = details ? [details.accountName, details.accountNumber, details.bankName].join("\n") : accountId;
+  const copyLabel = details ? "Copy account details" : "Copy account ID";
+
   async function copy() {
     try {
       await navigator.clipboard.writeText(text);
-      setMessage("Account details copied.");
+      setMessage(details ? "Account details copied." : "Account ID copied.");
     } catch {
-      setMessage("Select the account details above to copy them.");
+      setMessage(details ? "Select the account details to copy them." : "Select the account ID to copy it.");
     }
   }
+
   async function share() {
+    setMessage("");
     if (!navigator.share) {
       await copy();
       return;
@@ -27,13 +36,20 @@ export function AccountDetailsControls({ accountName, accountNumber, bankName }:
       if (!(error instanceof DOMException && error.name === "AbortError")) await copy();
     }
   }
+
   return (
-    <div className="grid gap-2">
-      <div className="flex flex-wrap gap-2">
-        <Button type="button" variant="outline" onClick={copy}>Copy account details</Button>
-        <Button type="button" variant="outline" onClick={share}>Share account details</Button>
-      </div>
-      <p role="status" className="text-sm text-muted-foreground">{message}</p>
+    <div className="relative flex shrink-0">
+      <button type="button" className={buttonClass} aria-label={copyLabel} title={copyLabel} onClick={copy}>
+        <Image src="/brand/copy.svg" width={20} height={20} alt="" />
+      </button>
+      {details && (
+        <button type="button" className={buttonClass} aria-label="Share account details" title="Share account details" onClick={share}>
+          <Image src="/brand/share.svg" width={20} height={20} alt="" />
+        </button>
+      )}
+      <span role="status" className={message
+        ? "pointer-events-none absolute end-0 top-full z-10 w-max max-w-48 rounded-lg border border-[#dbe5ee] bg-white px-2.5 py-1.5 text-xs text-muted-foreground shadow-sm"
+        : "sr-only"}>{message}</span>
     </div>
   );
 }

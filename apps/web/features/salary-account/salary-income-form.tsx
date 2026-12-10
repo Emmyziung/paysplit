@@ -58,7 +58,7 @@ export function SalaryIncomeForm({ preferences, hasEmployer }: { preferences: Sa
           <select id="salary-day" name="day" className="min-h-[60px] w-full rounded-xl px-3"
             value={day} onChange={(event) => setDraft({ ...draft, day: event.target.value })} disabled={pending}>
             <option value="">Select day</option>
-            {paydayOptions.map((option) => <option key={option} value={option}>{ordinal(option)}</option>)}
+            {paydayOptions.map((option) => <option key={option} value={option}>{ordinal(option)} of each month</option>)}
           </select>
         </div>
       </div>
