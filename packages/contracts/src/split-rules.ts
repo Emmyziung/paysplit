@@ -47,7 +47,21 @@ export const splitRuleReview = z.strictObject({
   reviewId: resourceId, expiresAt: z.iso.datetime(), requiresPassword: z.boolean(),
   current: splitRuleView, proposed: ruleInstruction, activeBefore: ruleBudget, activeAfter: ruleBudget,
 });
+const forecastMinor = z.string().regex(/^\d+$/);
+export const splitRuleForecast = z.strictObject({
+  baselineMinor: forecastMinor,
+  allocatedMinor: forecastMinor,
+  remainderMinor: forecastMinor,
+  walletMinor: forecastMinor,
+  beneficiaryMinor: forecastMinor,
+  allocations: z.array(z.strictObject({
+    ruleId: resourceId, destination: ruleDestination, amountMinor: forecastMinor,
+  })),
+}).nullable();
+export type SplitRuleForecast = z.infer<typeof splitRuleForecast>;
+
 export const splitRulePaths = {
+  forecast: "/v1/split-rules/forecast",
   collection: "/v1/split-rules",
   detail: "/v1/split-rules/{ruleId}",
   pause: "/v1/split-rules/{ruleId}/pause",

@@ -1,3 +1,4 @@
+import { createTransactions } from "./modules/transactions/transactions.service.ts";
 import { createSplitExecution } from "./modules/split-execution/split-execution.service.ts";
 import { PrismaPg } from "@prisma/adapter-pg";
 import * as Sentry from "@sentry/node";
@@ -66,6 +67,7 @@ const app = createApp(db, {
   salaryDeposits: salaryProvider && encryption ? salaryDeposits(db, salary, salaryProvider) : undefined,
   auth,
   onboarding,
+  transactions: createTransactions(db),
   splitRules: createSplitRulesService(db, onboarding),
   splitExecution: auth ? createSplitExecution(db, eligibility, auth) : undefined,
   ruleReviews: auth ? createSplitRuleReviews(db, eligibility, auth) : undefined,

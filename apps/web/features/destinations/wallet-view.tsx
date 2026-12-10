@@ -9,7 +9,7 @@ import styles from "./wallet-view.module.css";
 export type Wallet = Extract<DestinationView, { kind: "wallet" }>;
 
 export function WalletScreen({ title, action, children, area = "wallets", back }: {
-  title: string; action?: ReactNode; children: ReactNode; area?: "wallets" | "split-rules";
+  title: string; action?: ReactNode; children: ReactNode; area?: "wallets" | "split-rules" | "transactions";
   back?: { href: string; label: string; breadcrumb: string };
 }) {
   return (
@@ -27,7 +27,7 @@ export function WalletScreen({ title, action, children, area = "wallets", back }
             {back ? <><Link href={back.href} className="text-link">{back.breadcrumb}</Link>
               <span aria-hidden="true">/</span><span aria-current="page">{title}</span></>
               : area === "split-rules" && title !== "Split Rules" ? <Link href="/split-rules" className="text-link">Split Rules</Link>
-              : area === "split-rules" || title === "Destinations" ? <span aria-current="page">{title}</span>
+              : area === "split-rules" || area === "transactions" || title === "Destinations" ? <span aria-current="page">{title}</span>
                 : <Link href="/wallets" className="text-link">Destinations</Link>}
           </nav>
         </header>

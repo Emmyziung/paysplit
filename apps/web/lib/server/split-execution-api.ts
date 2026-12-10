@@ -14,7 +14,8 @@ export const splitExecutionApi = {
     if (limit) query.set("limit", limit);
     return configurationRequest(`${executionPaths.receipts}?${query}`, executionReceipts, "GET");
   }),
-  dashboard: cache(() => configurationRequest(executionPaths.dashboard, executionDashboard, "GET")),
+  dashboard: cache((fromMonth?: string) => configurationRequest(
+    fromMonth ? `${executionPaths.dashboard}?${new URLSearchParams({ fromMonth })}` : executionPaths.dashboard, executionDashboard, "GET")),
   history: (query: URLSearchParams) => configurationRequest(`${executionPaths.history}?${query}`, executionHistory, "GET"),
   read: (id: string) => configurationRequest(executionPaths.detail.replace("{executionId}", id), executionResult, "GET"),
   review: (receiptId: string) => configurationRequest(executionPaths.review, executionReview, "POST", { receiptId }),

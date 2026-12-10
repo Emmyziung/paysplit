@@ -1,3 +1,4 @@
+import { createTransactions } from "../transactions/transactions.service.ts";
 import { createHash, randomUUID } from "node:crypto";
 import { executionResult, executionReview, type RunNowConfirmation } from "@paysplit/contracts/split-execution";
 import type { Prisma, PrismaClient } from "../../generated/prisma/client.ts";
@@ -241,26 +242,12 @@ export function createSplitExecution(db: PrismaClient, eligibility: EligibilityS
       if (!result) throw new AuthError("RESOURCE_NOT_FOUND");
       return result;
     },
-    async dashboard(actor: ConfigurationActor) {
-      const [latest] = await present(await records({ customerId: actor.customerId }, 1));
-      const months = await db.$queryRaw<{ month: string; salaryReceivedMinor: string; walletAllocatedMinor: string }[]>`
-        WITH months AS (
-          SELECT to_char(date_trunc('month', now() AT TIME ZONE 'Africa/Lagos') - n * interval '1 month', 'YYYY-MM') AS month
-          FROM generate_series(0, 8) n
-        ), receipts AS (
-          SELECT to_char(r."creditedAt" AT TIME ZONE 'Africa/Lagos', 'YYYY-MM') AS month, sum(r."amountMinor") AS amount
-          FROM "sandbox"."SalaryReceipt" r JOIN "sandbox"."LedgerJournal" j ON j."receiptId" = r.id
-          WHERE r."customerId" = ${actor.customerId}::uuid AND r.classification = 'salary' GROUP BY 1
-        ), wallet AS (
-          SELECT to_char("postedAt" AT TIME ZONE 'Africa/Lagos', 'YYYY-MM') AS month, sum("amountMinor") AS amount
-          FROM "sandbox"."WalletAllocationEntry"
-          WHERE "customerId" = ${actor.customerId}::uuid AND account = 'wallet_liability' GROUP BY 1
-        )
-        SELECT months.month, coalesce(receipts.amount, 0)::text AS "salaryReceivedMinor",
-          coalesce(wallet.amount, 0)::text AS "walletAllocatedMinor"
-        FROM months LEFT JOIN receipts USING (month) LEFT JOIN wallet USING (month) ORDER BY months.month
-      `;
-      return { latest: latest ?? null, months };
+    async dashboard(actor: ConfigurationActor, fromMonth?: string) {
+      const [[latest], chart] = await Promise.all([
+        records({ customerId: actor.customerId }, 1).then(present),
+        createTransactions(db).monthlyAllocations(actor.customerId, fromMonth),
+      ]);
+      return { latest: latest ?? null, ...chart };
     },
   };
 }

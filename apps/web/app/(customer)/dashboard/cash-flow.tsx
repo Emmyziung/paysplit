@@ -1,0 +1,96 @@
+"use client";
+
+import type { executionDashboard } from "@paysplit/contracts/split-execution";
+import Link from "next/link";
+import { useState, type CSSProperties } from "react";
+import type { z } from "zod";
+import { formatNaira } from "../../../features/destinations/money";
+import styles from "./dashboard.module.css";
+
+type Month = z.infer<typeof executionDashboard>["months"][number];
+const tickCount = 4;
+const monthShort = new Intl.DateTimeFormat("en-NG", { timeZone: "UTC", month: "short", year: "2-digit" });
+const monthLong = new Intl.DateTimeFormat("en-NG", { timeZone: "UTC", month: "long", year: "numeric" });
+const monthDate = (month: string) => new Date(`${month}-01T00:00:00Z`);
+
+function tickStep(maximum: bigint) {
+  const minimum = maximum > 0n ? (maximum + BigInt(tickCount - 1)) / BigInt(tickCount) : 100n;
+  const base = 10n ** BigInt(minimum.toString().length - 1);
+  return [1n, 2n, 5n, 10n].map((factor) => factor * base).find((step) => step >= minimum) ?? base;
+}
+
+function tickMoney(minor: bigint) {
+  const units = [[100_000_000_000_000n, "T"], [100_000_000_000n, "B"], [100_000_000n, "M"], [100_000n, "k"]] as const;
+  for (const [size, suffix] of units) {
+    if (minor >= size) {
+      const fraction = minor % size * 10n / size;
+      return `₦${minor / size}${fraction ? `.${fraction}` : ""}${suffix}`;
+    }
+  }
+  return formatNaira(String(minor));
+}
+
+export function CashFlow({ months, previousHref, nextHref }: {
+  months?: readonly Month[]; previousHref?: string; nextHref?: string;
+}) {
+  const [selectedMonth, select] = useState<string | null>(null);
+  const rows = months ?? [];
+  const active = rows.find((row) => row.month === selectedMonth);
+  const totalAndMaximum = rows.reduce(({ total, maximum }, row) => {
+    const wallet = BigInt(row.walletAllocatedMinor);
+    const beneficiary = BigInt(row.beneficiaryTransferredMinor);
+    return { total: total + wallet + beneficiary, maximum: [maximum, wallet, beneficiary].reduce((max, value) => value > max ? value : max) };
+  }, { total: 0n, maximum: 0n });
+  const step = tickStep(totalAndMaximum.maximum);
+  const peak = step * BigInt(tickCount);
+  const ticks = Array.from({ length: tickCount + 1 }, (_, offset) => step * BigInt(tickCount - offset));
+  const height = (amount: string) => `${Number(BigInt(amount) * 1000n / peak) / 10}%`;
+  const first = rows[0];
+  const last = rows.at(-1);
+  const period = first && last ? `${monthShort.format(monthDate(first.month))}${first.month === last.month ? "" : ` – ${monthShort.format(monthDate(last.month))}`}` : null;
+
+  return <section className={styles.flow} aria-labelledby="cash-flow-heading" id="cash-flow" onKeyDown={(event) => {
+    if (event.key === "Escape") select(null);
+  }}>
+    <h2 id="cash-flow-heading">Salary Allocation &amp; Split Cash Flow</h2>
+    <div className={styles.flowHeading}>
+      <div><p>{months ? formatNaira(String(totalAndMaximum.total)) : "—"}</p><span className="text-xs text-muted-foreground">Allocated this period</span></div>
+      <div className={styles.chartControls}>
+        <div className={styles.legend}><span>Wallets</span><span>Beneficiaries</span></div>
+        {period && <nav className={styles.period} aria-label="Cash flow periods">
+          {previousHref && <Link href={previousHref} aria-label="Previous allocation period">‹</Link>}
+          <span>{period}</span>
+          {nextHref && <Link href={nextHref} aria-label="Next allocation period">›</Link>}
+        </nav>}
+      </div>
+    </div>
+    {rows.length === 0 ? <p className={styles.chartEmpty}>{months ? "No allocations yet" : "Cash flow is temporarily unavailable"}</p> :
+      <div className={styles.graph}>
+        <ul className={styles.axis} aria-label="Allocation scale in naira">
+          {ticks.map((tick) => <li key={String(tick)}>{tickMoney(tick)}</li>)}
+        </ul>
+        <div className={styles.chartScroll}>
+          <div className={styles.chartGrid} style={{ "--month-count": rows.length } as CSSProperties}>
+            <div className={styles.gridLines} aria-hidden="true">{ticks.map((tick) => <span key={String(tick)} />)}</div>
+            {rows.map((row) => {
+              const label = monthLong.format(monthDate(row.month));
+              return <div className={styles.month} key={row.month}>
+                <button type="button" className={styles.barGroup} aria-pressed={row.month === selectedMonth}
+                  aria-label={`${label}. Wallet allocations ${formatNaira(row.walletAllocatedMinor)}. Beneficiary transfers ${formatNaira(row.beneficiaryTransferredMinor)}.`}
+                  onClick={() => select(row.month === selectedMonth ? null : row.month)}>
+                  <span style={{ height: height(row.walletAllocatedMinor) }} />
+                  <span style={{ height: height(row.beneficiaryTransferredMinor) }} />
+                </button>
+                <span className={styles.monthLabel} aria-hidden="true">{monthShort.format(monthDate(row.month))}</span>
+              </div>;
+            })}
+          </div>
+        </div>
+        {active && <div className={styles.chartTip} role="status">
+          <strong>{monthLong.format(monthDate(active.month))}</strong>
+          <div><i aria-hidden="true" />Wallet allocations <b>{formatNaira(active.walletAllocatedMinor)}</b></div>
+          <div><i aria-hidden="true" />Beneficiary transfers <b>{formatNaira(active.beneficiaryTransferredMinor)}</b></div>
+        </div>}
+      </div>}
+  </section>;
+}

@@ -91,7 +91,7 @@ Use each **Done when** gate to verify what works, what is rejected, and what rec
 - [x] **Backend** — Run one automatic split per assigned cycle. Give automatic execution and Run Now one transactional receipt claim path. For a separate confirmed salary deposit in an already-used cycle, Run Now can use its eligible, unallocated funds after review. Preserve the original automatic run and next month’s slot. Store rule snapshots and outcomes for history.
 - [x] **Frontend** — Connect Run Now preview and confirmation. Show actual allocations, skipped rules, and remainder in the dashboard and split history.
 
-[Implementation record](../implementation/MODULE_06_SPLIT_EXECUTION.md)
+[Implementation record](../implementation/MODULE_06_SPLIT_EXECUTION.md) · [Dashboard and transactions follow-up](../implementation/MODULE_06_DASHBOARD_AND_TRANSACTIONS.md)
 
 **Done when** — A confirmed salary funds a Wallet and the screen agrees with the ledger. Automatic execution racing Run Now produces one claim. An unaffordable allocation is skipped without overspending.
 
@@ -100,6 +100,7 @@ Use each **Done when** gate to verify what works, what is rejected, and what rec
 **Goal** — Complete the external payout path and recover safely from uncertain outcomes.
 
 - [ ] **Backend** — Create payout instructions with stable references and holds. Verify callbacks and reconcile pending transfers before retrying.
+- [ ] **Backend** — Connect Beneficiary transfer statuses and completed settlement postings to the shared transaction view and dashboard chart.
 - [ ] **Backend** — Recover durable work through scheduled jobs. Record reversals as linked movements. Add Wallet-to-salary returns only if supported under FR-11.
 - [ ] **Frontend** — Show pending, skipped, failed, partial, successful, and reversed outcomes as applicable. Connect Wallet returns if enabled.
 
@@ -119,9 +120,11 @@ Use each **Done when** gate to verify what works, what is rejected, and what rec
 
 **Goal** — Give customers a consistent record of their money and control over their account.
 
-- [ ] **Backend** — Complete ledger-backed dashboard totals, searchable history, receipts, CSV/PDF statements, and authorized user-data exports. Use Paystack payment time in transaction history and preserve verification and ledger credit times for audit.
+The centralized transaction table and detail view moved into the [Module 6 follow-up](../implementation/MODULE_06_DASHBOARD_AND_TRANSACTIONS.md).
+
+- [ ] **Backend** — Extend the shared transaction feed with search and reporting. Complete receipts, CSV/PDF statements, and authorized user-data exports. Use Paystack payment time in transaction history and preserve verification and ledger credit times for audit.
 - [ ] **Backend** — Deliver the documented in-app and email notices. Include the reminder to set expected pay for automatic splitting and the notice for an additional salary receipt when its cycle already ran automatically. Apply preferences and avoid duplicate delivery. Complete profile, salary, and security settings.
-- [ ] **Frontend** — Connect transaction details, downloads, notifications, and settings. Finish loading, empty, and error states.
+- [ ] **Frontend** — Connect transaction search, downloads, notifications, and settings. Finish loading, empty, and error states.
 
 **Done when** — Dashboard, history, receipts, and statements reconcile to the ledger. Unauthorized downloads fail. A repeated event cannot send duplicate notices.
 

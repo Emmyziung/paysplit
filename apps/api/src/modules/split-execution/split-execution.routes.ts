@@ -1,6 +1,6 @@
 import { listPage } from "@paysplit/contracts/destinations";
 import {
-  executionDashboard, executionHistory, executionParams, executionPaths, executionQuery, executionReceipts,
+  executionDashboard, executionDashboardQuery, executionHistory, executionParams, executionPaths, executionQuery, executionReceipts,
   runNowConfirmation, runNowInput,
 } from "@paysplit/contracts/split-execution";
 import express from "express";
@@ -18,8 +18,9 @@ export function createSplitExecutionRouter(service: ReturnType<typeof createSpli
     const result = await service.receipts(configurationActor(res), configurationInput(listPage, req.query));
     res.json(executionReceipts.parse(result));
   });
-  router.get(executionPaths.dashboard, async (_req, res) => {
-    res.json(executionDashboard.parse(await service.dashboard(configurationActor(res))));
+  router.get(executionPaths.dashboard, async (req, res) => {
+    const { fromMonth } = configurationInput(executionDashboardQuery, req.query);
+    res.json(executionDashboard.parse(await service.dashboard(configurationActor(res), fromMonth)));
   });
   router.get(executionPaths.history, async (req, res) => {
     const result = await service.history(configurationActor(res), configurationInput(executionQuery, req.query));

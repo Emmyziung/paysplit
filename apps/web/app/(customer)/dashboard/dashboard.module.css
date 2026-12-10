@@ -79,19 +79,21 @@
 .metrics > li { min-width: 0; }
 .metric, .balance { display: flex; flex-direction: column; min-height: 168px; }
 .metric { justify-content: space-between; padding: 14px 20px 12px; border-radius: 20px; background: linear-gradient(#e7f4fd, #f8fafb); }
-.metric h2, .balance h2 { min-width: 0; color: #171918; font-size: 16px; line-height: 1.25; }
+.balance h2 { min-width: 0; color: #171918; font-size: 16px; line-height: 1.25; }
+.metric h2 { min-width: 0; color: #171918; font-size: 14px; font-weight: 400; line-height: 1.25; }
 .metric :where(h2 a) { display: flex; min-height: 28px; align-items: center; justify-content: space-between; gap: 9px; }
 .metric :where(h2 a:hover) { text-decoration: underline; }
 .chevron { display: inline-block; flex: 0 0 auto; width: 8px; height: 8px; margin: 0 3px 0 1px; rotate: -45deg; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; }
 .metricValue, .balanceValue { color: #171918; font: 700 clamp(22px, 2.6vw, 34px) / 1.05 "Arimo Variable", Arial, sans-serif; overflow-wrap: anywhere; }
-.metricValue { margin: auto 0 8px; font-weight: 500; }
+.metricValue { margin: auto 0 8px; font-size: clamp(20px, 2.35vw, 30px); font-weight: 500; }
 .metricFoot { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 4px 9px; color: #505b63; font-size: 13px; }
+:where(.metric) .metricFoot { font-size: 12px; font-weight: 400; }
 .balance { align-self: stretch; justify-content: flex-end; padding: 14px 0 0; }
 .balanceValue { margin: 9px 0 3px; font-size: clamp(32px, 4vw, 50px); }
 :where(.balance) .metricFoot { justify-content: flex-start; gap: 4px 14px; }
 .actionLink, .activityLink { display: inline-flex; align-items: center; gap: 6px; min-height: 30px; color: #075e97; font-weight: 500; }
 .actionLink:where(:hover), .activityLink:where(:hover) { text-decoration: underline; }
-.fundStatus { border-radius: 20px; padding: 4px 8px; background: #f6ebeb; color: #953531; font-size: 12px; }
+.fundStatus { border-radius: 20px; padding: 4px 8px; background: #f6ebeb; color: #953531; font-size: 11px; font-weight: 400; }
 .fundStatus[data-awaiting="true"] { background: #fff1d6; color: #71490f; }
 .carouselControls { display: none; }
 
@@ -106,21 +108,31 @@
 .legend span { display: flex; align-items: center; gap: 7px; }
 .legend span::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #33a7f5; }
 .legend span + span::before { background: #171918; }
-.plot {
-  position: relative;
-  display: grid;
-  place-content: center;
-  min-height: 280px;
-  margin: 8px 0 0 39px;
-  border: solid #e4e4e4;
-  border-width: 0 0 1px 1px;
-  background:
-    repeating-linear-gradient(to right, transparent 0 calc(100% / 9 - 1px), #eef0f2 calc(100% / 9 - 1px) calc(100% / 9)),
-    repeating-linear-gradient(to bottom, transparent 0 calc(100% / 7 - 1px), #f1f1f1 calc(100% / 7 - 1px) calc(100% / 7));
-}
-.plot::after { content: ""; position: absolute; inset: 50% 0 auto; border-top: 1px dashed #9da5ac; }
-.plot p { z-index: 1; padding: 6px 14px; border: 1px solid #dcecf7; border-radius: 20px; background: #f8fcff; color: #475467; font-size: 13px; }
-.months { display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); margin-inline-start: 39px; text-align: center; color: #555653; font-size: 12px; }
+.chartControls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; }
+.period { display: inline-flex; align-items: center; gap: 5px; min-height: 35px; padding: 0 9px; border: 1px solid #e0e2e3; border-radius: 11px; background: #f7f7f7; font-size: 13px; }
+.period a { display: grid; min-width: 31px; min-height: 33px; place-items: center; color: #075e97; font-size: 19px; }
+.period a:where(:hover) { background: #eaf5fc; }
+.graph { --chart-plot-height: 265px; position: relative; display: grid; grid-template-columns: 61px minmax(0, 1fr); min-width: 0; margin: 10px 0 0; padding-top: 7px; }
+.axis { display: flex; flex-direction: column; justify-content: space-between; height: calc(var(--chart-plot-height) + 13px); margin-top: -6px; padding-inline-end: 8px; text-align: end; color: #555653; font-size: 11px; line-height: 13px; }
+.chartScroll { overflow: auto; min-width: 0; }
+.chartGrid { position: relative; display: grid; grid-template-columns: repeat(var(--month-count), minmax(47px, 1fr)); min-width: calc(var(--month-count) * 47px); padding-inline: 1px; }
+.gridLines { position: absolute; z-index: 0; inset: 0 0 auto; height: var(--chart-plot-height); display: flex; flex-direction: column; justify-content: space-between; pointer-events: none; }
+.gridLines span { border-top: 1px solid #e9ebec; }
+.gridLines span:where(:last-child) { border-color: #9da5ac; }
+.month { position: relative; display: grid; grid-template-rows: var(--chart-plot-height) auto; justify-items: stretch; }
+.barGroup { display: flex; align-items: flex-end; justify-content: center; gap: 3px; padding-inline: 5px; border-inline-start: 1px dashed #ebedef; }
+.barGroup:focus-visible { outline: 2px solid #075e97; outline-offset: -2px; }
+.barGroup:hover, .barGroup[aria-pressed="true"] { background: #eaf6ff80; }
+.barGroup span { width: 36%; max-width: 34px; border-radius: 5px 5px 0 0; background: linear-gradient(#33a7f5, #75c7fb); }
+.barGroup span + span { background: linear-gradient(#171918, #536069); }
+.monthLabel { margin-top: 9px; text-align: center; white-space: nowrap; color: #555653; font-size: 12px; }
+.chartTip { position: absolute; top: 14px; right: 10px; z-index: 1; display: grid; gap: 6px; max-width: calc(100% - 76px); padding: 10px 12px; border: 1px solid #dce4ea; border-radius: 12px; background: #fff; box-shadow: 0 4px 18px #1719181c; font-size: 12px; pointer-events: none; }
+.chartTip > strong { color: #505b63; font-weight: 500; }
+.chartTip > div { display: grid; grid-template-columns: 7px minmax(0, 1fr) auto; align-items: center; gap: 6px; }
+.chartTip > :where(div) i { width: 7px; height: 7px; border-radius: 50%; background: #33a7f5; }
+.chartTip > :where(div:last-child) i { background: #171918; }
+.chartTip b { font-weight: 600; }
+.chartEmpty { align-self: center; padding: 24px; text-align: center; color: #505b63; font-size: 14px; }
 
 .partition, .activity, .wallets { min-width: 0; padding: 7px; border: 1px solid #e4e4e4; border-radius: 24px; background: #f7f7f7; }
 .partition { display: grid; grid-template-rows: auto 1fr; }
@@ -130,15 +142,15 @@
 .partitionCard { display: grid; grid-template-rows: 1fr auto; min-width: 0; min-height: 390px; justify-items: center; gap: 14px; padding: 20px 16px; border: 1px solid #e4e4e4; border-radius: 20px; background: #fff; }
 .ring { display: grid; place-items: center; align-self: center; width: min(188px, 100%); aspect-ratio: 1; margin-block: auto; border: 10px solid #e5edf3; border-radius: 50%; }
 .ring div { display: grid; align-content: center; justify-items: center; gap: 7px; width: calc(100% - 22px); aspect-ratio: 1; border: 1px dashed #c4cdd5; border-radius: 50%; text-align: center; }
-.ring span { font-size: 11px; font-weight: 500; }
+.ring :where(span) { font-size: 11px; font-weight: 500; }
 .ring :where(strong) { max-width: 90%; font-size: clamp(17px, 2vw, 23px); font-weight: 600; overflow-wrap: anywhere; }
 .partitions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; width: 100%; align-self: end; }
 .partitions :where(a) { position: relative; display: grid; gap: 2px; min-height: 44px; padding: 0 12px; border-left: 4px solid var(--partition-line, #33a7f5); border-radius: 3px 0 0 3px; }
 .partitions :where(a + a) { --partition-line: #171918; }
 .partitions strong { font-size: 18px; font-weight: 500; }
-.partitions span { color: #555653; font-size: 12px; }
+.partitions :where(span) { color: #555653; font-size: 12px; }
 .partitions i { position: absolute; inset: 15px 0 auto auto; }
-.activityLink { display: flex; justify-content: end; width: fit-content; margin: 6px 10px 0 auto; font-size: 13px; }
+.activityLink { margin-inline-start: auto; font-size: 13px; }
 
 .iconLink { display: grid; width: 34px; min-height: 36px; place-content: center; color: #475467; }
 .walletStack { display: grid; overflow: hidden; border-radius: 20px; }
@@ -195,8 +207,10 @@
   .balance { justify-content: space-between; }
   .balanceValue { margin: 8px 0 1px; font-size: 32px; }
   :where(.balance) .metricFoot { justify-content: space-between; }
-  .metricValue { font-size: 29px; }
-  .metric h2, .balance h2 { font-size: 14px; }
+  .metricValue { font-size: 26px; }
+  .metric h2 { font-size: 13px; }
+  .balance h2 { font-size: 14px; }
+  :where(.metric) .metricFoot { font-size: 11px; }
   .metricFoot { font-size: 12px; }
   .balance .actionLink { text-decoration: underline; }
   .carouselControls { display: flex; justify-content: center; align-items: center; }
@@ -216,17 +230,13 @@
   .flow h2, .legend { font-size: 13px; }
   .flowHeading { align-items: start; flex-direction: column; }
   .flowHeading p { font-size: 25px; }
-  .plot { margin-inline-start: 30px; }
-  .months { grid-template-columns: repeat(5, minmax(0, 1fr)); margin-inline-start: 30px; }
-  .months span:nth-child(2n) { display: none; }
+  .graph { --chart-plot-height: 214px; grid-template-columns: 47px minmax(0, 1fr); }
+  .axis { padding-inline-end: 5px; font-size: 10px; }
 }
 
 
 .splitActions { order: 2; display: flex; justify-content: flex-end; width: calc(100% - 40px); max-width: 1400px; margin: 0 auto 12px; }
-.flowBars { grid-template-columns: repeat(9, minmax(0, 1fr)); align-content: stretch; place-items: stretch; padding: 0 10px; }
-.flowBars::after { display: none; }
-.barGroup { display: flex; align-items: flex-end; justify-content: center; gap: 3px; padding: 0 3px; }
-.barGroup span { width: 34%; max-width: 30px; border-radius: 5px 5px 0 0; background: #33a7f5; }
-.barGroup span + span { background: #171918; }
-.postedRing { border: 0; background: conic-gradient(#33a7f5 0 var(--allocation), #e5edf3 var(--allocation) 100%); }
-.postedRing div { background: #fff; }
+.forecastRing { border: 0; background: conic-gradient(#33a7f5 0 var(--wallet), #171918 var(--wallet) var(--allocated), #e5e7e9 var(--allocated) 100%); }
+.forecastRing div { background: #fff; }
+.forecastRing small { color: #17603d; font-size: 11px; }
+.forecastMessage { justify-self: center; font-size: 13px; }

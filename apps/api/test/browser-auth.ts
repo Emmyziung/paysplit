@@ -1,7 +1,7 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { createApp } from "../src/app.ts";
-import { validateDatabaseTarget } from "../src/database-config.ts";
+import { sandboxDatabaseUrl, validateDatabaseTarget } from "../src/database-config.ts";
 import { PrismaClient } from "../src/generated/prisma/client.ts";
 import { AuthError } from "../src/modules/auth/auth.errors.ts";
 import { createAuthService } from "../src/modules/auth/auth.service.ts";
@@ -10,7 +10,7 @@ import { createAuthRateLimit } from "../src/modules/auth/rate-limit.ts";
 import { createSessionRepository } from "../src/modules/auth/session.repository.ts";
 import { createBankChangesService } from "../src/modules/destinations/bank-changes.service.ts";
 import { recipientEncryption } from "../src/modules/destinations/recipient-encryption.ts";
-import { destinationsRepository } from "../src/modules/destinations/destinations.repository.ts";
+import { destinationsRepository, snapshotRule } from "../src/modules/destinations/destinations.repository.ts";
 import { createDestinationsService } from "../src/modules/destinations/destinations.service.ts";
 import { onboardingRepository } from "../src/modules/onboarding/onboarding.repository.ts";
 import { createOnboardingService } from "../src/modules/onboarding/onboarding.service.ts";
@@ -21,6 +21,7 @@ import { salaryEncryptionScope, salaryRepository } from "../src/modules/salary/s
 import { createSplitRuleReviews } from "../src/modules/split-rules/split-rule-reviews.service.ts";
 import { createSplitRulesService } from "../src/modules/split-rules/split-rules.service.ts";
 import { createSplitExecution } from "../src/modules/split-execution/split-execution.service.ts";
+import { createTransactions } from "../src/modules/transactions/transactions.service.ts";
 import { fixtureRecipients } from "./configuration-fixture.ts";
 import { verificationFixture } from "./verification-fixture.ts";
 
@@ -85,7 +86,7 @@ const provider: AuthProvider = {
   },
 };
 
-const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: DATABASE_URL }) });
+const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: sandboxDatabaseUrl(DATABASE_URL, "node-postgres") }) });
 const limit = createAuthRateLimit(db, BFF_TOKEN);
 const auth = createAuthService({ provider, repository: createSessionRepository(db), limit });
 const verification = verificationFixture();
@@ -112,9 +113,11 @@ const encryption = recipientEncryption(fixtureKey);
 const matcher = salaryPayerMatcher(fixtureKey);
 if (!encryption || !matcher) throw Error("Missing fixture encryption");
 const salary = salaryRepository(db, eligibility, encryption, matcher, demoBankPayer);
+const splitExecution = createSplitExecution(db, eligibility, auth);
 const app = createApp(db, {
   bffToken: BFF_TOKEN, auth, onboarding,
-  splitExecution: createSplitExecution(db, eligibility, auth),
+  splitExecution,
+  transactions: createTransactions(db),
   salary,
   salaryProvisioning: async () => ({ activated: 0, failed: 0 }),
   destinations: createDestinationsService(destinations, { encryption, limit, provider: fixtureRecipients }),
@@ -169,6 +172,25 @@ app.post("/fixture/salary-deposit/:email", async (req, res) => {
     await tx.$executeRaw`SELECT "sandbox"."post_salary_receipt"(${receipt.id}::uuid)`;
   });
   res.sendStatus(204);
+});
+app.post("/fixture/wallet-allocation/:email", async (req, res) => {
+  const email = req.params.email;
+  if (!accounts.get(email)?.confirmed || !/^salary-[0-9a-f-]{36}@example\.test$/.test(email)) return res.sendStatus(404);
+  const account = await db.salaryAccount.findFirst({ where: { providerEmail: email, status: "active" } });
+  if (!account) return res.sendStatus(404);
+  const customerId = account.customerId;
+  await db.$transaction(async (tx) => {
+    for (const [name, priority, fixedMinor, basisPoints] of [
+      ["Emergency Buffer", 1, 50_000n, null], ["Annual Rent Vault", 2, null, 1500],
+    ] as const) {
+      const destination = await tx.destination.create({ data: { customerId, name, kind: "wallet", category: "Savings" } });
+      const rule = await tx.splitRule.create({ data: { customerId, destinationId: destination.id, name, priority,
+        status: "active", fixedMinor, basisPoints } });
+      await snapshotRule(tx, rule, null);
+    }
+  });
+  const report = await splitExecution.recover(customerId);
+  return res.sendStatus(report.completed === 1 ? 204 : 409);
 });
 const server = app.listen(4911, "127.0.0.1");
 for (const signal of ["SIGTERM", "SIGINT"]) process.once(signal, () => server.close(() => void db.$disconnect()));

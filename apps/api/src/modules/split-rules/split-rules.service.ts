@@ -1,13 +1,14 @@
 import {
-  splitRuleView, type createSplitRule, type editSplitRule, type splitRuleQuery,
+  splitRuleForecast, splitRuleView, type createSplitRule, type editSplitRule, type splitRuleQuery,
 } from "@paysplit/contracts/split-rules";
 import type { z } from "zod";
-import type { PrismaClient } from "../../generated/prisma/client.ts";
+import { Prisma, type PrismaClient } from "../../generated/prisma/client.ts";
 import { AuthError } from "../auth/auth.errors.ts";
 import { configurationWrite, ownedDestination, type ConfigurationActor } from "../destinations/destinations.repository.ts";
 import type { OnboardingService } from "../onboarding/onboarding.service.ts";
+import { calculateAllocations } from "../split-execution/allocation.ts";
 import { activeBudget, budgetWithRule, storageAllocation } from "./split-rules.domain.ts";
-import { activeRules, listRules, ownedRule, rejectCurrentRule, writeRule, type SplitRuleRow } from "./split-rules.repository.ts";
+import { activeRules, listRules, ownedRule, rejectCurrentRule, ruleOrder, writeRule, type SplitRuleRow } from "./split-rules.repository.ts";
 
 export function toSplitRuleView(row: SplitRuleRow, activationAllowed: boolean) {
   const { destination } = row;
@@ -26,6 +27,29 @@ export function createSplitRulesService(db: PrismaClient, onboarding: Pick<Onboa
   }
 
   return {
+    async forecast(actor: ConfigurationActor) {
+      const customerId = actor.customerId;
+      const [preference, rules] = await db.$transaction([
+        db.salaryPreference.findUnique({ where: { customerId }, select: { expectedAmountMinor: true } }),
+        db.splitRule.findMany({ where: { customerId, status: "active", archivedAt: null, destination: { archivedAt: null } },
+          include: { destination: true }, orderBy: ruleOrder }),
+      ], { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead });
+      const baseline = preference?.expectedAmountMinor;
+      if (!baseline) return null;
+      const calculation = calculateAllocations(baseline, baseline,
+        rules.map((rule) => ({ ...rule, destinationKind: rule.destination.kind })), "forecast");
+      const funded = calculation.outcomes.filter((outcome) => outcome.actual > 0n);
+      const wallet = funded.filter(({ rule }) => rule.destinationKind === "wallet")
+        .reduce((total, outcome) => total + outcome.actual, 0n);
+      return splitRuleForecast.parse({
+        baselineMinor: String(baseline), allocatedMinor: String(calculation.allocated), remainderMinor: String(calculation.remainder),
+        walletMinor: String(wallet), beneficiaryMinor: String(calculation.allocated - wallet),
+        allocations: funded.map(({ rule, actual }) => ({
+          ruleId: rule.id, amountMinor: String(actual),
+          destination: { id: rule.destination.id, kind: rule.destination.kind, name: rule.destination.name, category: rule.destination.category },
+        })),
+      });
+    },
     async list(actor: ConfigurationActor, query: z.infer<typeof splitRuleQuery>) {
       const where = { customerId: actor.customerId, archivedAt: null, status: query.status };
       if (query.after && !await db.splitRule.findFirst({ where: { ...where, id: query.after }, select: { id: true } })) {

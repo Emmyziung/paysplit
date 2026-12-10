@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 import { accessibilityViolations } from "./accessibility";
 
 test("a funded customer uses profile settings and resolves mandatory salary reviews", async ({ page, request }) => {
-  test.setTimeout(90_000);
+  test.setTimeout(120_000);
   const email = `salary-${randomUUID()}@example.test`;
   const password = "PaySplit1!";
   await page.setViewportSize({ width: 320, height: 800 });
@@ -114,6 +114,7 @@ test("a funded customer uses profile settings and resolves mandatory salary revi
   await changePassword.getByRole("link", { name: "Back to settings" }).click();
   await expect(page.getByRole("heading", { name: "Profile & Settings" })).toBeVisible();
 
+  expect((await request.post(`http://127.0.0.1:4911/fixture/wallet-allocation/${encodeURIComponent(email)}`)).status()).toBe(204);
   await page.goto("/dashboard");
   await expect(page.getByRole("heading", { level: 1 })).toHaveCSS("white-space", "nowrap");
   await expect(page.getByRole("heading", { level: 1 })).toHaveCSS("font-weight", "400");
@@ -138,9 +139,51 @@ test("a funded customer uses profile settings and resolves mandatory salary revi
   for (const label of ["Split Allocation", "Total in Wallets", "Expected Next Split Run"]) {
     const card = page.getByRole("listitem").filter({ has: page.getByRole("heading", { name: label, exact: true }) });
     await expect(card.locator("p")).toHaveCSS("font-weight", "500");
+    await expect(card.getByRole("link", { name: label })).toHaveCSS("font-weight", "400");
+    await expect(card.getByRole("heading", { name: label })).toHaveCSS("font-size", "14px");
   }
   const [desktopPartition, desktopCashFlow] = await Promise.all([partition.boundingBox(), cashFlow.boundingBox()]);
   expect(desktopCashFlow?.x ?? Infinity).toBeLessThan(desktopPartition?.x ?? -Infinity);
+  const chart = page.getByRole("region", { name: "Salary Allocation & Split Cash Flow" });
+  const month = chart.getByRole("button", { name: /Wallet allocations ₦650. Beneficiary transfers ₦0/ });
+  await month.focus();
+  await page.keyboard.press("Enter");
+  await expect(chart.getByRole("status")).toContainText("Wallet allocations ₦650");
+  await expect(chart.getByRole("status")).toContainText("Beneficiary transfers ₦0");
+  await page.keyboard.press("Escape");
+  await expect(chart.getByRole("status")).toHaveCount(0);
+  const salaryPartition = page.getByRole("region", { name: "Salary Partition" });
+  await expect(salaryPartition).toContainText("Salary Remaining₦520");
+  await expect(salaryPartition.getByRole("link", { name: "See rules" })).toHaveAttribute("href", "/split-rules");
+  const recent = page.getByRole("table", { name: "Recent activity" });
+  await expect(recent).toContainText("Emergency Buffer");
+  await expect(recent).toContainText("Salary received");
+  await page.getByRole("link", { name: "View Full Ledger" }).click();
+  await expect(page).toHaveURL(/\/transactions$/);
+  await page.getByRole("link", { name: "Wallets", exact: true }).click();
+  const transactions = page.getByRole("table", { name: "Transactions and splits history" });
+  await expect(transactions.getByRole("row")).toHaveCount(3);
+  await transactions.getByRole("link", { name: /View Emergency Buffer/ }).click();
+  const detail = page.getByRole("dialog", { name: "Transaction details" });
+  await expect(detail).toContainText("₦500");
+  await expect(detail).toContainText("Emergency Buffer");
+  await page.keyboard.press("Escape");
+  await expect(detail).toHaveCount(0);
+  await expect(page).toHaveURL(/category=wallet$/);
+  await page.setViewportSize({ width: 320, height: 800 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  await page.goto("/split-rules");
+  const progress = page.getByRole("region", { name: "Allocation progress" });
+  await expect(progress).toContainText("Total Allocated₦680");
+  await expect(progress).toContainText("Spend Account Remainder₦520");
+  await page.locator("summary").filter({ hasText: "Actions" }).click();
+  const actions = page.getByRole("list", { name: "Split rule actions" });
+  await expect(actions.getByRole("link", { name: "Add New Rule" })).toBeVisible();
+  await expect(actions.getByRole("link", { name: "Split History" })).toBeVisible();
+  await expect(actions.getByRole("link", { name: "Run Now" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(actions).toBeHidden();
+  await page.goto("/dashboard");
   await page.getByRole("link", { name: "View Account Details" }).click();
   await expect(page.getByRole("heading", { name: "Profile & Settings" })).toBeVisible();
 });

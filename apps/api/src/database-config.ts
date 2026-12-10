@@ -27,6 +27,10 @@ export function sandboxDatabaseUrl(source: string, client: "prisma-cli" | "node-
     throw new Error("Expected a PostgreSQL connection URL. Paste only the URL without the variable name or quotation marks.");
   }
   if (client === "prisma-cli") url.searchParams.set("schema", "sandbox");
+  if (client === "node-postgres" && !isSupabaseHost(url.hostname)) {
+    // Prisma normalizes timestamptz responses as UTC. Local PostgreSQL may inherit the host zone.
+    url.searchParams.set("options", [url.searchParams.get("options"), "-c TimeZone=UTC"].filter(Boolean).join(" "));
+  }
   if (isSupabaseHost(url.hostname)) {
     const certificate = process.env.DATABASE_CA_FILE
       ? resolve(process.env.DATABASE_CA_FILE)

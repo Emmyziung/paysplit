@@ -1,3 +1,5 @@
+import { createTransactionsRouter } from "./modules/transactions/transactions.routes.ts";
+import type { createTransactions } from "./modules/transactions/transactions.service.ts";
 import { randomUUID } from "node:crypto";
 import express, { type ErrorRequestHandler } from "express";
 import { z } from "zod";
@@ -40,6 +42,7 @@ type AppOptions = {
   bankChanges?: BankChangesService;
   splitRules?: SplitRulesService;
   ruleReviews?: SplitRuleReviews;
+  transactions?: ReturnType<typeof createTransactions>;
   splitExecution?: ReturnType<typeof createSplitExecution>;
   onboardingLimit?: AuthRateLimit;
   reportAuthError?: (requestId: string) => void;
@@ -80,6 +83,7 @@ export function createApp(db: Pick<PrismaClient, "check" | "providerEvent">, opt
   if (options.splitRules) app.use(createSplitRulesRouter(options.splitRules, options.auth, options.bffToken, options.ruleReviews));
   if (options.destinations) app.use(createDestinationsRouter(options.destinations, options.auth, options.bffToken, options.bankChanges));
 
+  if (options.transactions) app.use(createTransactionsRouter(options.transactions, options.auth, options.bffToken));
   if (options.splitExecution) app.use(createSplitExecutionRouter(options.splitExecution, options.auth, options.bffToken));
   if (options.salary) app.use(createSalaryRouter(options.salary, Boolean(options.salaryProvisioning), options.auth, options.bffToken));
 

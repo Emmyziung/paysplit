@@ -1,5 +1,6 @@
-import type { executionDashboard, ExecutionResult } from "@paysplit/contracts/split-execution";
-import type { z } from "zod";
+import { salaryMonth } from "@paysplit/contracts/salary-account";
+import type { SplitRuleForecast } from "@paysplit/contracts/split-rules";
+import { transactionCategory } from "@paysplit/contracts/transactions";
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
@@ -10,7 +11,9 @@ import { formatNaira } from "../../../features/destinations/money";
 import type { Wallet } from "../../../features/destinations/wallet-view";
 import { verificationCopy } from "../../../features/onboarding/verification-status";
 import { BalanceValue } from "../../../features/salary-account/balance-value";
-import { DepositActivity } from "../../../features/salary-account/deposit-activity";
+import { salaryShare } from "../../../features/split-rules/allocation-forecast";
+import { TransactionTable, TransactionTabs, type ActivityCategory } from "../../../features/transactions/transaction-table";
+import ledgerStyles from "../../../features/transactions/transactions.module.css";
 import { formatSalaryDate } from "../../../features/salary-account/salary-summary";
 import { destinationsApi } from "../../../lib/server/destinations-api";
 import { onboardingApi } from "../../../lib/server/onboarding-api";
@@ -18,6 +21,9 @@ import { requireCustomer } from "../../../lib/server/require-customer";
 import { salaryAccountApi } from "../../../lib/server/salary-account-api";
 import { splitExecutionApi } from "../../../lib/server/split-execution-api";
 import { executionStatus } from "../../../features/split-execution/history";
+import { splitRulesApi } from "../../../lib/server/split-rules-api";
+import { transactionsApi } from "../../../lib/server/transactions-api";
+import { CashFlow } from "./cash-flow";
 import styles from "./dashboard.module.css";
 import { SummaryCarousel } from "./summary-carousel";
 
@@ -27,7 +33,6 @@ export const maxDuration = 90;
 const timeZone = "Africa/Lagos";
 const date = new Intl.DateTimeFormat("en-NG", { timeZone, weekday: "long", day: "numeric", month: "long", year: "numeric" });
 const hour = new Intl.DateTimeFormat("en-NG", { timeZone, hour: "numeric", hourCycle: "h23" });
-const cashflowMonth = new Intl.DateTimeFormat("en-NG", { timeZone: "UTC", month: "short", year: "2-digit" });
 const metricLabels = ["Salary Account Balance", "Split Allocation", "Total in Wallets", "Expected Next Split Run"] as const;
 const zero = "₦0.00";
 
@@ -66,65 +71,28 @@ function Metric({ label, href, value, children }: { label: string; href: string;
   );
 }
 
-type CashFlowMonth = z.infer<typeof executionDashboard>["months"][number];
-
-function CashFlow({ months }: { months?: readonly CashFlowMonth[] }) {
-  const rows = months ?? [];
-  const max = rows.reduce((maximum, row) => [row.salaryReceivedMinor, row.walletAllocatedMinor]
-    .reduce((largest, amount) => BigInt(amount) > largest ? BigInt(amount) : largest, maximum), 0n);
-  const total = rows.reduce((amount, row) => amount + BigInt(row.walletAllocatedMinor), 0n);
-  const scale = (amount: string) => max > 0n ? Number(BigInt(amount) * 1000n / max) / 10 : 0;
-  const monthLabel = (month: string) => cashflowMonth.format(new Date(`${month}-01T00:00:00Z`));
-  return (
-    <section className={styles.flow} aria-labelledby="cash-flow-heading">
-      <h2 id="cash-flow-heading">Salary Allocation &amp; Split Cash Flow</h2>
-      <div className={styles.flowHeading}>
-        <div><p>{money(months ? total.toString() : undefined)}</p><span className="text-xs text-muted-foreground">Allocated to Wallets over nine months</span></div>
-        <div className={styles.legend}><span>Salary received</span><span>Wallet allocations</span></div>
-      </div>
-      {max > 0n ? (
-        <>
-          <div className={`${styles.plot} ${styles.flowBars}`} aria-hidden="true">
-            {rows.map((row) => <div key={row.month} className={styles.barGroup}>
-              <span style={{ height: `${scale(row.salaryReceivedMinor)}%` }} />
-              <span style={{ height: `${scale(row.walletAllocatedMinor)}%` }} />
-            </div>)}
-          </div>
-          <ul className="sr-only" aria-label="Cash flow by month">
-            {rows.map((row) => <li key={row.month}>{monthLabel(row.month)}. Salary received {money(row.salaryReceivedMinor)}. Wallet allocations {money(row.walletAllocatedMinor)}.</li>)}
-          </ul>
-        </>
-      ) : <div className={styles.plot}><p>{months ? "No salary or Wallet activity yet" : "Cash flow is temporarily unavailable"}</p></div>}
-      <div className={styles.months} aria-hidden="true">{rows.map(({ month }) => <span key={month}>{monthLabel(month)}</span>)}</div>
-    </section>
-  );
-}
-
-function SalaryPartition({ balance, run }: { balance?: string; run?: ExecutionResult | null }) {
-  const allocation = run ? Number(BigInt(run.allocatedMinor) * 1000n / BigInt(run.source.amountMinor)) / 10 : 0;
-  const skipped = run?.outcomes.filter((outcome) => outcome.reason).length ?? 0;
-  return (
-    <section className={styles.partition} aria-labelledby="salary-partition-heading">
-      <header className={styles.panelHeading}>
-        <h2 id="salary-partition-heading">Salary Partition</h2>
-        <Link href={run ? `/split-rules/history/${run.id}` : "/split-rules/history"} className={styles.actionLink}>
-          {run ? "View split" : "Split history"} <span className={styles.chevron} aria-hidden="true" />
-        </Link>
-      </header>
-      <div className={styles.partitionCard}>
-        <div className={`${styles.ring} ${styles.postedRing}`} style={{ "--allocation": `${allocation}%` } as CSSProperties}>
-          <div><span>{run ? "Latest split remainder" : "Salary Remaining"}</span><strong>{money(run?.remainderMinor ?? balance)}</strong></div>
+function SalaryPartition({ forecast, unavailable }: { forecast: SplitRuleForecast; unavailable: boolean }) {
+  const wallet = forecast ? salaryShare(forecast.walletMinor, forecast.baselineMinor) : 0;
+  const allocated = forecast ? salaryShare(forecast.allocatedMinor, forecast.baselineMinor) : 0;
+  return <section className={styles.partition} aria-labelledby="salary-partition-heading">
+    <header className={styles.panelHeading}>
+      <h2 id="salary-partition-heading">Salary Partition</h2>
+      <Link href="/split-rules" className={styles.actionLink}>See rules <span className={styles.chevron} aria-hidden="true" /></Link>
+    </header>
+    <div className={styles.partitionCard}>
+      <div className={`${styles.ring} ${styles.forecastRing}`} style={{ "--wallet": `${wallet}%`, "--allocated": `${allocated}%` } as CSSProperties}>
+        <div><span>Salary Remaining</span><strong>{money(forecast?.remainderMinor)}</strong>
+          {forecast && <small>{Math.round(100 - allocated)}% left</small>}
         </div>
-        <div className={styles.partitions}>
-          <Link href="/wallets"><strong>{money(run?.allocatedMinor ?? "0")}</strong><span>Wallets</span><i className={styles.chevron} aria-hidden="true" /></Link>
-          <Link href="/beneficiaries"><strong>{zero}</strong><span>Beneficiaries</span><i className={styles.chevron} aria-hidden="true" /></Link>
-        </div>
-        {run && <p className="justify-self-start text-xs text-muted-foreground">
-          {executionStatus[run.status]}{skipped > 0 && ` · ${skipped} skipped ${skipped === 1 ? "rule" : "rules"}`}
-        </p>}
       </div>
-    </section>
-  );
+      <div className={styles.partitions}>
+        <Link href="/wallets"><strong>{money(forecast?.walletMinor)}</strong><span>Wallets</span><i className={styles.chevron} aria-hidden="true" /></Link>
+        <Link href="/beneficiaries"><strong>{money(forecast?.beneficiaryMinor)}</strong><span>Beneficiaries</span><i className={styles.chevron} aria-hidden="true" /></Link>
+      </div>
+      {!forecast && (unavailable ? <p role="alert" className={styles.forecastMessage}>Salary forecast is temporarily unavailable.</p> :
+        <Link className={`${styles.actionLink} ${styles.forecastMessage}`} href="/salary-account#salary-income">Set expected salary</Link>)}
+    </div>
+  </section>;
 }
 
 function WalletPreview({ wallets }: { wallets: Wallet[] | undefined }) {
@@ -150,12 +118,24 @@ function WalletPreview({ wallets }: { wallets: Wallet[] | undefined }) {
   );
 }
 
-export default async function DashboardPage() {
+export default async function DashboardPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const customer = await requireCustomer();
   if (!customer) return <AccountUnavailable path="/dashboard" />;
-  const [result, account, wallets, executions, eligible] = await Promise.all([
+  const requested = await searchParams;
+  const month = salaryMonth.safeParse(requested.month).data;
+  const activity = transactionCategory.safeParse(requested.activity).data;
+  const activityQuery = new URLSearchParams({ limit: "5" });
+  if (activity) activityQuery.set("category", activity);
+  const dashboardHref = (values: { month?: string; activity?: ActivityCategory }, anchor: string) => {
+    const query = new URLSearchParams();
+    if (values.month) query.set("month", values.month);
+    if (values.activity) query.set("activity", values.activity);
+    return `/dashboard${query.size ? `?${query}` : ""}#${anchor}`;
+  };
+  const [result, account, wallets, executions, eligible, forecast, feed] = await Promise.all([
     onboardingApi.overview(), salaryAccountApi.overview(), walletSummary(),
-    splitExecutionApi.dashboard(), splitExecutionApi.receipts(undefined, "1"),
+    splitExecutionApi.dashboard(month), splitExecutionApi.receipts(undefined, "1"),
+    splitRulesApi.forecast(), transactionsApi.list(activityQuery),
   ]);
   const profile = result.status === "ok" ? result.value : undefined;
   const salary = account.status === "ok" ? account.value : undefined;
@@ -232,17 +212,23 @@ export default async function DashboardPage() {
         )}
         <div className={styles.panels}>
           <div className={styles.charts}>
-            <CashFlow months={execution?.months} />
-            <SalaryPartition balance={salary?.balanceMinor} run={latestRun} />
+            <CashFlow key={execution?.months[0]?.month} months={execution?.months}
+              previousHref={execution?.previousMonth ? dashboardHref({ month: execution.previousMonth, activity }, "cash-flow") : undefined}
+              nextHref={execution?.nextMonth ? dashboardHref({ month: execution.nextMonth, activity }, "cash-flow") : undefined} />
+            <SalaryPartition forecast={forecast.status === "ok" ? forecast.value : null} unavailable={forecast.status !== "ok"} />
           </div>
           <div className={styles.desktopDetails}>
-            <section className={styles.activity} aria-labelledby="activity-heading">
-              <header className={styles.panelHeading}><h2 id="activity-heading">Recent Activity &amp; Splits</h2></header>
-              {latestRun && <Link href={`/split-rules/history/${latestRun.id}`} className="mb-2 block rounded-xl bg-[#edf8ff] p-3 text-sm text-link">
-                {latestRun.trigger === "automatic" ? "Automatic split" : "Run Now"} · {money(latestRun.allocatedMinor)} to Wallets
-              </Link>}
-              <DepositActivity mode="recent" deposits={salary?.deposits.slice(0, 3) ?? []} unavailable={!salary} />
-              {latest && <Link href="/salary-account#confirmed-deposits" className={styles.activityLink}>View Confirmed Deposits <span aria-hidden="true">→</span></Link>}
+            <section className={styles.activity} aria-labelledby="activity-heading" id="recent-activity">
+              <header className={ledgerStyles.heading}>
+                <h2 id="activity-heading">Recent Activity &amp; Splits</h2>
+                <TransactionTabs category={activity} href={(filter) => dashboardHref({ month, activity: filter }, "recent-activity")} />
+              </header>
+              <TransactionTable items={feed.status === "ok" ? feed.value.items : []} unavailable={feed.status !== "ok"}
+                detailHref={(transaction) => `/transactions?${new URLSearchParams({ transaction, from: "dashboard", ...(activity ? { category: activity } : {}) })}`} />
+              <footer className={ledgerStyles.footer}>
+                {feed.status === "ok" && <span>Showing {feed.value.items.length} of {feed.value.total} activity entries</span>}
+                <Link href="/transactions" className={styles.activityLink}>View Full Ledger <span aria-hidden="true">→</span></Link>
+              </footer>
             </section>
             <WalletPreview wallets={wallets?.preview} />
           </div>

@@ -10,7 +10,7 @@ import {
   destinationPaths, destinationQuery, destinationView, editDestination, lookupAccount, lookupView, reviewBankChange,
 } from "../src/destinations.ts";
 import {
-  createSplitRule, editSplitRule, reviewSplitRule, revisionInput, splitRuleList, splitRuleParams, splitRulePaths,
+  createSplitRule, editSplitRule, reviewSplitRule, revisionInput, splitRuleForecast, splitRuleList, splitRuleParams, splitRulePaths,
   splitRuleQuery, splitRuleReview, splitRuleView,
 } from "../src/split-rules.ts";
 
@@ -21,9 +21,11 @@ import {
 
 import { listPage } from "../src/destinations.ts";
 import {
-  executionDashboard, executionHistory, executionParams, executionPaths, executionQuery, executionReceipts,
+  executionDashboard, executionDashboardQuery, executionHistory, executionParams, executionPaths, executionQuery, executionReceipts,
   executionResult, executionReview, runNowConfirmation, runNowInput,
 } from "../src/split-execution.ts";
+
+import { transactionPage, transactionParams, transactionPaths, transactionQuery, transactionView } from "../src/transactions.ts";
 
 const security = [{ bff: [] }];
 const sessionSecurity = [{ bff: [], customerSession: [] }];
@@ -80,8 +82,8 @@ function post(operationId: string, schema: ZodType, status: number, result: type
 function configurationOperation(
   operationId: string,
   { result, path, query, body, status = 200, throttled = false }: {
-    result?: ZodType; path?: typeof destinationParams | typeof splitRuleParams | typeof salaryDepositParams | typeof executionParams;
-    query?: typeof destinationQuery | typeof splitRuleQuery | typeof listPage | typeof executionQuery | typeof salaryOverviewQuery;
+    result?: ZodType; path?: typeof destinationParams | typeof splitRuleParams | typeof salaryDepositParams | typeof executionParams | typeof transactionParams;
+    query?: typeof destinationQuery | typeof splitRuleQuery | typeof listPage | typeof executionQuery | typeof salaryOverviewQuery | typeof executionDashboardQuery | typeof transactionQuery;
     body?: ZodType; status?: number; throttled?: boolean;
   },
 ) {
@@ -167,6 +169,7 @@ export const document = createDocument({
       get: configurationOperation("listSplitRules", { result: splitRuleList, query: splitRuleQuery }),
       post: configurationOperation("createSplitRuleDraft", { result: rule, body: createSplitRule, status: 201 }),
     },
+    [splitRulePaths.forecast]: { get: configurationOperation("readAllocationForecast", { result: splitRuleForecast }) },
     [splitRulePaths.detail]: {
       get: configurationOperation("readSplitRule", { result: rule, path: splitRuleParams }),
       put: configurationOperation("editSplitRule", { result: rule, path: splitRuleParams, body: editSplitRule }),
@@ -185,7 +188,9 @@ export const document = createDocument({
     },
     [executionPaths.history]: { get: configurationOperation("listSplitExecutions", { result: executionHistory, query: executionQuery }) },
     [executionPaths.detail]: { get: configurationOperation("readSplitExecution", { result: executionResult, path: executionParams }) },
-    [executionPaths.dashboard]: { get: configurationOperation("readSplitDashboard", { result: executionDashboard }) },
+    [executionPaths.dashboard]: { get: configurationOperation("readSplitDashboard", { result: executionDashboard, query: executionDashboardQuery }) },
+    [transactionPaths.collection]: { get: configurationOperation("listTransactions", { result: transactionPage, query: transactionQuery }) },
+    [transactionPaths.detail]: { get: configurationOperation("readTransaction", { result: transactionView, path: transactionParams }) },
     [executionPaths.receipts]: { get: configurationOperation("listRunNowDeposits", { result: executionReceipts, query: listPage }) },
     [executionPaths.review]: { post: configurationOperation("reviewRunNow", { result: executionReview, body: runNowInput }) },
     [executionPaths.confirm]: { post: configurationOperation("confirmRunNow", { result: executionResult, body: runNowConfirmation, throttled: true }) },

@@ -42,9 +42,12 @@ export const executionResult = totals.extend({
 export const executionHistory = z.strictObject({
   items: z.array(executionResult), nextCursor: resourceId.nullable(),
 });
+export const executionDashboardQuery = z.strictObject({ fromMonth: salaryMonth.optional() });
 export const executionDashboard = z.strictObject({
   latest: executionResult.nullable(),
-  months: z.array(z.strictObject({ month: salaryMonth, salaryReceivedMinor: minor, walletAllocatedMinor: minor })),
+  months: z.array(z.strictObject({ month: salaryMonth, walletAllocatedMinor: minor, beneficiaryTransferredMinor: minor })),
+  previousMonth: salaryMonth.nullable(),
+  nextMonth: salaryMonth.nullable(),
 });
 
 export type ExecutionResult = z.infer<typeof executionResult>;

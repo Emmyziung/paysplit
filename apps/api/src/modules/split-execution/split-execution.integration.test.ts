@@ -1,7 +1,7 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { afterAll, afterEach, beforeEach, expect, it, vi } from "vitest";
-import { validateDatabaseTarget } from "../../database-config.ts";
+import { sandboxDatabaseUrl, validateDatabaseTarget } from "../../database-config.ts";
 import { PrismaClient } from "../../generated/prisma/client.ts";
 import { demoBankPayer } from "../../infrastructure/payments/paystack-salary.ts";
 import { AuthError } from "../auth/auth.errors.ts";
@@ -12,13 +12,15 @@ import { destinationsRepository, snapshotRule } from "../destinations/destinatio
 import { recipientEncryption } from "../destinations/recipient-encryption.ts";
 import { salaryPayerMatcher } from "../salary/salary-payer.ts";
 import { salaryEncryptionScope, salaryRepository } from "../salary/salary.repository.ts";
+import { createSplitRulesService } from "../split-rules/split-rules.service.ts";
+import { createTransactions } from "../transactions/transactions.service.ts";
 import { createSplitExecution } from "./split-execution.service.ts";
 
 const url = process.env.DATABASE_URL;
 if (!url || process.env.PAY_SPLIT_DATABASE_TARGET !== "test") throw Error("Use the isolated paysplit_test database");
 validateDatabaseTarget(url, "test");
-const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: url, max: 3 }) });
-const otherDb = new PrismaClient({ adapter: new PrismaPg({ connectionString: url, max: 3 }) });
+const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: sandboxDatabaseUrl(url, "node-postgres"), max: 3 }) });
+const otherDb = new PrismaClient({ adapter: new PrismaPg({ connectionString: sandboxDatabaseUrl(url, "node-postgres"), max: 3 }) });
 const settings = { workflows: { NG: randomUUID() }, nigeriaPayments: true };
 const encryption = recipientEncryption(randomBytes(32).toString("base64url"));
 if (!encryption) throw Error("Missing fixture encryption");
@@ -173,4 +175,71 @@ it("lets a queued automatic run win over a previously created Run Now confirmati
   const run = await db.splitExecution.findUniqueOrThrow({ where: { receiptId: receipt.id } });
   expect(run).toMatchObject({ trigger: "automatic", allocatedMinor: 50_000n });
   expect(await db.walletAllocationEntry.count({ where: { customerId: actor.customerId } })).toBe(2);
+});
+
+
+it("reads each posted movement once and projects active rules from expected salary", async () => {
+  vi.setSystemTime(new Date("2026-01-31T22:59:00Z"));
+  const { actor, deposit } = await fixture();
+  const other = await fixture();
+  const customerId = actor.customerId;
+  const transactions = createTransactions(db);
+  const rules = createSplitRulesService(db, { overview: async () => { throw new Error("Forecast is read-only"); } });
+  expect(await rules.forecast(actor)).toBeNull();
+  await db.$transaction(async (tx) => {
+    for (const [name, kind, category, priority, fixedMinor, basisPoints] of [
+      ["Emergency", "wallet", "Savings", 1, 60_000n, null],
+      ["Unaffordable", "wallet", "Savings", 2, 50_000n, null],
+      ["Family", "beneficiary", "Family", 3, null, 1000],
+      ["Rent", "wallet", "Rent", 4, null, 2000],
+    ] as const) {
+      const destination = await tx.destination.create({ data: { customerId, name, kind, category } });
+      const rule = await tx.splitRule.create({ data: { customerId, destinationId: destination.id, name, priority,
+        status: "active", fixedMinor, basisPoints } });
+      await snapshotRule(tx, rule, null);
+    }
+  });
+  const { receipt } = await deposit();
+  await other.deposit();
+  await salary.review(actor, receipt.id, { kind: "classification", isSalary: true });
+  await db.salaryPreference.upsert({ where: { customerId }, create: { customerId, expectedAmountMinor: 100_000n },
+    update: { expectedAmountMinor: 100_000n } });
+  const forecast = await rules.forecast(actor);
+  expect(forecast).toMatchObject({ baselineMinor: "100000", allocatedMinor: "90000", remainderMinor: "10000",
+    walletMinor: "80000", beneficiaryMinor: "10000" });
+  expect(forecast?.allocations.map(({ destination }) => destination.name)).toEqual(["Emergency", "Family", "Rent"]);
+  vi.setSystemTime(new Date("2026-01-31T23:01:00Z"));
+  expect((await runs.recover(customerId)).completed).toBe(1);
+
+  const first = await transactions.list(customerId, { limit: 1 });
+  expect(first).toMatchObject({ total: 3, previousCursor: null, items: [{ direction: "outgoing", type: "wallet_allocation",
+    occurredAt: "2026-01-31T23:01:00.000Z" }] });
+  const second = await transactions.list(customerId, { limit: 1, after: first.nextCursor ?? undefined });
+  expect(second.items[0].id).not.toBe(first.items[0].id);
+  expect(second.items[0].occurredAt).toBe(first.items[0].occurredAt);
+  const third = await transactions.list(customerId, { limit: 1, after: second.nextCursor ?? undefined });
+  expect(third).toMatchObject({ nextCursor: null, items: [{ type: "salary_deposit", amountMinor: "100000", occurredAt: "2026-01-31T22:59:00.000Z" }] });
+  expect((await transactions.list(customerId, { limit: 1, before: third.previousCursor ?? undefined })).items).toEqual(second.items);
+  expect(await transactions.read(customerId, first.items[0].id)).toEqual(first.items[0]);
+  await expect(transactions.read(other.actor.customerId, first.items[0].id)).rejects.toMatchObject({ code: "RESOURCE_NOT_FOUND" });
+  await expect(transactions.list(other.actor.customerId, { limit: 1, after: first.items[0].id })).rejects.toMatchObject({ code: "RESOURCE_NOT_FOUND" });
+  expect(await transactions.list(customerId, { limit: 10, category: "wallet" })).toMatchObject({ total: 2 });
+  expect(await transactions.list(customerId, { limit: 10, category: "beneficiary" })).toMatchObject({ total: 0, items: [] });
+  const [posting] = await db.$queryRaw<{ localMonth: string }[]>`SELECT
+    to_char("postedAt" AT TIME ZONE 'Africa/Lagos', 'YYYY-MM') AS "localMonth"
+    FROM "sandbox"."WalletAllocationEntry" WHERE "customerId" = ${customerId}::uuid LIMIT 1`;
+  expect(posting.localMonth).toBe("2026-02");
+  expect(await transactions.monthlyAllocations(customerId)).toEqual({
+    months: [{ month: "2026-02", walletAllocatedMinor: "80000", beneficiaryTransferredMinor: "0" }],
+    previousMonth: null, nextMonth: null,
+  });
+  const later = new Date("2026-11-02T12:00:00Z");
+  const originalPeriod = await transactions.monthlyAllocations(customerId, undefined, later);
+  expect(originalPeriod.months).toHaveLength(9);
+  expect(originalPeriod.months[1]).toMatchObject({ month: "2026-03", walletAllocatedMinor: "0" });
+  expect(originalPeriod.nextMonth).toBe("2026-11");
+  expect(await transactions.monthlyAllocations(customerId, "2026-11", later)).toEqual({
+    months: [{ month: "2026-11", walletAllocatedMinor: "0", beneficiaryTransferredMinor: "0" }],
+    previousMonth: "2026-02", nextMonth: null,
+  });
 });

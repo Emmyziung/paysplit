@@ -23,6 +23,9 @@ export function createSplitRulesRouter(service: SplitRulesService, auth?: AuthSe
     const result = await service.create(configurationActor(res), configurationInput(createSplitRule, req.body));
     res.location(`${splitRulePaths.collection}/${result.id}`).status(201).json(result);
   });
+  router.get(splitRulePaths.forecast, async (_req, res) => {
+    res.json(await service.forecast(configurationActor(res)));
+  });
   router.get(detail, async (req, res) => {
     res.json(await service.read(configurationActor(res), configurationInput(splitRuleParams, req.params).ruleId));
   });

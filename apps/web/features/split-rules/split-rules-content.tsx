@@ -1,9 +1,8 @@
-import type { RuleBudget, SplitRuleView } from "@paysplit/contracts/split-rules";
+import type { SplitRuleView } from "@paysplit/contracts/split-rules";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { buttonVariants } from "../../components/ui/button";
 import { splitRulesApi } from "../../lib/server/split-rules-api";
-import { formatNaira } from "../destinations/money";
+import { AllocationForecast } from "./allocation-forecast";
 import { formatAllocation } from "./split-rule-summary";
 import styles from "./split-rules-content.module.css";
 
@@ -14,27 +13,6 @@ const filters = [
 
 type Status = typeof filters[number]["status"];
 const date = new Intl.DateTimeFormat("en-NG", { dateStyle: "medium", timeZone: "Africa/Lagos" });
-
-export function AddRuleLink() {
-  return <Link className={buttonVariants({ className: styles.addRule })} href="/split-rules/new">
-    <span aria-hidden="true">+</span> Add new rule
-  </Link>;
-}
-
-function AllocationProgress({ budget }: { budget: RuleBudget }) {
-  const percent = budget.basisPoints / 100;
-  return (
-    <section className={styles.allocation} aria-label="Allocation progress">
-      <div className={styles.allocationHeading}>
-        <div><h2>Active percentage</h2><strong>{percent}%</strong></div>
-        <div><h2>Active fixed amount</h2><strong>{formatNaira(budget.fixedMinor)}</strong></div>
-      </div>
-      <div className={styles.progressLabel}><span>Allocation progress</span><span>{percent}% of confirmed salary</span></div>
-      <progress className={styles.progress} aria-label="Percentage of salary assigned to active rules" value={Math.min(budget.basisPoints, 10_000)} max={10_000} />
-      {budget.basisPoints > 0 && budget.fixedMinor !== "0" && <p>Affordability depends on the salary received.</p>}
-    </section>
-  );
-}
 
 function RulesTable({ rules }: { rules: SplitRuleView[] }) {
   return (
@@ -71,12 +49,12 @@ export async function SplitRulesContent({ status, after }: { status?: Status; af
   const query = new URLSearchParams();
   if (status) query.set("status", status);
   if (after) query.set("after", after);
-  const result = await splitRulesApi.list(query);
+  const [result, forecast] = await Promise.all([splitRulesApi.list(query), splitRulesApi.forecast()]);
   if (result.status === "signed-out") redirect("/sign-in");
   if (result.status === "not-found" && after) redirect("/split-rules");
   return (
     <div className={styles.summaryPanel}>
-      {result.status === "ok" && <AllocationProgress budget={result.value.activeBudget} />}
+      <AllocationForecast forecast={forecast.status === "ok" ? forecast.value : null} unavailable={forecast.status !== "ok"} />
       <section className={styles.savedRules} aria-labelledby="salary-rules-title">
         <div className={styles.tools}>
           <h2 id="salary-rules-title">All Salary Rules</h2>
@@ -86,7 +64,6 @@ export async function SplitRulesContent({ status, after }: { status?: Status; af
                 href={filter.status ? `/split-rules?status=${filter.status}` : "/split-rules"}>{filter.label}</Link>
             ))}
           </nav>
-          <div className={styles.mobileOnly}><AddRuleLink /></div>
         </div>
         {result.status === "ok" ? <>
           {result.value.items.length ? <RulesTable rules={result.value.items} /> : <p className={styles.empty}>No {status ? `${status} ` : ""}split rules yet.</p>}
