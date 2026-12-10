@@ -508,3 +508,28 @@ it("twelve overlapping workers settle and advance once, and twelve deliveries cr
   expect(await db.salaryReceipt.count({where:{reference:payment.reference}})).toBe(1);
   expect(await salaryBalance(db,t.owner)).toEqual({balance:160_000n,held:0n,available:160_000n});
 });
+
+it("preserves the unpaid mandate after a label-only rule edit", async () => {
+  const t=await payoutFixture();
+  const services=createSplitRulesService(db,{overview:async()=>({capabilities:{configureDrafts:true,activateRules:true}} as never)});
+  const rule=await db.splitRule.findFirstOrThrow({where:{customerId:t.owner,destinationId:t.beneficiaryId}});
+  await services.edit(t.actor,rule.id,{revision:rule.revision, destinationId:rule.destinationId,name:"New label",priority:rule.priority,allocation:{method:"fixed",currency:"NGN",amountMinor:String(rule.fixedMinor)}});
+  t.setOutcome(t.response("success"));
+  await t.runner.recover(t.owner);
+  const run=await t.execution.read(t.actor,t.run.id);
+  expect({actual:run.beneficiaryTransferredMinor,reason:run.outcomes[0].reason}).toEqual({actual:"10000",reason:null});
+});
+
+it("rejects a pending payout after an intervening pause even if the original values are restored", async () => {
+  const test = await payoutFixture();
+  const rule = await db.splitRule.findFirstOrThrow({ where: { destinationId: test.beneficiaryId } });
+  for (const status of ["paused", "active"]) {
+    await db.$transaction(async tx => {
+      const changed = await tx.splitRule.update({ where: { id: rule.id }, data: { status, revision: { increment: 1 } } });
+      await snapshotRule(tx, changed, 1);
+    });
+  }
+  await test.runner.recover(test.owner);
+  expect(test.provider.submit).not.toHaveBeenCalled();
+  expect((await test.execution.read(test.actor, test.run.id)).outcomes[0].reason).toBe("authorization_changed");
+});

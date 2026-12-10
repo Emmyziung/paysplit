@@ -37,11 +37,24 @@ export async function approvedDestination(tx: Prisma.TransactionClient, outcome:
   customerId: string; ruleId: string; revision: number; destinationId: string; destinationKind: string;
 }) {
   const current = await tx.splitRule.findFirst({
-    where: { id: outcome.ruleId, customerId: outcome.customerId, revision: outcome.revision, status: "active",
+    where: { id: outcome.ruleId, customerId: outcome.customerId, status: "active",
       archivedAt: null, destinationId: outcome.destinationId, destination: { archivedAt: null, kind: outcome.destinationKind } },
-    select: { id: true },
+    select: { revision: true },
   });
-  if (!current) return null;
+  if (!current || current.revision < outcome.revision) return null;
+  if (current.revision > outcome.revision) {
+    const chain = await tx.splitRuleRevision.findMany({
+      where: { customerId: outcome.customerId, ruleId: outcome.ruleId,
+        number: { gte: outcome.revision, lte: current.revision } },
+      orderBy: { number: "asc" },
+      select: { destinationId: true, status: true, fixedMinor: true, basisPoints: true, priority: true, recipientNumber: true },
+    });
+    const [original] = chain;
+    if (chain.length !== current.revision - outcome.revision + 1 || !original || chain.some(row =>
+      row.status !== "active" || row.destinationId !== original.destinationId || row.recipientNumber !== original.recipientNumber ||
+      row.fixedMinor !== original.fixedMinor || row.basisPoints !== original.basisPoints || row.priority !== original.priority
+    )) return null;
+  }
   return tx.splitRuleRevision.findUnique({
     where: { customerId_ruleId_number: { customerId: outcome.customerId, ruleId: outcome.ruleId, number: outcome.revision } },
     select: { recipient: true },
