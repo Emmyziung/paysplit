@@ -2,13 +2,13 @@
 
 ## 1. Requirements and scope
 
-Completed and verified on December 9, 2026. Module 5 delivers salary account provisioning, deposit verification, customer salary identification and month selection, and an atomic handoff for Module 6. [Delivery plan](../delivery/MODULE_05_SALARY_ACCOUNT_AND_LEDGER.md)
+The original delivery was completed and verified on December 9, 2026. The revised salary identification and cycle rules are pending implementation. [Pending corrections](../delivery/MODULE_05_SALARY_ACCOUNT_AND_LEDGER.md#2-pending-corrections) Module 5 delivers salary account provisioning, deposit verification, customer salary identification and month selection, and an atomic handoff for Module 6. [Delivery plan](../delivery/MODULE_05_SALARY_ACCOUNT_AND_LEDGER.md)
 
 ## 2. Provider evidence
 
 ### Test Bank
 
-The existing Test Mode deposit was checked through both the original webhook and Paystack Verify Transaction. Both gave a masked payer account number and no stable sender identifier. Both assigned virtual accounts were Test Bank accounts. Use the customer's salary confirmation in this path.
+The existing Test Mode deposit was checked through both the original webhook and Paystack Verify Transaction. Both gave a masked payer account number and no stable sender identifier. Both assigned virtual accounts were Test Bank accounts. The deployed flow uses customer confirmation for each salary deposit.
 
 ### Titan
 

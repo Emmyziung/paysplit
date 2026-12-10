@@ -77,6 +77,7 @@ Use each **Done when** gate to verify what works, what is rejected, and what rec
 - [x] **Backend** — Provision dedicated accounts for eligible customers. Store expected salary dates separately from confirmed funds.
 - [x] **Backend** — Verify incoming events and match them to the right account. Commit the receipt, balanced journal, and downstream work together.
 - [x] **Frontend** — Show provisioning status, account details and copy/share controls, expected salary, confirmed receipts, and the ledger-backed balance.
+- [ ] **Correction** — Add saved payer matching and raise confirmation, and base cycle eligibility on the ledger credit time and actual prior-month Awaiting salary state. [Module 5 corrections](MODULE_05_SALARY_ACCOUNT_AND_LEDGER.md#2-pending-corrections)
 
 [Module 5 detailed plan](MODULE_05_SALARY_ACCOUNT_AND_LEDGER.md) · [Implementation record](../implementation/MODULE_05_SALARY_ACCOUNT_AND_LEDGER.md)
 
@@ -87,7 +88,7 @@ Use each **Done when** gate to verify what works, what is rejected, and what rec
 **Goal** — Show the first working salary-to-Wallet split in the customer app.
 
 - [ ] **Backend** — Apply active rules in priority order. Calculate percentages from the original confirmed salary, skip unaffordable rules, and leave the remainder in the salary account.
-- [ ] **Backend** — Give automatic execution and Run Now one transactional claim path. Store rule snapshots and outcomes for history.
+- [ ] **Backend** — Run one automatic split per assigned cycle. Give automatic execution and Run Now one transactional receipt claim path. For a separate confirmed salary deposit in an already-used cycle, Run Now can use its eligible, unallocated funds after review. Preserve the original automatic run and next month’s slot. Store rule snapshots and outcomes for history.
 - [ ] **Frontend** — Connect Run Now preview and confirmation. Show actual allocations, skipped rules, and remainder in the dashboard and split history.
 
 **Done when** — A confirmed salary funds a Wallet and the screen agrees with the ledger. Automatic execution racing Run Now produces one claim. An unaffordable allocation is skipped without overspending.
@@ -116,8 +117,8 @@ Use each **Done when** gate to verify what works, what is rejected, and what rec
 
 **Goal** — Give customers a consistent record of their money and control over their account.
 
-- [ ] **Backend** — Complete ledger-backed dashboard totals, searchable history, receipts, CSV/PDF statements, and authorized user-data exports.
-- [ ] **Backend** — Deliver the documented in-app and email notices. Apply preferences and avoid duplicate delivery. Complete profile, salary, and security settings.
+- [ ] **Backend** — Complete ledger-backed dashboard totals, searchable history, receipts, CSV/PDF statements, and authorized user-data exports. Use Paystack payment time in transaction history and preserve verification and ledger credit times for audit.
+- [ ] **Backend** — Deliver the documented in-app and email notices. Include the reminder to set expected pay for automatic splitting and the notice for an additional salary receipt when its cycle already ran automatically. Apply preferences and avoid duplicate delivery. Complete profile, salary, and security settings.
 - [ ] **Frontend** — Connect transaction details, downloads, notifications, and settings. Finish loading, empty, and error states.
 
 **Done when** — Dashboard, history, receipts, and statements reconcile to the ledger. Unauthorized downloads fail. A repeated event cannot send duplicate notices.
@@ -135,7 +136,7 @@ Use each **Done when** gate to verify what works, what is rejected, and what rec
 
 ## Decisions to resolve in the relevant module
 
-- **Before salary and split work** — Confirm what qualifies as salary, how multiple or late receipts map to a cycle, what Run Now can claim, and how rounding, fees, and pending payouts affect allocation.
+- **Before split and payout work** — Implement and verify the Module 5 salary intake corrections. Review rounding, fees, and pending payouts against the allocation rules and provider evidence.
 - **Before reporting and settings work** — Confirm statement fields and periods, receipt sharing, data retention, and account closure.
 - **When a sandbox check fails** — Bring the evidence and alternatives to the project owner. Continue independent modules while the dependent decision is open.
 

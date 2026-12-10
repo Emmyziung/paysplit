@@ -46,9 +46,9 @@ Use integer division. Record a zero result as skipped and create no movement.
 ### FIN-05 · Confirmed funds only
 
 ```text
-Expected date → forecast or reminder
-Verified receipt → match account and currency → classify salary
-  → confirm availability → post to ledger → eligible for a split
+Expected date → forecast, Awaiting salary and month-choice cutoff
+Verified deposit → match account, currency and available funds → post to ledger
+  → identify salary → resolve the open cycle using credit time → eligible for a split
 ```
 
 Clamp days 29–31 to month-end where needed in the configured business time zone. Quarantine ambiguous credits. A preview or admin request cannot create a confirmed receipt.
@@ -56,7 +56,7 @@ Clamp days 29–31 to month-end where needed in the configured business time zon
 ### FIN-06 · One claim per source and cycle
 
 - Give automatic and manual runs one transactional claim path.
-- Enforce uniqueness for the provider payment, qualifying receipt, and applicable user/pay-cycle claim.
+- Enforce uniqueness for the provider payment, the execution claim on each qualifying receipt, and the automatic claim for each customer and cycle. A separate eligible receipt can be used through Run Now without repeating the automatic cycle.
 - On Run Now confirmation, recheck the reviewed receipt, rule version, and claimable funds. A competing caller gets the winning reference or a safe conflict.
 - Resume the original execution. Under the proposed policy, remainders and funds released by failed rules do not start another run.
 

@@ -15,21 +15,18 @@ Provider events can arrive late, twice, or out of order. Manual and automatic sp
 
 See the [financial invariants](../controls/FINANCIAL_INVARIANTS.md) and [PostgreSQL transaction isolation](https://www.postgresql.org/docs/current/transaction-iso.html).
 
-### Proposed sandbox policy for review
+### Salary intake and execution policy
 
 **Receipt and cycle**
 
-- Record a unique verified and available local-currency deposit. Classify it as salary through customer confirmation or verified sender evidence and the expected amount. Store unknown or rejected credits in the ledger and exclude them from split eligibility.
-- For the Nigerian demo, derive the arrival month from the provider payment timestamp in `Africa/Lagos`. An unresolved previous month can be chosen before the expected payday of the arrival month. At midnight on payday, the previous-month option closes. A pending choice still requires an explicit answer. The date itself creates no work.
-- Reserve one receipt for each customer and month. Additional deposits can credit the account without creating another instruction for an assigned month. [Module 5 plan](../delivery/MODULE_05_SALARY_ACCOUNT_AND_LEDGER.md)
-- Set production policies for split paychecks, late salary, and adjustments separately.
+- Record verified credits independently of salary classification. Confirm the first payroll source with the customer. Match future payer identity and expected amount separately. A confirmed change in pay updates the saved amount and qualifies that receipt.
+- Use the ledger credit timestamp in Africa/Lagos for cycle eligibility. Keep the original provider payment and PaySplit verification timestamps. The previous month is available only when salary was genuinely awaited and the choice remains within the cutoff. A closed cycle cannot trigger an automatic split.
+- Reserve one automatic instruction per customer and cycle. Additional salary receipts leave the next month's slot open. [Pending Module 5 corrections](../delivery/MODULE_05_SALARY_ACCOUNT_AND_LEDGER.md#2-pending-corrections)
 
-**Run Now**
+**Run Now. Module 6**
 
-- If no rule can run, show that outcome and leave the receipt unclaimed.
-- After rule activation and explicit review, allow a claim on an eligible unprocessed receipt.
-- Exclude attempted runs, pooled funds, prior remainders, and Wallet returns.
-- Include Wallet and Beneficiary rules in both modes, subject to product approval.
+- Let the customer preview and confirm a run on a distinct, eligible, unallocated salary receipt. This includes a second receipt in a cycle whose automatic split already ran. Record the manual run separately and preserve the automatic cycle record.
+- Automatic execution and Run Now share the same receipt claim. If no rule can run, show that outcome and leave the receipt unclaimed. Exclude attempted runs, pooled funds, prior remainders, and Wallet returns. Module 7 adds external Beneficiary payouts.
 
 **Rule decisions**
 
