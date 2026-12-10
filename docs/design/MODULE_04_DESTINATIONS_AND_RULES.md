@@ -27,3 +27,5 @@ The December 9 review comparison places the saved design on the left and the res
 The December 9 follow-up exports the active Home icon from node `6260:6092` and the Wallet and Beneficiary rule icons from nodes `6370:15707` and `6370:15714`. Destination choices sit side by side above the mobile breakpoint. The mobile Wallet create action sits below the carousel.
 
 Filled blue buttons use the logo’s `#33A7F5` with plain white labels. This color combination has a 2.63:1 contrast ratio. Create Wallet is a shorter button with a plus sign, with extra space below the mobile carousel.
+
+The shared customer dialog uses the Wallet modal’s faded gray woodgrain as its top background. The asset comes from the saved Figma file’s header layer `6170:45280`, with the original crop and white fade matched against the saved Wallet render. [Header asset](../../apps/web/public/customer/modal-header.png)

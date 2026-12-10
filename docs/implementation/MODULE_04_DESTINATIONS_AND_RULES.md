@@ -51,3 +51,5 @@ Create Wallet, Add Beneficiary, and Create Split Rule use a centered dialog over
 Data panels and individual forms use the PaySplit mark to indicate work in progress. Motion stops when the browser requests reduced motion.
 
 The Chromium checks confirmed the modal flow, keyboard access to the Wallet overview at 320 px, direct activation review, wrong-password rejection, and cancellation back to the saved draft. All 20 PostgreSQL cases passed.
+
+The shared signed-in dialog now uses the faded Figma header artwork. Chromium verified the artwork, heading focus, and close link at 390 px and 1440 px. The sign-in page uses its existing styling. Both destination and split-rule browser scenarios passed. [Design and asset](../design/MODULE_04_DESTINATIONS_AND_RULES.md)
