@@ -147,6 +147,7 @@ export function paystackSalary(testKey: string | undefined, request = fetch) {
       if (!payment) return "pending";
       if (payment.domain !== "test" || payment.reference !== ref) throw new SalaryProviderError("mismatch");
       if (payment.channel !== "dedicated_nuban" && payment.authorization?.channel !== "dedicated_nuban") return "unrelated";
+      if (["failed", "abandoned", "reversed"].includes(payment.status)) throw new SalaryProviderError("rejected");
       if (payment.status !== "success") return "pending";
       const paidAt = payment.paid_at ?? payment.paidAt;
       if (payment.currency !== "NGN" || !payment.customer || !payment.authorization?.receiver_bank_account_number || !paidAt) {

@@ -254,7 +254,8 @@ export function salaryRepository(
         }
         const now = new Date();
         if (!account.activatedAt || payment.paidAt < account.activatedAt || payment.paidAt > now) return "payment_outside_assignment";
-        if (!(await lockedEligibility(tx, owner.id, eligibility, now)).provisionSalaryAccount) return "ineligible";
+        const access = await lockedEligibility(tx, owner.id, eligibility, now);
+        if (!access.provisionSalaryAccount) return access.checking ? "pending" : "ineligible";
 
         const preferences = await tx.salaryPreference.findUnique({ where: { customerId: owner.id } });
         const creditedAt = new Date();

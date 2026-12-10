@@ -290,3 +290,27 @@ describe("salary deposits on PostgreSQL", () => {
     expect(await db.salaryReceipt.count({ where: { reference: payment.reference } })).toBe(0);
   });
 });
+
+it("recovers a verified deposit by cron alone after eleven unsuccessful lookups", async () => {
+  const { actor, transfer } = await owner(true, false);
+  const payment = transfer();
+  const provider = {
+    provision: vi.fn(), verify: vi.fn().mockRejectedValue(Error("Temporary outage")),
+    listDeposits: vi.fn().mockResolvedValue({ deposits: [], hasMore: false }),
+  };
+  const worker = salaryDeposits(db, repository, provider);
+  await worker.enqueue(payment.reference, Number(payment.amountMinor));
+  const check = () => db.salaryDepositCheck.findUniqueOrThrow({ where: { reference: payment.reference } });
+  for (let attempt = 1; attempt <= 11; attempt++) {
+    await worker.recover();
+    const saved = await check();
+    expect(saved).toMatchObject({ status: "pending", attempts: attempt });
+    if (attempt === 11) expect(saved.dueAt.getTime() - Date.now()).toBe(6 * 3_600_000);
+    vi.setSystemTime(saved.dueAt);
+  }
+  provider.verify.mockResolvedValue(payment);
+  await worker.recover();
+  expect((await check()).status).toBe("done");
+  expect(await db.salaryReceipt.count({ where: { customerId: actor.customerId } })).toBe(1);
+  expect((await repository.overview(actor.customerId, true)).balanceMinor).toBe("100000");
+});

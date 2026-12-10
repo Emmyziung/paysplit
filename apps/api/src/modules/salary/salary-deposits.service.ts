@@ -63,16 +63,20 @@ export function salaryDeposits(
         const payment = await provider.verify(item.reference);
         result = typeof payment === "string" ? payment : await repository.postDeposit(payment, item.expectedAmountMinor);
       } catch (error) {
-        result = error instanceof SalaryProviderError && error.outcome === "mismatch" ? "payment_mismatch" : "pending";
+        result = "pending";
+        if (error instanceof SalaryProviderError && error.outcome !== "transient") {
+          result = error.outcome === "mismatch" ? "payment_mismatch" : "provider_rejected";
+        }
       }
-      const pending = (result === "pending" && item.attempts < 10)
+      const pending = result === "pending"
         || (["ineligible", "unknown_assignment"].includes(result) && item.attempts < 5);
+      const retryDelay = item.attempts >= 10 ? 6 * hour : Math.min(2 ** item.attempts * minute, hour);
       const completed = result === "posted" || result === "unrelated";
       const update = await db.salaryDepositCheck.updateMany({
         where: { reference: item.reference, dueAt: lease },
         data: {
           status: completed ? "done" : pending ? "pending" : "exception",
-          dueAt: pending ? new Date(Date.now() + Math.min(2 ** item.attempts * minute, hour)) : lease,
+          dueAt: pending ? new Date(Date.now() + retryDelay) : lease,
           reason: completed ? null : result,
         },
       });

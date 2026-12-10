@@ -7,3 +7,9 @@ The [worker](../../apps/api/src/modules/payouts/payout-worker.ts) discards stale
 For an affected sandbox customer, the owner checks the original Paystack reference against the payout recipient, amount, settlement and reversal entries, and any spending since release. Inspect existing payout conflict audit entries as well as the current issue. Record the evidence and obtain owner approval for any correction before clearing a block. Keep unresolved cases blocked.
 
 The restricted local PostgreSQL suite passed all 13 split-execution cases, including callback ordering before and during lookup, conflict retention through an outage, and twelve concurrent recoveries or deposit deliveries.
+
+## 2. Salary receipt recovery
+
+[Deposit verification](../../apps/api/src/modules/salary/salary-deposits.service.ts) keeps transient failures on the same pending inbox row. After eleven unsuccessful checks the worker retries every six hours. Definitive rejection and mismatches enter exception review. For an old exhausted reference, verify the original assignment and evidence before the owner requeues that single row for provider readback.
+
+All 15 salary adapter and deposit checks passed, including recovery by cron without a replacement callback.
