@@ -15,7 +15,7 @@ The Next.js BFF, real sandbox integrations, and accurate money processing are es
 ### Salary and splits
 
 - **Funding** — Use dedicated collection accounts. The full-stack brief excludes external bank debits. Confirmed available salary triggers splits. Expected dates are forecasts. Jobs handle reminders, recovery, and reconciliation.
-- **Receipt and cycle** — The pending Module 5 corrections define payer recognition, changed salary confirmation, and eligibility based on ledger credit time. Production provider validation remains open. [Module 5 corrections](../delivery/MODULE_05_SALARY_ACCOUNT_AND_LEDGER.md#2-pending-corrections)
+- **Receipt and cycle** — The Module 5 corrections define payer recognition, changed salary confirmation, and eligibility based on ledger credit time. Production provider validation remains open. [Module 5 corrections](../delivery/MODULE_05_SALARY_ACCOUNT_AND_LEDGER.md#2-salary-identification-and-cycle-corrections)
 - **Run Now** — Module 6 supports a distinct eligible, unallocated receipt even when its month has already used its automatic split. FR-18 and FR-28 still require a shared receipt claim. [ADR 002](002-ledger-and-execution.md#salary-intake-and-execution-policy)
 - **Allocation details** — FR-15 sets the earlier-created tie-breaker. Confirm a stable fallback, rounding, and behavior while a higher-priority payout is pending. Keep the runtime funds ceiling and skip unaffordable rules under FR-19.
 

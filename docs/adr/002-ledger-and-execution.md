@@ -21,7 +21,7 @@ See the [financial invariants](../controls/FINANCIAL_INVARIANTS.md) and [Postgre
 
 - Record verified credits independently of salary classification. Confirm the first payroll source with the customer. Match future payer identity and expected amount separately. A confirmed change in pay updates the saved amount and qualifies that receipt.
 - Use the ledger credit timestamp in Africa/Lagos for cycle eligibility. Keep the original provider payment and PaySplit verification timestamps. The previous month is available only when salary was genuinely awaited and the choice remains within the cutoff. A closed cycle cannot trigger an automatic split.
-- Reserve one automatic instruction per customer and cycle. Additional salary receipts leave the next month's slot open. [Pending Module 5 corrections](../delivery/MODULE_05_SALARY_ACCOUNT_AND_LEDGER.md#2-pending-corrections)
+- Reserve one automatic instruction per customer and cycle. Additional salary receipts leave the next month's slot open. [Module 5 corrections](../delivery/MODULE_05_SALARY_ACCOUNT_AND_LEDGER.md#2-salary-identification-and-cycle-corrections)
 
 **Run Now. Module 6**
 

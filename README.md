@@ -59,4 +59,4 @@ Run `pnpm test` for the workspace tests. For database integration and browser te
 
 See the [Module 1 implementation record](docs/implementation/MODULE_01_SANDBOX.md) for setup decisions, check commands, and real sandbox results. The [documentation index](docs/README.md) links the architecture and assessment plan. The assessment source documents and Silica reference are local materials.
 
-See the [salary intake corrections](docs/delivery/MODULE_05_SALARY_ACCOUNT_AND_LEDGER.md#2-pending-corrections) and the [execution plan](docs/delivery/FULL_STACK_EXECUTION_PLAN.md#module-6--automatic-splits-and-run-now) for the upcoming split and notification work.
+See the [salary intake corrections](docs/delivery/MODULE_05_SALARY_ACCOUNT_AND_LEDGER.md#2-salary-identification-and-cycle-corrections) and the [execution plan](docs/delivery/FULL_STACK_EXECUTION_PLAN.md#module-6--automatic-splits-and-run-now) for the upcoming split and notification work.

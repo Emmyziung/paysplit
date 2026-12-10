@@ -2,17 +2,17 @@
 
 ## 1. Requirements and scope
 
-The original delivery was completed and verified on December 9, 2026. The revised salary identification and cycle rules are pending implementation. [Pending corrections](../delivery/MODULE_05_SALARY_ACCOUNT_AND_LEDGER.md#2-pending-corrections) Module 5 delivers salary account provisioning, deposit verification, customer salary identification and month selection, and an atomic handoff for Module 6. [Delivery plan](../delivery/MODULE_05_SALARY_ACCOUNT_AND_LEDGER.md)
+The original delivery was completed and verified on December 9, 2026. The salary identification and credit-time correction was deployed and verified on December 10, 2026. [Correction scope](../delivery/MODULE_05_SALARY_ACCOUNT_AND_LEDGER.md#2-salary-identification-and-cycle-corrections) Module 5 delivers salary account provisioning, deposit verification, customer salary identification and month selection, and an atomic handoff for Module 6. [Delivery plan](../delivery/MODULE_05_SALARY_ACCOUNT_AND_LEDGER.md)
 
 ## 2. Provider evidence
 
 ### Test Bank
 
-The existing Test Mode deposit was checked through both the original webhook and Paystack Verify Transaction. Both gave a masked payer account number and no stable sender identifier. Both assigned virtual accounts were Test Bank accounts. The deployed flow uses customer confirmation for each salary deposit.
+The existing Test Mode deposit was checked through both the original webhook and Paystack Verify Transaction. Both gave a masked payer account number and no stable sender identifier. Both assigned virtual accounts were Test Bank accounts. The original Module 5 release used customer confirmation for each salary deposit.
 
 ### Titan
 
-Paystack listed Titan as a provider but returned HTTP 400 when the Test Mode key requested a Titan account for a synthetic customer. The account was never assigned, so the inbound approval callback and completed-deposit correlation remain unverified. Test Bank uses customer salary confirmation. [Paystack inbound approval](https://paystack.com/docs/payments/dedicated-virtual-accounts/#inbound-transfer-approval)
+Paystack listed Titan as a provider but returned HTTP 400 when the Test Mode key requested a Titan account for a synthetic customer. The account was never assigned, so the inbound approval callback and completed-deposit correlation remain unverified. The correction keeps the assessment in Test Mode and uses the fixed Demo Bank identity described below. [Paystack inbound approval](https://paystack.com/docs/payments/dedicated-virtual-accounts/#inbound-transfer-approval)
 
 ## 3. Implementation and checks
 
@@ -39,8 +39,16 @@ Paystack listed Titan as a provider but returned HTTP 400 when the Test Mode key
 
 ## 4. Salary payer and credit-time correction
 
-The correction is implemented and the deployed acceptance check is in progress. The Test Mode adapter supplies a fixed Demo Bank identity after verification. A customer-scoped HMAC uses the same matcher for any future verified payer source. Amount matching uses kobo separately. The first payment confirmed with no expected amount saves that amount as usual pay after the customer explicitly chooses to save it.
+The correction was deployed at revision `c6e0e2e`. The Test Mode adapter supplies a fixed Demo Bank identity after verification. A customer-scoped HMAC uses the same matcher for any future verified payer source. Amount matching uses kobo separately. The first payment confirmed with no expected amount saves that amount as usual pay after the customer explicitly chooses to save it.
 
 The additive migration preserves the original payment timestamps and cycle records. It uses the existing journal posting time as the historical credit time and leaves unavailable historical verification times empty. Payday history begins with the last recorded preference save, so missing evidence of a previous payday does not create an overlap. [Correction migration](../../apps/api/prisma/migrations/20261210000100_salary_payer_and_credit_time/migration.sql)
 
 Local checks passed for the clean migration, upgrade, builds, API contract generation, 31 PostgreSQL integration tests, and the salary browser journey. Tests cover recognizing repeat payroll, rejecting unrelated amounts and payers, confirming a change in pay, clearing a saved employer, historical payment dates, and preserving closed cycles after a payday edit or long delay.
+
+
+### Deployed correction evidence
+
+- The assessment migration preserved the two previous salary journals and their queued instruction. Their credit times match the original posted journal times. The old verification timestamps remain unknown.
+- A previously approved synthetic Nigerian customer received a genuine ₦1,000 Demo Bank deposit ending in `xgvqot9`. Customer confirmation saved Demo Bank as the payer and queued one split.
+- A second ₦1,000 deposit ending in `xgvsdie` qualified automatically. A third deposit for ₦1,200 ending in `xgvthw7` prompted for changed pay. Confirming it updated the saved usual pay to ₦1,200.
+- Clearing the employer left three salary receipts and one queued instruction. Ledger debits and credits each totalled 320,000 kobo. Each new receipt preserved Paystack payment time, verification time, and credit time in order. The journal posting time matched its credit time.

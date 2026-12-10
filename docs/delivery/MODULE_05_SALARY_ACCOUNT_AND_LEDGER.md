@@ -4,13 +4,13 @@
 
 Implement FR-07 and FR-08, the receipt and cycle handoff for FR-18 and FR-28, and the ledger read for the salary portion of FR-21. An eligible user obtains a Paystack Test Bank account. One genuine verified incoming transfer produces one balanced posting and at most one instruction after salary and month are resolved. Module 6 executes the instruction and Module 8 initiates admin pay-ins. [Execution plan](FULL_STACK_EXECUTION_PLAN.md#module-5--dedicated-salary-account-and-ledger-receipt)
 
-## 2. Pending corrections
+## 2. Salary identification and cycle corrections
 
 ### Payroll identification
 
 - Verify and credit genuine test deposits once before classifying them. In the assessment sandbox, the Test Mode adapter supplies a fixed synthetic Demo Bank bank code and account string after successful deposit verification. A masked sender value is not evidence of identity. Document Paystack-Titan for future production only. Its Inbound Transfer Approval payload documents a payer bank name, bank code, and full account number. A live integration would need to correlate those details to the completed payment. [Paystack provider documentation](https://paystack.com/docs/payments/dedicated-virtual-accounts/#inbound-transfer-approval)
 - Use one mode-agnostic matcher. Compute a server-side HMAC-SHA256 over the bank code and account number as strings, preserving leading zeros. Keep the expected amount separate and compare it exactly in kobo. Scope saved payer identities to the customer and environment.
-- With no saved payer, let the customer identify their first salary if expected pay is unset. If expected pay is set, prompt only on an exact match. Confirming saves the payer identity and qualifies the deposit. With a saved payer, a match on payer and amount qualifies automatically. A matching payer with a changed amount prompts for confirmation and updates expected pay and classifies that receipt together when confirmed. Other deposits are recorded without a salary prompt or automatic split. Allow clearing the saved payer and repeating setup while preserving prior receipts and split history.
+- With no saved payer, let the customer identify their first salary if expected pay is unset. If expected pay is set, prompt only on an exact match. Confirming saves the payer identity and qualifies the deposit. If usual pay is unset, the confirmation also saves the received amount as usual pay. With a saved payer, a match on payer and amount qualifies automatically. A matching payer with a changed amount prompts for confirmation and updates expected pay and classifies that receipt together when confirmed. Other deposits are recorded without a salary prompt or automatic split. Allow clearing the saved payer and repeating setup while preserving prior receipts and split history.
 
 ### Receipt times and month selection
 

@@ -77,7 +77,7 @@ Use each **Done when** gate to verify what works, what is rejected, and what rec
 - [x] **Backend** — Provision dedicated accounts for eligible customers. Store expected salary dates separately from confirmed funds.
 - [x] **Backend** — Verify incoming events and match them to the right account. Commit the receipt, balanced journal, and downstream work together.
 - [x] **Frontend** — Show provisioning status, account details and copy/share controls, expected salary, confirmed receipts, and the ledger-backed balance.
-- [ ] **Correction** — Add saved payer matching and raise confirmation, and base cycle eligibility on the ledger credit time and actual prior-month Awaiting salary state. [Module 5 corrections](MODULE_05_SALARY_ACCOUNT_AND_LEDGER.md#2-pending-corrections)
+- [x] **Correction** — Add saved payer matching and raise confirmation, and base cycle eligibility on the ledger credit time and actual prior-month Awaiting salary state. [Module 5 corrections](MODULE_05_SALARY_ACCOUNT_AND_LEDGER.md#2-salary-identification-and-cycle-corrections)
 
 [Module 5 detailed plan](MODULE_05_SALARY_ACCOUNT_AND_LEDGER.md) · [Implementation record](../implementation/MODULE_05_SALARY_ACCOUNT_AND_LEDGER.md)
 
@@ -136,7 +136,7 @@ Use each **Done when** gate to verify what works, what is rejected, and what rec
 
 ## Decisions to resolve in the relevant module
 
-- **Before split and payout work** — Implement and verify the Module 5 salary intake corrections. Review rounding, fees, and pending payouts against the allocation rules and provider evidence.
+- **Before split and payout work** — Use the corrected Module 5 salary intake for execution. Review rounding, fees, and pending payouts against the allocation rules and provider evidence.
 - **Before reporting and settings work** — Confirm statement fields and periods, receipt sharing, data retention, and account closure.
 - **When a sandbox check fails** — Bring the evidence and alternatives to the project owner. Continue independent modules while the dependent decision is open.
 
