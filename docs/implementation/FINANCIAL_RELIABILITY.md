@@ -48,4 +48,18 @@ The complete repair branch passed these checks using the documented Node 22.23.2
 - All 14 migrations applied to an empty database. `pnpm db:test` passed all 58 integration cases on both the newly created database and the upgraded local test database using the restricted runtime role. PostgreSQL also parsed and planned the updated cron selection query.
 - `pnpm build` completed the contracts, API, and production web builds. All nine Playwright customer journeys passed against the final production web build and local fixture API, including payout holds, settlement and reversal across screens.
 - One intermediate integration run on this Mac exceeded the existing five-second timeout while browser and unit checks ran concurrently. The two final database runs passed sequentially with the original timeout.
-- These checks used controlled provider responses and local test data. Hosted migration, scheduler, and provider acceptance for the repaired branch are pending release approval.
+- These checks used controlled provider responses and local test data. The hosted release used the real sandbox integrations below.
+
+## 9. Hosted assessment release
+
+On 10 December 2026, GitHub `main` fast-forwarded to `5080ef5` after the three additive migrations applied to Supabase. Migration history showed 14 successful migrations. A connection using the restricted runtime role verified the event reads, mandate revision reads, and continuation update grant. The direct Prisma connection stopped before applying any changes. The migration succeeded through the temporary TLS-verified loopback bridge documented in the [Module 5 implementation record](MODULE_05_SALARY_ACCOUNT_AND_LEDGER.md).
+
+Render, Vercel, and the main-branch workflow reported success for the release. Hosted sign-in and API health returned HTTP 200. The protected salary and cron endpoints returned HTTP 401 without credentials. [Main-branch CI](https://github.com/Emmyziung/paysplit/actions/runs/48649427866)
+
+The existing Vault-backed Supabase cron job stayed on its one-minute schedule. At 22:21 WAT it returned HTTP 200, read back the synthetic account's genuine Didit sandbox approval, and cleared a no-op continuation on an already settled fixture. The original payout still had one submission and two ledger entries.
+
+A genuine Paystack Demo Bank deposit of ₦1,000 posted at 22:22 WAT. Replaying Run Now confirmation returned the same execution. The scheduled payout run at 22:23 WAT kept the hold while verification was pending. The signed success event was already recorded. The next scheduled check settled it against the original Paystack reference, ending in `53035c35`. PostgreSQL showed one claim, one transfer submission, one signed success event, balanced pairs for the salary receipt, payout and Wallet allocation, and zero open holds.
+
+Paystack verified the ₦100 transfer in Test Mode. Vercel's Beneficiary history and transaction dialog showed that reference as confirmed. The split allocated ₦300 to the Wallet, and the split detail showed ₦600 left in salary. The dashboard's monthly totals matched the API. The initial browser check needed a reference-specific selector because the fixture had two confirmed transfers. The readback reused the settled transaction.
+
+Preflight found two older deposit exceptions marked `unknown_assignment` and no payout conflicts. The release did not requeue those exceptions. Outage and late reversal scenarios remain covered by local fault-injection tests.
