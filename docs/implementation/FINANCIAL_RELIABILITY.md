@@ -21,3 +21,21 @@ All 15 salary adapter and deposit checks passed, including recovery by cron with
 ## 4. Overlapping salary reviews
 
 The existing [review form](../../apps/web/features/salary-account/salary-forms.tsx) confirms a matching, already-credited receipt independently of payroll preferences. The backend checks its original review evidence and current payer and amount. The new response reason uses the existing classification command. All 27 deposit and execution checks passed with one automatic cycle and a separately reviewable receipt.
+
+## 5. Split continuation
+
+A verified payout settles even if eligibility is being refreshed. The [split evaluator](../../apps/api/src/modules/split-execution/split-progress.ts) leaves the next rule queued during that check. The payout transaction sets a nullable `resumeAt` on the original instruction. The [existing payout worker](../../apps/api/src/modules/payouts/payout-worker.ts) rechecks the marker under the customer lock before advancing. Approval resumes once. A definitive loss of authorization skips the remaining instruction. Provider polling and reversal processing use their own due time.
+
+A failed continuation rolls back its postings and keeps its marker. The worker reports the failure, backs off that marker if it is still current, and processes other due work. If the backoff write also fails, the original marker remains eligible for retry. Recovery does not replay previously finalized skips.
+
+## 6. Didit approval freshness
+
+The [eligibility calculation](../../apps/api/src/modules/onboarding/onboarding.domain.ts) and salary-account provisioning require a current bound approval. The existing scheduled job starts readback at 23 hours. A routine outage preserves the previous approval until 24 hours. A signed change or mismatched decision blocks new financial actions while the API verifies the original session. Missing review times require readback. Previously submitted transfers continue through reconciliation.
+
+The [onboarding integration checks](../../apps/api/src/modules/onboarding/onboarding.integration.test.ts) exercise the cutoff, a lost callback, an outage, and a newer change arriving during a readback. The [execution tests](../../apps/api/src/modules/split-execution/split-execution.integration.test.ts) cover approval, revocation, concurrent recovery and a reversal due during a continuation failure.
+
+## 7. Release and recovery
+
+On an approved assessment release, apply the three additive migrations before starting the repaired API. They grant narrow reads for payout events and mandate revisions and add the nullable continuation time with a partial due index. Release the API with the matching salary review contract and web client, then update the existing Supabase job with [the Module 7 cron script](../../scripts/module7-assessment-cron.sql). Check that the job invokes the repaired worker for a due verification and a due continuation. Existing history needs no backfill.
+
+If a rollback becomes necessary, pause dispatch and retain the schema and markers. Resume with a compatible worker before allowing new sends. Review known conflicts, historical exception rows and any missed late reversal individually against provider evidence. A signed reversal can still wake a settled payout beyond its routine one-day check. A permanently missed later reversal requires owner review.

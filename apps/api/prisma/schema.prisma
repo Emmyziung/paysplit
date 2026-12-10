@@ -472,6 +472,7 @@ model BeneficiaryPayout {
   leaseId               String? @db.Uuid
   attempts              Int @default(0)
   checks                Int @default(0)
+  resumeAt              DateTime? @db.Timestamptz(3)
   eventVersion          Int @default(0)
   reversalSignalled     Boolean @default(false)
   providerRecipientId   BigInt?

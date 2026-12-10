@@ -19,7 +19,7 @@ async function profile(country: string, status: string) {
   return db.customer.create({ data: {
     supabaseUserId: randomUUID(), email: `provision-${randomUUID()}@example.test`,
     firstName: "Salary", lastName: "Fixture", country, phone: "+2348030000042",
-    verificationAttempts: { create: { country, workflowId: workflows.NG, status, method: "nin" } },
+    verificationAttempts: { create: { country, workflowId: workflows.NG, status, reviewedAt: new Date(), method: "nin" } },
   } });
 }
 

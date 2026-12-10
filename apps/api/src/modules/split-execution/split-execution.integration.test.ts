@@ -17,6 +17,8 @@ import { destinationsRepository, snapshotRule } from "../destinations/destinatio
 import { recipientEncryption } from "../destinations/recipient-encryption.ts";
 import { salaryPayerMatcher } from "../salary/salary-payer.ts";
 import { salaryEncryptionScope, salaryRepository } from "../salary/salary.repository.ts";
+import { onboardingRepository } from "../onboarding/onboarding.repository.ts";
+import { createOnboardingService } from "../onboarding/onboarding.service.ts";
 import { createSplitRulesService } from "../split-rules/split-rules.service.ts";
 import { createTransactions } from "../transactions/transactions.service.ts";
 import { createSplitExecution } from "./split-execution.service.ts";
@@ -46,7 +48,7 @@ async function fixture() {
   const email = `execution-${id}@example.test`;
   await db.customer.create({ data: {
     id, supabaseUserId: randomUUID(), email, phone: "+2348030000042", country: "NG",
-    verificationAttempts: { create: { country: "NG", workflowId: settings.workflows.NG, status: "approved", method: "nin" } },
+    verificationAttempts: { create: { country: "NG", workflowId: settings.workflows.NG, status: "approved", reviewedAt: new Date(), method: "nin" } },
     salaryAccount: { create: {
       status: "active", providerEmail: email, providerCustomerCode: id, providerAccountId: id, activatedAt: new Date(),
       bankName: "Test Bank", accountLast4: "0042", accountDetails: encryption?.encrypt(id, salaryEncryptionScope, {
@@ -453,79 +455,114 @@ it("posts an earlier Wallet rule before reserving a payout and shares the claim 
 });
 
 it("keeps settlement recoverable when a new success event arrives during an older failed read", async () => {
-  const t = await payoutFixture(100_000n);
-  vi.mocked(t.provider.verify).mockImplementationOnce(async () => {
-    await t.runner.enqueue("transfer.success", t.intent.reference);
-    return t.response("failed");
+  const test = await payoutFixture(100_000n);
+  const callback = payoutWorker(otherDb, settings, test.provider, test.encrypt, { enabled: true });
+  vi.mocked(test.provider.verify).mockImplementationOnce(async () => {
+    await callback.enqueue("transfer.success", test.intent.reference);
+    return test.response("failed");
   });
-  await t.runner.recover(t.owner);
-  expect((await salaryBalance(db, t.owner)).held).toBe(10_000n);
-  t.setOutcome(t.response("failed"));
-  await t.runner.recover(t.owner);
-  expect((await salaryBalance(db, t.owner)).held).toBe(10_000n);
-  t.setOutcome(t.response("success"));
-  await t.runner.enqueue("transfer.success", t.intent.reference);
-  vi.setSystemTime(Date.now() + 86_400_000);
-  await t.runner.recover(t.owner);
-  const payout = await db.beneficiaryPayout.findUniqueOrThrow({ where: { outcomeId: t.intent.outcomeId } });
-  const wallet = await db.walletAllocationEntry.count({where: {customerId:t.owner, side:"credit"}});
-  const postings = await db.payoutEntry.count({where:{customerId:t.owner}});
-  expect({status:payout.status, walletCredits:wallet, payoutEntries:postings, funds:await salaryBalance(db,t.owner), recheckAt:payout.dueAt})
-    .toMatchObject({status:"confirmed", walletCredits:0, payoutEntries:2, funds:{balance:90_000n}});
+  await test.runner.recover(test.owner);
+  expect((await salaryBalance(db, test.owner)).held).toBe(10_000n);
+  test.setOutcome(test.response("failed"));
+  await test.runner.recover(test.owner);
+  expect((await salaryBalance(db, test.owner)).held).toBe(10_000n);
+  test.setOutcome(test.response("success"));
+  await callback.enqueue("transfer.success", test.intent.reference);
+  vi.setSystemTime(Date.now() + 3_600_000);
+  await test.runner.recover(test.owner);
+  expect(await db.beneficiaryPayout.findUniqueOrThrow({ where: { outcomeId: test.intent.outcomeId } }))
+    .toMatchObject({ status: "confirmed" });
+  expect(await db.walletAllocationEntry.count({ where: { customerId: test.owner } })).toBe(0);
+  expect(await db.payoutEntry.count({ where: { customerId: test.owner } })).toBe(2);
+  expect(await salaryBalance(db, test.owner)).toEqual({ balance: 90_000n, held: 0n, available: 90_000n });
 });
 
-it("preserves a known settlement conflict through a temporary provider outage", async () => {
-  const t = await payoutFixture(100_000n);
-  t.setOutcome(t.response("failed"));
-  await t.runner.recover(t.owner);
-  t.setOutcome(t.response("success"));
-  await t.runner.enqueue("transfer.success",t.intent.reference);
-  await t.runner.recover(t.owner);
-  const get = () => db.beneficiaryPayout.findUniqueOrThrow({ where: {outcomeId:t.intent.outcomeId} });
-  const conflict = await get();
+it("preserves a known settlement conflict through an outage and blocks automatic and manual spending", async () => {
+  const test = await payoutFixture(100_000n);
+  test.setOutcome(test.response("failed"));
+  await test.runner.recover(test.owner);
+  const { receipt } = await test.deposit();
+  const preview = await test.execution.review(test.actor, receipt.id);
+  if (!preview.reviewId) throw Error("Missing payable review");
+  test.setOutcome(test.response("success"));
+  await test.runner.enqueue("transfer.success", test.intent.reference);
+  await test.runner.recover(test.owner);
+  const payout = () => db.beneficiaryPayout.findUniqueOrThrow({ where: { outcomeId: test.intent.outcomeId } });
+  const conflict = await payout();
   expect(conflict.issue).toBe("conflicting_provider_outcome");
-  vi.setSystemTime(conflict.dueAt!.getTime()+1);
-  vi.mocked(t.provider.verify).mockRejectedValueOnce(new PaystackPayoutError("uncertain"));
-  await t.runner.recover(t.owner);
-  expect((await get()).issue).toBe("conflicting_provider_outcome");
-  await expect(t.execution.receipts(t.actor, { limit: 10 })).rejects.toMatchObject({ code: "CAPABILITY_DENIED" });
+  await expect(test.execution.confirm(test.actor, {
+    receiptId: receipt.id, reviewId: preview.reviewId, password: "SandboxExample1!",
+  }, "192.0.2.1")).rejects.toMatchObject({ code: "CAPABILITY_DENIED" });
+
+  if (!conflict.dueAt) throw Error("Missing reconciliation retry");
+  vi.setSystemTime(conflict.dueAt);
+  vi.mocked(test.provider.verify).mockRejectedValueOnce(new PaystackPayoutError("uncertain"));
+  await test.runner.recover(test.owner);
+  const afterOutage = await payout();
+  expect(afterOutage.issue).toBe("conflicting_provider_outcome");
+  if (!afterOutage.dueAt) throw Error("Missing retry after outage");
+  vi.setSystemTime(afterOutage.dueAt);
+  test.setOutcome(test.response("pending"));
+  await test.runner.enqueue("transfer.success", test.intent.reference);
+  await test.runner.recover(test.owner);
+  expect((await payout()).issue).toBe("conflicting_provider_outcome");
+  await expect(test.execution.receipts(test.actor, { limit: 10 })).rejects.toMatchObject({ code: "CAPABILITY_DENIED" });
+  vi.setSystemTime(new Date("2026-02-04T12:00:00Z"));
+  await db.verificationAttempt.updateMany({ where: { customerId: test.owner }, data: { reviewedAt: new Date() } });
+  const nextMonth = await test.deposit();
+  expect(await test.execution.recover(test.owner)).toMatchObject({ deferred: 1, completed: 0 });
+  expect(await db.salaryCycle.findUnique({ where: { receiptId: nextMonth.receipt.id } })).toMatchObject({ status: "blocked" });
+  expect(await db.splitExecution.count({ where: { customerId: test.owner } })).toBe(1);
+  expect(await db.payoutEntry.count({ where: { customerId: test.owner } })).toBe(0);
 });
 
 it("twelve overlapping workers settle and advance once, and twelve deliveries credit one new receipt", async () => {
-  const t=await payoutFixture();
-  t.setOutcome(t.response("success"));
-  const secondWorker=payoutWorker(otherDb,settings,t.provider,t.encrypt,{enabled:true});
-  const settle=await Promise.all(Array.from({length:12},(_,i)=>(i%2?t.runner:secondWorker).recover(t.owner)));
-  expect(settle.reduce((sum,x)=>sum+x.errors,0)).toBe(0);
-  expect(t.provider.submit).toHaveBeenCalledTimes(1);
-  expect(await db.payoutEntry.count({where:{customerId:t.owner}})).toBe(2);
-  expect(await db.walletAllocationEntry.count({where:{customerId:t.owner}})).toBe(2);
-  expect(await salaryBalance(db,t.owner)).toEqual({balance:60_000n,held:0n,available:60_000n});
-  const payment={providerPaymentId:randomUUID(),reference:randomUUID(),amountMinor:100_000n,paidAt:new Date(),verifiedAt:new Date(),
-    providerCustomerCode:t.owner,receiverAccountNumber:"1000000042",payer:demoBankPayer};
-  const results=await Promise.all(Array.from({length:12},()=>salary.postDeposit(payment,100_000n)));
-  expect(results.every(x=>x==="posted")).toBe(true);
-  expect(await db.salaryReceipt.count({where:{reference:payment.reference}})).toBe(1);
-  expect(await salaryBalance(db,t.owner)).toEqual({balance:160_000n,held:0n,available:160_000n});
+  const test = await payoutFixture();
+  test.setOutcome(test.response("success"));
+  const secondWorker = payoutWorker(otherDb, settings, test.provider, test.encrypt, { enabled: true });
+  const results = await Promise.all(Array.from({ length: 12 }, (_, index) =>
+    (index % 2 ? test.runner : secondWorker).recover(test.owner)));
+  expect(results.every(result => result.errors === 0)).toBe(true);
+  expect(test.provider.submit).toHaveBeenCalledTimes(1);
+  expect(await db.payoutEntry.count({ where: { customerId: test.owner } })).toBe(2);
+  expect(await db.walletAllocationEntry.count({ where: { customerId: test.owner } })).toBe(2);
+  expect(await salaryBalance(db, test.owner)).toEqual({ balance: 60_000n, held: 0n, available: 60_000n });
+  const payment = {
+    providerPaymentId: randomUUID(), reference: randomUUID(), amountMinor: 100_000n,
+    paidAt: new Date(), verifiedAt: new Date(), providerCustomerCode: test.owner,
+    receiverAccountNumber: "1000000042", payer: demoBankPayer,
+  };
+  const deliveries = await Promise.all(Array.from({ length: 12 }, () => salary.postDeposit(payment, 100_000n)));
+  expect(deliveries.every(outcome => outcome === "posted")).toBe(true);
+  expect(await db.salaryReceipt.count({ where: { reference: payment.reference } })).toBe(1);
+  expect(await salaryBalance(db, test.owner)).toEqual({ balance: 160_000n, held: 0n, available: 160_000n });
 });
 
 it("preserves the unpaid mandate after a label-only rule edit", async () => {
-  const t=await payoutFixture();
-  const services=createSplitRulesService(db,{overview:async()=>({capabilities:{configureDrafts:true,activateRules:true}} as never)});
-  const rule=await db.splitRule.findFirstOrThrow({where:{customerId:t.owner,destinationId:t.beneficiaryId}});
-  await services.edit(t.actor,rule.id,{revision:rule.revision, destinationId:rule.destinationId,name:"New label",priority:rule.priority,allocation:{method:"fixed",currency:"NGN",amountMinor:String(rule.fixedMinor)}});
-  t.setOutcome(t.response("success"));
-  await t.runner.recover(t.owner);
-  const run=await t.execution.read(t.actor,t.run.id);
-  expect({actual:run.beneficiaryTransferredMinor,reason:run.outcomes[0].reason}).toEqual({actual:"10000",reason:null});
+  const test = await payoutFixture();
+  const onboarding = createOnboardingService({ ...settings, repository: onboardingRepository(db) });
+  const service = createSplitRulesService(db, onboarding);
+  const rule = await db.splitRule.findFirstOrThrow({ where: { customerId: test.owner, destinationId: test.beneficiaryId } });
+  await service.edit(test.actor, rule.id, {
+    revision: rule.revision, destinationId: rule.destinationId, name: "New label", priority: rule.priority,
+    allocation: { method: "fixed", currency: "NGN", amountMinor: String(rule.fixedMinor) },
+  });
+  test.setOutcome(test.response("success"));
+  await test.runner.recover(test.owner);
+  const run = await test.execution.read(test.actor, test.run.id);
+  expect(run.beneficiaryTransferredMinor).toBe("10000");
+  expect(run.outcomes[0]).toMatchObject({ ruleName: "Family support", reason: null });
+  expect(test.provider.submit).toHaveBeenCalledTimes(1);
 });
 
-it("rejects a pending payout after an intervening pause even if the original values are restored", async () => {
+it.each(["pause", "amend"])("rejects a pending payout after a %s and restore", async change => {
   const test = await payoutFixture();
   const rule = await db.splitRule.findFirstOrThrow({ where: { destinationId: test.beneficiaryId } });
-  for (const status of ["paused", "active"]) {
+  const revisions = change === "pause" ? [{ status: "paused" }, { status: "active" }]
+    : [{ fixedMinor: 11_000n }, { fixedMinor: rule.fixedMinor }];
+  for (const revision of revisions) {
     await db.$transaction(async tx => {
-      const changed = await tx.splitRule.update({ where: { id: rule.id }, data: { status, revision: { increment: 1 } } });
+      const changed = await tx.splitRule.update({ where: { id: rule.id }, data: { ...revision, revision: { increment: 1 } } });
       await snapshotRule(tx, changed, 1);
     });
   }
@@ -534,7 +571,7 @@ it("rejects a pending payout after an intervening pause even if the original val
   expect((await test.execution.read(test.actor, test.run.id)).outcomes[0].reason).toBe("authorization_changed");
 });
 
-it("keeps a second matching salary reviewable without duplicating the automatic cycle", async () => {
+it.each([true, false])("keeps a second matching salary reviewable with isSalary=%s", async isSalary => {
   const { actor, deposit } = await fixture();
   const first = await deposit();
   const second = await deposit();
@@ -542,8 +579,57 @@ it("keeps a second matching salary reviewable without duplicating the automatic 
   const overview = await salary.overview(actor.customerId, true);
   expect(overview).toMatchObject({ balanceMinor: "200000", depositReview: { id: second.receipt.id, reviewReason: "matching_salary" } });
   expect((await runs.receipts(actor, { limit: 20 })).items).toHaveLength(0);
-  await salary.review(actor, second.receipt.id, { kind: "classification", isSalary: true });
-  await salary.review(actor, second.receipt.id, { kind: "classification", isSalary: true });
-  expect((await runs.receipts(actor, { limit: 20 })).items.map(row => row.receiptId)).toEqual([second.receipt.id]);
+  await salary.review(actor, second.receipt.id, { kind: "classification", isSalary });
+  await salary.review(actor, second.receipt.id, { kind: "classification", isSalary });
+  expect((await runs.receipts(actor, { limit: 20 })).items.map(row => row.receiptId)).toEqual(isSalary ? [second.receipt.id] : []);
+  expect((await salaryBalance(db, actor.customerId)).balance).toBe(200_000n);
   expect(await db.salaryCycle.count({ where: { customerId: actor.customerId } })).toBe(1);
+});
+
+it.each(["approved", "reverification_required"])("settles during a KYC check and resumes after %s", async status => {
+  const test = await payoutFixture();
+  test.setOutcome(test.response("pending"));
+  await test.runner.recover(test.owner);
+  await db.verificationAttempt.updateMany({ where: { customerId: test.owner }, data: { refreshAt: new Date() } });
+  test.setOutcome(test.response("success"));
+  await test.runner.enqueue("transfer.success", test.intent.reference);
+  await test.runner.recover(test.owner);
+  const pending = await test.execution.read(test.actor, test.run.id);
+  expect(pending).toMatchObject({ status: "pending", heldMinor: "0", beneficiaryTransferredMinor: "10000", walletAllocatedMinor: "0" });
+  expect(pending.outcomes[1].status).toBe("queued");
+  await db.verificationAttempt.updateMany({ where: { customerId: test.owner }, data: { refreshAt: null, status } });
+  vi.setSystemTime(Date.now() + 60_001);
+  const restarted = payoutWorker(otherDb, settings, test.provider, test.encrypt, { enabled: true });
+  await Promise.all([restarted.recover(test.owner), test.runner.recover(test.owner)]);
+  const finished = await test.execution.read(test.actor, test.run.id);
+  expect(finished.walletAllocatedMinor).toBe(status === "approved" ? "30000" : "0");
+  expect(finished.outcomes[1].status).toBe(status === "approved" ? "successful" : "skipped");
+  expect(test.provider.submit).toHaveBeenCalledTimes(1);
+  expect(await db.walletAllocationEntry.count({ where: { customerId: test.owner } })).toBe(status === "approved" ? 2 : 0);
+});
+
+it("reconciles a due reversal even if continuation fails, and retries the rolled-back continuation", async () => {
+  const test = await payoutFixture();
+  test.setOutcome(test.response("pending"));
+  await test.runner.recover(test.owner);
+  await db.verificationAttempt.updateMany({ where: { customerId: test.owner }, data: { refreshAt: new Date() } });
+  test.setOutcome(test.response("success"));
+  await test.runner.enqueue("transfer.success", test.intent.reference);
+  await test.runner.recover(test.owner);
+  vi.setSystemTime(Date.now() + 60_001);
+  await db.verificationAttempt.updateMany({ where: { customerId: test.owner }, data: { refreshAt: null } });
+  await test.runner.enqueue("transfer.reversed", test.intent.reference);
+  test.setOutcome(test.response("reversed"));
+  const failure = vi.spyOn(db, "$transaction").mockRejectedValueOnce(Error("Continuation unavailable"));
+  try {
+    expect(await test.runner.recover(test.owner)).toMatchObject({ resolved: 1, errors: 1 });
+  } finally {
+    failure.mockRestore();
+  }
+  expect(await db.payoutEntry.count({ where: { customerId: test.owner } })).toBe(4);
+  expect(await db.walletAllocationEntry.count({ where: { customerId: test.owner } })).toBe(0);
+  vi.setSystemTime(Date.now() + 60_001);
+  await test.runner.recover(test.owner);
+  expect(await db.walletAllocationEntry.count({ where: { customerId: test.owner } })).toBe(2);
+  expect(test.provider.submit).toHaveBeenCalledTimes(1);
 });

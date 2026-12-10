@@ -3,7 +3,7 @@ import { authHeaders } from "@paysplit/contracts";
 import { onboardingPaths, onboardingView } from "@paysplit/contracts/onboarding";
 import { PrismaPg } from "@prisma/adapter-pg";
 import request from "supertest";
-import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { verificationFixture } from "../../../test/verification-fixture.ts";
 import { createApp } from "../../app.ts";
 import { validateDatabaseTarget } from "../../database-config.ts";
@@ -174,4 +174,54 @@ describe("Module 3 onboarding on PostgreSQL", () => {
     expect((await read()).verification.status).toBe("approved");
     expect((await read()).capabilities.disburse).toBe(false);
   });
+});
+
+it("expires a missed approval refresh at 24 hours and reads a revocation without a callback", async () => {
+  await profile();
+  const attempt = await start();
+  attempt.status = "approved";
+  attempt.approvedMethod = "nin";
+  await webhook(attempt.sessionId).expect(200);
+  await runCron();
+  const approvedAt = clock.getTime();
+  fixture.sessions.delete(attempt.sessionId);
+  clock = new Date(approvedAt + 23 * 3_600_000);
+  await runCron();
+  clock = new Date(approvedAt + 24 * 3_600_000 - 1);
+  expect((await read()).capabilities.disburse).toBe(true);
+  clock = new Date(clock.getTime() + 1);
+  expect((await read()).capabilities.disburse).toBe(false);
+  expect((await read()).verification.checking).toBe(true);
+  attempt.status = "declined";
+  fixture.sessions.set(attempt.sessionId, attempt);
+  await runCron();
+  expect((await read()).verification.status).toBe("reverification_required");
+});
+
+it("discards an approval read before a newer signed change and verifies the original session again", async () => {
+  await profile();
+  const attempt = await start();
+  attempt.status = "approved";
+  attempt.approvedMethod = "nin";
+  await webhook(attempt.sessionId).expect(200);
+  await runCron();
+  clock = new Date(clock.getTime() + 23 * 3_600_000);
+  const readback = vi.spyOn(fixture.provider, "decision");
+  try {
+    readback.mockImplementation(async sessionId => {
+      const current = fixture.sessions.get(sessionId);
+      if (!current) throw Error("Unknown test session");
+      if (sessionId !== attempt.sessionId || attempt.status === "declined") return { ...current };
+      const older = { ...attempt };
+      attempt.status = "declined";
+      await webhook(attempt.sessionId).expect(200);
+      return older;
+    });
+    await runCron();
+    expect((await read()).capabilities.disburse).toBe(false);
+    await runCron();
+    expect((await read()).verification.status).toBe("reverification_required");
+  } finally {
+    readback.mockRestore();
+  }
 });

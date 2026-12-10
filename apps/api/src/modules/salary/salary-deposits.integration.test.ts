@@ -2,7 +2,7 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { validateDatabaseTarget } from "../../database-config.ts";
-import { demoBankPayer } from "../../infrastructure/payments/paystack-salary.ts";
+import { demoBankPayer, SalaryProviderError } from "../../infrastructure/payments/paystack-salary.ts";
 import { PrismaClient } from "../../generated/prisma/client.ts";
 import { createSessionRepository } from "../auth/session.repository.ts";
 import { createSessionService, sessionDigest } from "../auth/session.service.ts";
@@ -27,7 +27,7 @@ async function owner(approved = true, historicalPayday = true) {
   await db.customer.create({ data: {
     id, supabaseUserId: randomUUID(), email, country: "NG", phone: "+2348030000042",
     verificationAttempts: { create: { country: "NG", workflowId: eligibility.workflows.NG,
-      status: approved ? "approved" : "pending_review", method: "nin" } },
+      reviewedAt: new Date(), status: approved ? "approved" : "pending_review", method: "nin" } },
   } });
   const accountNumber = "1000000042";
   const code = `CUS_${id.replaceAll("-", "")}`;
@@ -82,6 +82,7 @@ describe("salary deposits on PostgreSQL", () => {
       .toEqual([{ month: "2027-01" }]);
 
     vi.setSystemTime(new Date("2027-02-26T10:00:00Z"));
+    await db.verificationAttempt.updateMany({ where: { customerId: actor.customerId }, data: { reviewedAt: new Date() } });
     const fresh = await sessionStore.issue(actor.customerId, 0);
     actor.sessionDigest = sessionDigest(fresh.credential);
     const february = { ...transfer(), paidAt: new Date("2027-02-26T09:00:00Z") };
@@ -102,6 +103,7 @@ describe("salary deposits on PostgreSQL", () => {
     const id = view.deposits[0].id;
     await repository.review(actor, id, { kind: "classification", isSalary: true });
     vi.setSystemTime(new Date("2027-02-25T23:00:00Z"));
+    await db.verificationAttempt.updateMany({ where: { customerId: actor.customerId }, data: { reviewedAt: new Date() } });
     const fresh = await sessionStore.issue(actor.customerId, 0);
     actor.sessionDigest = sessionDigest(fresh.credential);
     expect((await repository.overview(actor.customerId, true)).monthReview?.monthChoices).toEqual(["2027-02"]);
@@ -215,6 +217,7 @@ describe("salary deposits on PostgreSQL", () => {
     const { actor, transfer } = await owner(true, false);
     await repository.preferences(actor, { expectedDay: 26, expectedAmountMinor: null });
     vi.setSystemTime(new Date("2027-04-04T09:10:00Z"));
+    await db.verificationAttempt.updateMany({ where: { customerId: actor.customerId }, data: { reviewedAt: new Date() } });
     const fresh = await sessionStore.issue(actor.customerId, 0);
     actor.sessionDigest = sessionDigest(fresh.credential);
     const paidAt = new Date("2027-01-20T08:01:00Z");
@@ -251,6 +254,7 @@ describe("salary deposits on PostgreSQL", () => {
     let view = await repository.overview(actor.customerId, true);
     await repository.review(actor, view.deposits[0].id, { kind: "classification", isSalary: true });
     vi.setSystemTime(new Date("2027-04-04T10:00:00Z"));
+    await db.verificationAttempt.updateMany({ where: { customerId: actor.customerId }, data: { reviewedAt: new Date() } });
     const fresh = await sessionStore.issue(actor.customerId, 0);
     actor.sessionDigest = sessionDigest(fresh.credential);
 
@@ -263,9 +267,11 @@ describe("salary deposits on PostgreSQL", () => {
   it("cannot reopen the prior month by moving an already passed payday", async () => {
     const { actor, transfer } = await owner();
     vi.setSystemTime(new Date("2027-02-01T10:00:00Z"));
+    await db.verificationAttempt.updateMany({ where: { customerId: actor.customerId }, data: { reviewedAt: new Date() } });
     actor.sessionDigest = sessionDigest((await sessionStore.issue(actor.customerId, 0)).credential);
     await repository.preferences(actor, { expectedDay: 5, expectedAmountMinor: "100000" });
     vi.setSystemTime(new Date("2027-02-08T10:00:00Z"));
+    await db.verificationAttempt.updateMany({ where: { customerId: actor.customerId }, data: { reviewedAt: new Date() } });
     actor.sessionDigest = sessionDigest((await sessionStore.issue(actor.customerId, 0)).credential);
     await repository.preferences(actor, { expectedDay: 26, expectedAmountMinor: "100000" });
     const payment = { ...transfer(), paidAt: new Date("2027-02-08T09:00:00Z") };
@@ -313,4 +319,21 @@ it("recovers a verified deposit by cron alone after eleven unsuccessful lookups"
   expect((await check()).status).toBe("done");
   expect(await db.salaryReceipt.count({ where: { customerId: actor.customerId } })).toBe(1);
   expect((await repository.overview(actor.customerId, true)).balanceMinor).toBe("100000");
+});
+
+it.each(["rejected", "mismatch"] as const)("keeps %s evidence in exception through duplicate delivery", async outcome => {
+  const { transfer } = await owner();
+  const payment = transfer();
+  const provider = {
+    provision: vi.fn(), verify: vi.fn().mockRejectedValue(new SalaryProviderError(outcome)),
+    listDeposits: vi.fn().mockResolvedValue({ deposits: [], hasMore: false }),
+  };
+  const worker = salaryDeposits(db, repository, provider);
+  await worker.enqueue(payment.reference, Number(payment.amountMinor));
+  await worker.recover();
+  await worker.enqueue(payment.reference, Number(payment.amountMinor));
+  await worker.recover();
+  expect(await db.salaryDepositCheck.findUnique({ where: { reference: payment.reference } }))
+    .toMatchObject({ status: "exception", attempts: 1, reason: outcome === "mismatch" ? "payment_mismatch" : "provider_rejected" });
+  expect(await db.salaryReceipt.count({ where: { reference: payment.reference } })).toBe(0);
 });

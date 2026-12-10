@@ -122,6 +122,15 @@ export function payoutWorker(
     return { kind: "defer" };
   }
 
+  // The caller holds the customer lock. Keep continuation independent of provider readback.
+  async function continueAfterPayout(tx: Prisma.TransactionClient, outcomeId: string, stamp: Date) {
+    const outcome = await tx.splitOutcome.findUniqueOrThrow({ where: { id: outcomeId }, select: { executionId: true } });
+    const state = await advanceSplit(tx, outcome.executionId, eligibility, stamp);
+    await tx.beneficiaryPayout.update({ where: { outcomeId }, data: {
+      resumeAt: state === "waiting" ? new Date(stamp.getTime() + minute) : null,
+    } });
+  }
+
   async function apply(work: Work, version: number, result: Result) {
     return owned(work, async (tx, item) => {
       const stamp = now();
@@ -186,10 +195,7 @@ export function payoutWorker(
         }
         return { state: "pending", report } as const;
       }
-      if (wasOpen) {
-        const split = await tx.splitOutcome.findUniqueOrThrow({ where: { id: item.outcomeId }, select: { executionId: true } });
-        await advanceSplit(tx, split.executionId, eligibility, stamp);
-      }
+      if (wasOpen) await continueAfterPayout(tx, item.outcomeId, stamp);
       return { state: "resolved", report: outcome.kind === "failed" && outcome.issue === "provider_approval" ? outcome.issue : undefined } as const;
     });
   }
@@ -208,9 +214,31 @@ export function payoutWorker(
     },
     async recover(customerId?: string) {
       const stamp = now();
+      const counts = { resolved: 0, pending: 0, errors: 0 };
+      const continuations = await db.beneficiaryPayout.findMany({
+        where: { customerId, resumeAt: { lte: stamp } }, orderBy: [{ resumeAt: "asc" }, { outcomeId: "asc" }], take: 2,
+        select: { customerId: true, outcomeId: true, resumeAt: true },
+      });
+      for (const row of continuations) {
+        try {
+          await db.$transaction(async tx => {
+            await lockSplitCustomer(tx, row.customerId);
+            const due = await tx.beneficiaryPayout.findFirst({
+              where: { outcomeId: row.outcomeId, resumeAt: { lte: stamp } }, select: { outcomeId: true },
+            });
+            if (due) await continueAfterPayout(tx, due.outcomeId, now());
+          });
+        } catch {
+          counts.errors++;
+          options.report?.("payout_continuation_error");
+          await db.beneficiaryPayout.updateMany({
+            where: { outcomeId: row.outcomeId, resumeAt: row.resumeAt },
+            data: { resumeAt: new Date(now().getTime() + minute) },
+          }).catch(() => options.report?.("payout_continuation_retry_error"));
+        }
+      }
       const due = { customerId, dueAt: { lte: stamp }, OR: [{ leasedUntil: null }, { leasedUntil: { lte: stamp } }] };
       const next = await db.beneficiaryPayout.findMany({ where: due, orderBy: [{ dueAt: "asc" }, { outcomeId: "asc" }], take: 2 });
-      const counts = { resolved: 0, pending: 0, errors: 0 };
       for (const payout of next) {
         const leaseId = randomUUID();
         const claim = await db.beneficiaryPayout.updateMany({ where: { ...due, outcomeId: payout.outcomeId },

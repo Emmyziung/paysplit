@@ -40,3 +40,7 @@ A manual Demo Bank deposit can prove receipt and reconciliation. Verify whether 
 - Multiple adapters upfront add integration work. Narrow ports can support several markets behind one verified provider and allow another adapter when needed.
 
 Verify provider and host capabilities before committing to the proposed choices.
+
+### Assessment approval freshness
+
+Start independent Didit readback at 23 hours. Suspend new financial actions at 24 hours from the last bound approval or immediately on a signed change awaiting verification. A routine outage before the cutoff leaves the last approval usable until its expiry. A missed revocation can remain undetected during that interval. Submitted transfers still require reconciliation. [Implementation and recovery](../implementation/FINANCIAL_RELIABILITY.md)

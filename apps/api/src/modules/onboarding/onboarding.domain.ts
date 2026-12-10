@@ -5,6 +5,9 @@ import { AuthError } from "../auth/auth.errors.ts";
 
 export type MarketWorkflows = Readonly<Partial<Record<MarketCountry, string>>>;
 
+export const approvalLifetimeMs = 24 * 3_600_000;
+export const approvalRefreshMs = 23 * 3_600_000;
+
 interface Profile {
   country: string | null;
   phone: string | null;
@@ -50,7 +53,8 @@ export function onboardingViewFor(
   const matchesProfile = attempt && attempt.country === country;
   const current = matchesProfile && attempt.workflowId === configured ? attempt : null;
   const status = current ? effectiveStatus(current, now) : matchesProfile ? "reverification_required" : "not_started";
-  const checking = Boolean(current?.refreshAt);
+  const expired = status === "approved" && (!current?.reviewedAt || now.getTime() - current.reviewedAt.getTime() >= approvalLifetimeMs);
+  const checking = Boolean(current?.refreshAt) || expired;
   const financiallyEligible = country === "NG" && nigeriaPayments && status === "approved" && !checking;
   const method = verificationMethod.safeParse(current?.method);
   let nextAction: OnboardingView["verification"]["nextAction"] = "none";

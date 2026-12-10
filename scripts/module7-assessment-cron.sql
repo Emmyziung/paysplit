@@ -11,7 +11,10 @@ WHERE name = 'paysplit_module1_cron_token'
   AND (
     EXISTS (
       SELECT FROM sandbox."VerificationAttempt"
-      WHERE "providerSessionId" IS NOT NULL AND "supersededAt" IS NULL AND "refreshAt" <= now()
+      WHERE "providerSessionId" IS NOT NULL AND "supersededAt" IS NULL AND (
+        "refreshAt" <= now() OR (status = 'approved' AND "refreshAt" IS NULL
+          AND ("reviewedAt" IS NULL OR "reviewedAt" <= now() - interval '23 hours'))
+      )
         AND ("claimUntil" IS NULL OR "claimUntil" <= now())
     )
     OR EXISTS (
@@ -21,6 +24,7 @@ WHERE name = 'paysplit_module1_cron_token'
       WHERE customer.country = 'NG' AND customer."disabledAt" IS NULL AND customer."recoveryPendingAt" IS NULL
         AND customer."firstName" IS NOT NULL AND customer."lastName" IS NOT NULL AND customer.phone IS NOT NULL
         AND attempt.country = 'NG' AND attempt.status = 'approved' AND attempt."supersededAt" IS NULL AND attempt."refreshAt" IS NULL
+        AND attempt."reviewedAt" > now() - interval '24 hours'
         AND (account."customerId" IS NULL OR (account.status = 'pending' AND account."dueAt" <= now()))
     )
     OR EXISTS (
@@ -32,7 +36,7 @@ WHERE name = 'paysplit_module1_cron_token'
     )
     OR EXISTS (
       SELECT FROM sandbox."BeneficiaryPayout"
-      WHERE "dueAt" <= now() AND ("leasedUntil" IS NULL OR "leasedUntil" <= now())
+      WHERE "resumeAt" <= now() OR ("dueAt" <= now() AND ("leasedUntil" IS NULL OR "leasedUntil" <= now()))
     )
     OR (
       EXISTS (SELECT FROM sandbox."SalaryAccount" WHERE status = 'active')

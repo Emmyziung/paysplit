@@ -174,7 +174,7 @@ app.post("/fixture/salary-deposit/:email", async (req, res) => {
       where: { email }, data: { country: "NG", phone: "+2348030000042" },
     });
     await tx.verificationAttempt.create({ data: {
-      customerId: customer.id, country: "NG", workflowId: eligibility.workflows.NG, status: "approved", method: "nin",
+      customerId: customer.id, country: "NG", workflowId: eligibility.workflows.NG, status: "approved", reviewedAt: new Date(), method: "nin",
     } });
     await tx.salaryAccount.create({ data: {
       customerId: customer.id, providerEmail: email, status: "active", activatedAt: lastMonthStart, bankName: "Test Bank",

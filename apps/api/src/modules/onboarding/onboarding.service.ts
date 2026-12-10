@@ -24,7 +24,7 @@ export function createOnboardingService({
     return { ...onboardingViewFor(profile, attempt, workflows, nigeriaPayments, clock(), completed), email, memberSince };
   }
 
-  async function reconcile(attempt: VerificationAttempt) {
+  async function reconcile(attempt: VerificationAttempt, routine = false) {
     const country = marketCountry.safeParse(attempt.country);
     if (!provider || !attempt.providerSessionId || !country.success || workflows[country.data] !== attempt.workflowId) {
       return undefined;
@@ -35,12 +35,15 @@ export function createOnboardingService({
     try {
       const decision = await provider.decision(attempt.providerSessionId, country.data);
       if (decision.sessionId !== attempt.providerSessionId || decision.workflowId !== attempt.workflowId ||
-          decision.vendorReference !== attempt.id) throw Error("Verification decision does not match its attempt");
+          decision.vendorReference !== attempt.id) {
+        await repository.defer(attempt, until, clock(), false);
+        return undefined;
+      }
       const status = decisionStatus(decision, Boolean(attempt.approvedAt));
       if (!await repository.saveDecision(attempt, until, decision, status, clock())) return undefined;
       return { decision, status };
     } catch {
-      await repository.defer(attempt, until, clock());
+      await repository.defer(attempt, until, clock(), routine);
       return undefined;
     } finally {
       await repository.release(attempt.id, until);
@@ -104,8 +107,8 @@ export function createOnboardingService({
     },
     async recover() {
       if (!provider) return 0;
-      const attempts = await repository.due(clock(), 4);
-      const results = await Promise.all(attempts.map(reconcile));
+      const attempts = await repository.due(clock(), 4, workflows);
+      const results = await Promise.all(attempts.map(attempt => reconcile(attempt, !attempt.refreshAt)));
       return results.filter((result) => result && result !== "busy").length;
     },
   };

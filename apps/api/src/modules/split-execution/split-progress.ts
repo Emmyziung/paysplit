@@ -30,7 +30,7 @@ export async function splitAccess(tx: Prisma.TransactionClient, customerId: stri
   const conflict = await tx.beneficiaryPayout.findFirst({
     where: { customerId, issue: "conflicting_provider_outcome" }, select: { outcomeId: true },
   });
-  return { allowed: access.executeSplits && account?.status === "active" && !conflict, checking: access.checking };
+  return { allowed: access.executeSplits && account?.status === "active" && !conflict, checking: access.checking || Boolean(conflict) };
 }
 
 export async function approvedDestination(tx: Prisma.TransactionClient, outcome: {
@@ -84,6 +84,7 @@ export async function advanceSplit(
       continue;
     }
 
+    if (access.checking) return "waiting";
     const approved = access.allowed && await approvedDestination(tx, outcome);
     // biome-ignore lint/complexity/useMathMinMax: Amounts must stay in bigint kobo.
     const room = available < remaining ? available : remaining;

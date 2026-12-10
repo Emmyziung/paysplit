@@ -1,3 +1,4 @@
+import { approvalLifetimeMs } from "../onboarding/onboarding.domain.ts";
 import type { PrismaClient } from "../../generated/prisma/client.ts";
 import type { paystackSalary } from "../../infrastructure/payments/paystack-salary.ts";
 import { lockedEligibility, type EligibilitySettings } from "../destinations/configuration-eligibility.ts";
@@ -20,6 +21,7 @@ export function salaryProvisioning(
         AND customer."disabledAt" IS NULL AND customer."recoveryPendingAt" IS NULL
         AND attempt."workflowId" = ${workflow}::uuid AND attempt.country = 'NG'
         AND attempt.status = 'approved' AND attempt."supersededAt" IS NULL AND attempt."refreshAt" IS NULL
+        AND attempt."reviewedAt" > ${new Date(dueAt.getTime() - approvalLifetimeMs)}
         AND account."customerId" IS NULL
       ORDER BY customer.id LIMIT 10
       ON CONFLICT DO NOTHING
@@ -35,7 +37,7 @@ export function salaryProvisioning(
       where: {
         status: "pending", dueAt: { lte: now },
         customer: { country: "NG", disabledAt: null, recoveryPendingAt: null, verificationAttempts: {
-          some: { workflowId: workflow, country: "NG", status: "approved", supersededAt: null, refreshAt: null },
+          some: { workflowId: workflow, country: "NG", status: "approved", supersededAt: null, refreshAt: null, reviewedAt: { gt: new Date(now.getTime() - approvalLifetimeMs) } },
         } },
       },
       orderBy: { dueAt: "asc" }, take: 2,

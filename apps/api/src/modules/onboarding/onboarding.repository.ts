@@ -1,7 +1,7 @@
 import { marketCountry, type VerificationStatus } from "@paysplit/contracts/onboarding";
 import type { Prisma, PrismaClient, VerificationAttempt } from "../../generated/prisma/client.ts";
 import { AuthError } from "../auth/auth.errors.ts";
-import type { MarketWorkflows, ProviderDecision } from "./onboarding.domain.ts";
+import { approvalRefreshMs, type MarketWorkflows, type ProviderDecision } from "./onboarding.domain.ts";
 
 const current = { supersededAt: null };
 const approved = { OR: [{ approvedAt: { not: null } }, { status: "approved" }] };
@@ -121,12 +121,13 @@ export function onboardingRepository(db: PrismaClient) {
         return update.count === 1;
       });
     },
-    async defer(attempt: VerificationAttempt, until: Date, now: Date) {
+    async defer(attempt: VerificationAttempt, until: Date, now: Date, routine: boolean) {
       const failures = Math.min(attempt.refreshFailures + 1, 6);
       const refreshAt = new Date(now.getTime() + 15_000 * 2 ** failures);
       await db.verificationAttempt.updateMany({
         where: { id: attempt.id, revision: attempt.revision, claimUntil: until, ...current },
-        data: { refreshAt, refreshFailures: failures, revision: { increment: 1 } },
+        // A routine outage delays the next claim without invalidating still-fresh proof.
+        data: { ...(routine ? { claimUntil: refreshAt } : { refreshAt }), refreshFailures: failures, revision: { increment: 1 } },
       });
     },
     async enqueue(event: { id: string; sessionId: string; attemptId?: string; workflowId?: string }, now: Date) {
@@ -149,11 +150,15 @@ export function onboardingRepository(db: PrismaClient) {
         return update.count === 1;
       });
     },
-    due(now: Date, limit: number) {
+    due(now: Date, limit: number, workflows: MarketWorkflows) {
       return db.verificationAttempt.findMany({
-        where: { ...current, providerSessionId: { not: null }, refreshAt: { lte: now },
-          OR: [{ claimUntil: null }, { claimUntil: { lte: now } }] },
-        orderBy: { refreshAt: "asc" },
+        where: { ...current, providerSessionId: { not: null }, workflowId: { in: Object.values(workflows) },
+          AND: [
+            { OR: [{ claimUntil: null }, { claimUntil: { lte: now } }] },
+            { OR: [{ refreshAt: { lte: now } }, { status: "approved", refreshAt: null,
+              OR: [{ reviewedAt: null }, { reviewedAt: { lte: new Date(now.getTime() - approvalRefreshMs) } }] }] },
+          ] },
+        orderBy: [{ refreshAt: "asc" }, { reviewedAt: { sort: "asc", nulls: "first" } }, { id: "asc" }],
         take: limit,
       });
     },

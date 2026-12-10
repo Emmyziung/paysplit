@@ -76,7 +76,7 @@ export function configurationFixture() {
       identities.set(identity.email, identity);
       const check = approved ? await db.verificationAttempt.create({ data: {
         customerId: user.id, country: "NG", workflowId: settings.workflows.NG, providerSessionId: randomUUID(),
-        status: "approved", method: "nigerian_lookup", approvedAt: new Date(),
+        status: "approved", reviewedAt: new Date(), method: "nigerian_lookup", approvedAt: new Date(),
       } }) : undefined;
       return { id: user.id, credential: (await sessions.issue(user.id, 0)).credential, verificationId: check?.id };
     },
