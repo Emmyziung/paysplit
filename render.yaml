@@ -34,3 +34,9 @@ services:
         sync: false
       - key: OPERATOR_TOKEN
         sync: false
+      - key: BREVO_API_KEY
+        sync: false
+      - key: BREVO_SENDER_EMAIL
+        sync: false
+      - key: BREVO_IDEMPOTENCY_VERIFIED
+        value: "false"

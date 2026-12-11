@@ -145,7 +145,7 @@ export function createTransactions(db: PrismaClient, limit?: AuthRateLimit) {
         const customerId = actor.customerId;
         const [customer, verification, salary, destinations, rules, history] = await Promise.all([
           tx.customer.findFirst({ where: { id: customerId, credentialVersion }, select: {
-            id: true, firstName: true, lastName: true, email: true, country: true, phone: true, createdAt: true,
+            id: true, firstName: true, lastName: true, email: true, country: true, phone: true, createdAt: true, optionalEmail: true,
           } }),
           tx.verificationAttempt.findFirst({ where: { customerId, supersededAt: null }, orderBy: { createdAt: "desc" },
             select: { status: true, reviewedAt: true } }),
@@ -166,9 +166,11 @@ export function createTransactions(db: PrismaClient, limit?: AuthRateLimit) {
         if ([destinations.length, rules.length, history.length].some((size) => size > personalDataLimit)) {
           throw new AuthError("VALIDATION_FAILED", { fields: { export: ["Your account data exceeds the self-service export limit."] } });
         }
+        const { optionalEmail, ...profile } = customer;
         return {
           generatedAt: now.toISOString(),
-          profile: customer,
+          profile,
+          notificationPreferences: { optionalEmail },
           verification: verification ?? { status: "not_started", reviewedAt: null },
           salarySettings: salary && { ...salary, expectedAmountMinor: salary.expectedAmountMinor?.toString() ?? null },
           destinations: destinations.map(({ targetMinor, ...destination }) => ({ ...destination, targetMinor: targetMinor?.toString() ?? null })),

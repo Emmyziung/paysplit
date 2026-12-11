@@ -6,8 +6,8 @@ import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, type ReactNode } from "react";
 import styles from "./customer-dialog.module.css";
 
-export function CustomerDialog({ title, closeHref, children, closeLabel = "Close", illustration }: {
-  title: string; closeHref?: string; children: ReactNode; closeLabel?: string; illustration?: ReactNode;
+export function CustomerDialog({ title, closeHref, onDismiss, children, closeLabel = "Close", illustration }: {
+  title: string; closeHref?: string; onDismiss?: () => void; children: ReactNode; closeLabel?: string; illustration?: ReactNode;
 }) {
   const router = useRouter();
   const id = useId();
@@ -31,6 +31,7 @@ export function CustomerDialog({ title, closeHref, children, closeLabel = "Close
     <dialog ref={dialog} className={styles.dialog} aria-labelledby={id} onCancel={(event) => {
       event.preventDefault();
       if (closeHref) router.push(closeHref);
+      onDismiss?.();
     }}>
       <header className={styles.header}>
         {illustration}
@@ -38,6 +39,9 @@ export function CustomerDialog({ title, closeHref, children, closeLabel = "Close
         {closeHref && <Link href={closeHref} className={styles.close} aria-label={closeLabel}>
           <Image src="/brand/close.svg" alt="" width={20} height={20} />
         </Link>}
+        {!closeHref && onDismiss && <button type="button" onClick={onDismiss} className={styles.close} aria-label={closeLabel}>
+          <Image src="/brand/close.svg" alt="" width={20} height={20} />
+        </button>}
       </header>
       <div className={styles.content}>{children}</div>
     </dialog>

@@ -24,6 +24,8 @@ import { createSplitExecution } from "../src/modules/split-execution/split-execu
 import type { VerifiedPayout } from "../src/infrastructure/payments/paystack-payouts.ts";
 import { payoutWorker } from "../src/modules/payouts/payout-worker.ts";
 import { createTransactions } from "../src/modules/transactions/transactions.service.ts";
+import { createNotifications } from "../src/modules/notifications/notifications.service.ts";
+import { createCustomerClosure } from "../src/modules/customer-settings/closure.service.ts";
 import { fixtureRecipients } from "./configuration-fixture.ts";
 import { verificationFixture } from "./verification-fixture.ts";
 import type { AdminAuthProvider } from "../src/infrastructure/auth/supabase-admin-auth.ts";
@@ -162,6 +164,8 @@ const app = createApp(db, {
   admin: createAdminRouter(db, adminAuth, BFF_TOKEN, createAdminService(db, adminAuth, eligibility, encryption, true)),
   splitExecution,
   transactions: createTransactions(db, limit),
+  notifications: createNotifications(db),
+  customerClosure: createCustomerClosure(db, auth),
   salary,
   salaryProvisioning: async () => ({ activated: 0, failed: 0 }),
   destinations: createDestinationsService(destinations, { encryption, limit, provider: fixtureRecipients }),
@@ -211,8 +215,14 @@ app.post("/fixture/admin-pay-in-verify/:id", async (req, res) => {
 app.post("/fixture/verified-customer/:email", async (req, res) => {
   const email = req.params.email;
   if (!/^salary-[0-9a-f-]{36}@example\.test$/.test(email) || accounts.has(email)) return res.sendStatus(404);
-  await provider.register({ email, password: "PaySplit1!", firstName: "Browser", lastName: "Salary" });
+  const password = "PaySplit1!";
+  await provider.register({ email, password, firstName: "Browser", lastName: "Salary" });
   await provider.confirm(createHash("sha256").update(`email:${email}`).digest("hex"));
+  if (req.query.session === "yes") {
+    // Seed an authenticated settings journey using a separate test address.
+    const { credential } = await auth.signIn({ email, password }, "192.0.2.1");
+    return res.json({ credential });
+  }
   return res.sendStatus(204);
 });
 app.post("/fixture/salary-deposit/:email", async (req, res) => {

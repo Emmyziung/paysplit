@@ -7,7 +7,7 @@ import { salaryEncryptionScope } from "./salary.repository.ts";
 
 export function salaryProvisioning(
   db: PrismaClient, eligibility: EligibilitySettings,
-  provider: NonNullable<ReturnType<typeof paystackSalary>>, encryption: NonNullable<ReturnType<typeof recipientEncryption>>,
+  provider: Pick<NonNullable<ReturnType<typeof paystackSalary>>, "provision">, encryption: NonNullable<ReturnType<typeof recipientEncryption>>,
 ) {
   async function reserve(workflow: string, dueAt: Date) {
     await db.$executeRaw`
@@ -24,6 +24,7 @@ export function salaryProvisioning(
         AND attempt."reviewedAt" > ${new Date(dueAt.getTime() - approvalLifetimeMs)}
         AND account."customerId" IS NULL
       ORDER BY customer.id LIMIT 10
+      FOR UPDATE OF customer SKIP LOCKED
       ON CONFLICT DO NOTHING
     `;
   }

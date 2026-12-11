@@ -1,6 +1,7 @@
 import { marketCountry, type VerificationStatus } from "@paysplit/contracts/onboarding";
 import type { Prisma, PrismaClient, VerificationAttempt } from "../../generated/prisma/client.ts";
 import { AuthError } from "../auth/auth.errors.ts";
+import { enqueueNotice } from "../notifications/events.ts";
 import { approvalRefreshMs, type MarketWorkflows, type ProviderDecision } from "./onboarding.domain.ts";
 
 const current = { supersededAt: null };
@@ -117,6 +118,11 @@ export function onboardingRepository(db: PrismaClient) {
         });
         if (update.count && (attempt.status !== status || attempt.method !== method)) {
           await tx.verificationAudit.createMany({ data: { attemptId: attempt.id, status, action: "decision" } });
+          const kind = status === "approved" ? "verification_approved" : status === "rejected" ? "verification_rejected" :
+            status === "action_required" || status === "reverification_required" ? "verification_action_required" : null;
+          if (kind && attempt.status !== status) await enqueueNotice(tx, {
+            customerId: attempt.customerId, kind, eventKey: `${attempt.id}:${attempt.revision + 1}`, createdAt: now,
+          });
         }
         return update.count === 1;
       });

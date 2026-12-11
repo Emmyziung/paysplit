@@ -1,4 +1,8 @@
 import { createTransactionsRouter } from "./modules/transactions/transactions.routes.ts";
+import { createNotificationsRouter } from "./modules/notifications/notifications.routes.ts";
+import type { createNotifications } from "./modules/notifications/notifications.service.ts";
+import { createCustomerClosureRouter } from "./modules/customer-settings/closure.routes.ts";
+import type { createCustomerClosure } from "./modules/customer-settings/closure.service.ts";
 import type { createTransactions } from "./modules/transactions/transactions.service.ts";
 import { randomUUID } from "node:crypto";
 import express, { type ErrorRequestHandler, type Router } from "express";
@@ -45,6 +49,10 @@ type AppOptions = {
   splitRules?: SplitRulesService;
   ruleReviews?: SplitRuleReviews;
   transactions?: ReturnType<typeof createTransactions>;
+  notifications?: ReturnType<typeof createNotifications>;
+  customerClosure?: ReturnType<typeof createCustomerClosure>;
+  closureWork?: () => Promise<object>;
+  notificationWork?: () => Promise<object>;
   splitExecution?: ReturnType<typeof createSplitExecution>;
   payouts?: ReturnType<typeof payoutWorker>;
   onboardingLimit?: AuthRateLimit;
@@ -88,6 +96,8 @@ export function createApp(db: Pick<PrismaClient, "check" | "providerEvent">, opt
   if (options.destinations) app.use(createDestinationsRouter(options.destinations, options.auth, options.bffToken, options.bankChanges));
 
   if (options.transactions) app.use(createTransactionsRouter(options.transactions, options.auth, options.bffToken));
+  if (options.notifications) app.use(createNotificationsRouter(options.notifications, options.auth, options.bffToken));
+  if (options.customerClosure) app.use(createCustomerClosureRouter(options.customerClosure, options.auth, options.bffToken));
   if (options.splitExecution) app.use(createSplitExecutionRouter(options.splitExecution, options.auth, options.bffToken));
   if (options.salary) app.use(createSalaryRouter(options.salary, Boolean(options.salaryProvisioning), options.auth, options.bffToken));
 
@@ -150,7 +160,9 @@ export function createApp(db: Pick<PrismaClient, "check" | "providerEvent">, opt
     const salaryAccounts = await options.salaryProvisioning?.();
     const salaryDeposits = await options.salaryDeposits?.recover();
     const splitExecutions = await options.splitExecution?.recover();
-    res.json({ completed: result.count, instanceStartedAt, ...onboarding, salaryAccounts, salaryDeposits, splitExecutions, payouts });
+    const closures = await options.closureWork?.().catch(() => ({ errors: 1 }));
+    const notifications = await options.notificationWork?.().catch(() => ({ errors: 1 }));
+    res.json({ completed: result.count, instanceStartedAt, ...onboarding, salaryAccounts, salaryDeposits, splitExecutions, payouts, closures, notifications });
   });
 
   const onError: ErrorRequestHandler = (error: unknown, _req, res, _next) => {

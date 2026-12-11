@@ -16,12 +16,12 @@ function summary(session: { customer: { id: string; firstName: string | null; la
 
 export function createSessionService(repository: SessionRepository, clock = () => new Date()) {
   return {
-    async issue(customerId: string, version: number, previous?: string) {
+    async issue(customerId: string, version: number, previous?: string, notifySignIn = false) {
       const credential = randomBytes(32).toString("base64url");
       const now = clock();
       const session = await repository.issue({
         customerId, version, digest: sessionDigest(credential), now,
-        expiresAt: new Date(now.getTime() + absoluteSessionMs), previousDigest: previous ? sessionDigest(previous) : undefined,
+        expiresAt: new Date(now.getTime() + absoluteSessionMs), previousDigest: previous ? sessionDigest(previous) : undefined, notifySignIn,
       });
       if (!session) throw new AuthError("INVALID_CREDENTIALS");
       return { ...summary(session), credential };

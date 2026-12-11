@@ -2,6 +2,7 @@ import "server-only";
 
 import { authHeaders, authPaths, emailAccepted, issuedSession, problemDetails, sessionSummary } from "@paysplit/contracts";
 import type { paths } from "@paysplit/contracts/api";
+import { cache } from "react";
 import type { z } from "zod";
 import { sandboxApi } from "./api";
 import { readSessionCookie } from "./auth-cookies";
@@ -56,14 +57,14 @@ export const accountApi = {
   changePassword: async (value: PostBody<typeof authPaths.changePassword>) => json(
     await post(authPaths.changePassword, value, await readSessionCookie()), issuedSession,
   ),
-  async readSession() {
+  readSession: cache(async () => {
     const credential = await readSessionCookie();
     if (!credential) return { status: "signed-out" as const };
     const response = await send(authPaths.session, { headers: { [authHeaders.session]: credential } });
     if (response?.status === 401) return { status: "signed-out" as const };
     const result = await json(response, sessionSummary);
     return result.ok ? { status: "signed-in" as const, session: result.value } : { status: "unavailable" as const };
-  },
+  }),
   async signOut(): Promise<EmptyResult> {
     const credential = await readSessionCookie();
     if (!credential) return { ok: true };

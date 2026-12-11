@@ -39,7 +39,13 @@ test("a funded customer uses profile settings and resolves mandatory salary revi
   await expect(page.getByLabel("Employer", { exact: true })).toHaveValue("Example Employer");
   await expect(payday.locator("option:checked")).toHaveText("26th of each month");
   await expect(page.getByText(/Next expected salary/)).toHaveCount(0);
-  await expect(page.getByText("No notifications yet", { exact: true })).toBeVisible();
+  const emailUpdates = page.getByRole("checkbox", { name: /Optional email updates/ });
+  await expect(emailUpdates).toBeChecked();
+  await emailUpdates.uncheck();
+  await page.getByRole("button", { name: "Save preferences" }).click();
+  await expect(page.getByText("Preferences saved.")).toBeVisible();
+  await page.reload();
+  await expect(emailUpdates).not.toBeChecked();
 
   const funded = await request.post(`http://127.0.0.1:4911/fixture/salary-deposit/${encodeURIComponent(email)}`);
   expect(funded.status()).toBe(204);
@@ -60,6 +66,14 @@ test("a funded customer uses profile settings and resolves mandatory salary revi
   await expect(page.getByText("Split queued", { exact: true })).toBeVisible();
   await expect(page.getByText(/No split for/)).toBeVisible();
   await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  const profileMenu = page.getByRole("button", { name: "Open profile" });
+  await profileMenu.click();
+  const headerProfile = page.getByRole("region", { name: "Account profile" });
+  await expect(headerProfile).toContainText("1000000042");
+  await headerProfile.getByRole("button", { name: "Copy account number" }).click();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("1000000042");
+  await page.keyboard.press("Escape");
+  await expect(headerProfile).toBeHidden();
   const displayedId = await page.getByText("Account ID", { exact: true }).locator("xpath=following-sibling::dd").textContent();
   const copyId = page.getByRole("button", { name: "Copy account ID" });
   await copyId.focus();
@@ -115,6 +129,17 @@ test("a funded customer uses profile settings and resolves mandatory salary revi
   await expect(page.getByRole("heading", { name: "Profile & Settings" })).toBeVisible();
 
   expect((await request.post(`http://127.0.0.1:4911/fixture/wallet-allocation/${encodeURIComponent(email)}`)).status()).toBe(204);
+  await page.goto("/dashboard");
+  const dashboardNotices = page.getByRole("region", { name: "Notifications" });
+  await expect(dashboardNotices.getByRole("listitem")).toHaveCount(3);
+  await expect(page.getByRole("link", { name: /Notifications, \d+ unread/ })).toHaveAttribute("href", "/notifications");
+  await dashboardNotices.getByRole("link", { name: "View all notifications" }).click();
+  await page.getByRole("link", { name: "Unread", exact: true }).click();
+  await page.getByRole("button", { name: /PaySplit password changed/ }).click();
+  await expect(page).toHaveURL(/\/salary-account#security$/);
+  await page.getByRole("link", { name: /Notifications, \d+ unread/ }).click();
+  await page.getByRole("link", { name: "Read", exact: true }).click();
+  await expect(page.getByRole("button", { name: /PaySplit password changed/ })).toBeVisible();
   await page.goto("/dashboard");
   await expect(page.getByRole("heading", { level: 1 })).toHaveCSS("white-space", "nowrap");
   await expect(page.getByRole("heading", { level: 1 })).toHaveCSS("font-weight", "400");

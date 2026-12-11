@@ -34,11 +34,7 @@ it("recovers a provisioning timeout once and leaves other markets and incomplete
     accountName: "Fixture Account", accountNumber: "1000000042", bankName: "Test Bank",
   };
   const provision = vi.fn().mockRejectedValueOnce(new Error("Timeout after acceptance")).mockResolvedValue(fixture);
-  const run = salaryProvisioning(db, { workflows, nigeriaPayments: true }, {
-    provision,
-    verify: vi.fn(),
-    listDeposits: vi.fn(),
-  }, encryption);
+  const run = salaryProvisioning(db, { workflows, nigeriaPayments: true }, { provision }, encryption);
   await Promise.all([run(), run()]);
   expect(provision).toHaveBeenCalledTimes(1);
   const initial = await db.salaryAccount.findUniqueOrThrow({ where: { customerId: eligible.id } });

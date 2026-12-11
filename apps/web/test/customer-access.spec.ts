@@ -88,13 +88,43 @@ test("registers, confirms, protects both sessions, and requires fresh login afte
     await expect(page.getByRole("main").getByRole("alert")).toContainText("could not be verified");
     await submitLogin(page, email, newPassword);
     await expect(page).toHaveURL(/\/dashboard$/);
-    await page.getByRole("button", { name: "Sign out" }).click();
+    const profile = page.getByRole("button", { name: "Open profile" });
+    await profile.focus();
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("region", { name: "Account profile" })).toBeVisible();
+    await page.getByRole("button", { name: "Log out" }).click();
+    const signOut = page.getByRole("dialog", { name: "Sign out of PaySplit?" });
+    await signOut.getByRole("button", { name: "Cancel" }).click();
+    await expect(profile).toBeFocused();
+    await profile.click();
+    await page.getByRole("button", { name: "Log out" }).click();
+    await signOut.getByRole("button", { name: "Sign out" }).click();
     await expect(page).toHaveURL(/\/sign-in$/);
     await page.goto("/onboarding");
     await expect(page).toHaveURL(/\/sign-in$/);
   } finally {
     await otherContext.close();
   }
+});
+
+test("closes an unassigned account from Profile & Settings", async ({ page, request, baseURL }) => {
+  const email = `salary-${randomUUID()}@example.test`;
+  const fixture = `http://127.0.0.1:4911/fixture/verified-customer/${encodeURIComponent(email)}?session=yes`;
+  const response = await request.post(fixture);
+  expect(response.ok()).toBe(true);
+  const { credential } = await response.json() as { credential: string };
+  await page.context().addCookies([{ name: "paysplit-session", value: credential, url: baseURL, httpOnly: true, sameSite: "Lax" }]);
+  await page.goto("/dashboard");
+  await page.getByRole("button", { name: "Open profile" }).click();
+  await page.getByRole("link", { name: "View Profile", exact: true }).click();
+  await page.getByRole("link", { name: "Close account", exact: true }).click();
+  const closure = page.getByRole("dialog", { name: "Close your account" });
+  await closure.getByLabel("Current password").fill(password);
+  await closure.getByRole("button", { name: "Permanently close account" }).click();
+  await expect(page).toHaveURL(/\/sign-in\?result=closed$/);
+  await expect(page.getByText("Your PaySplit account was closed.")).toBeVisible();
+  await page.goto("/dashboard");
+  await expect(page).toHaveURL(/\/sign-in$/);
 });
 
 test("auth screens reflow at 320px and retain keyboard access", async ({ page }) => {

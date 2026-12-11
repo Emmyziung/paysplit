@@ -1,20 +1,24 @@
 import { resourceId } from "@paysplit/contracts/destinations";
 import type { Metadata } from "next";
-import Image from "next/image";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Input } from "../../../components/ui/input";
 import { Label } from "../../../components/ui/label";
 import { ChangePasswordForm } from "../../../features/auth/change-password-form";
+import { ClosureForm } from "../../../features/customer/closure-form";
 import { CustomerDialog } from "../../../features/customer/customer-dialog";
 import { AccountUnavailable, CustomerShell } from "../../../features/customer/customer-shell";
+import { NotificationPreferencesForm } from "../../../features/notifications/preferences-form";
 import { PhoneForm } from "../../../features/onboarding/phone-form";
+import { verificationCopy } from "../../../features/onboarding/verification-status";
 import { AccountCopyControls } from "../../../features/salary-account/account-details-controls";
 import { DepositActivity } from "../../../features/salary-account/deposit-activity";
 import { DeleteEmployerForm, RetrySalaryAccount } from "../../../features/salary-account/salary-forms";
 import { SalaryIncomeForm } from "../../../features/salary-account/salary-income-form";
 import { formatSalaryDate, formatSalaryMonth } from "../../../features/salary-account/salary-summary";
 import { PersonalDataForm } from "../../../features/transactions/report-downloads";
+import { notificationsApi } from "../../../lib/server/notifications-api";
+import { closureApi } from "../../../lib/server/closure-api";
 import { onboardingApi } from "../../../lib/server/onboarding-api";
 import { requireCustomer } from "../../../lib/server/require-customer";
 import { salaryAccountApi } from "../../../lib/server/salary-account-api";
@@ -26,6 +30,13 @@ const countries = new Intl.DisplayNames(["en-NG"], { type: "region" });
 const memberSince = new Intl.DateTimeFormat("en-NG", { month: "long", year: "numeric", timeZone: "Africa/Lagos" });
 
 const fallbackField = "—";
+const closureReasons = {
+  funds: "Clear the balance in every account and Wallet before closing. General withdrawals and Wallet returns are unavailable in this assessment.",
+  money_pending: "Wait for pending deposits, splits or transfers to resolve before closing.",
+  provisioning_pending: "The salary account setup is unresolved. Closure is unavailable while PaySplit checks the provider state.",
+  assigned_account: "Closure for assigned salary accounts is unavailable while PaySplit verifies that Paystack can stop payments to the old number.",
+  provider: "PaySplit could not confirm that the salary account can no longer receive payments. Your closure needs review.",
+};
 function ProfileField({ id, label, value }: { id: string; label: string; value?: string | null }) {
   return (
     <div className={styles.field}>
@@ -38,20 +49,22 @@ function ProfileField({ id, label, value }: { id: string; label: string; value?:
 export default async function SalaryAccountPage({ searchParams }: {
   searchParams: Promise<{ after?: string; action?: string }>;
 }) {
-  const customer = await requireCustomer();
-  if (!customer) return <AccountUnavailable path="/salary-account" />;
   const query = await searchParams;
+  const customer = await requireCustomer({ allowSalaryReview: query.action === "close-account" });
+  if (!customer) return <AccountUnavailable path="/salary-account" />;
   const cursor = resourceId.safeParse(query.after).data;
-  const [result, profile] = await Promise.all([salaryAccountApi.overview(cursor), onboardingApi.overview()]);
+  const [result, profile, preferences] = await Promise.all([salaryAccountApi.overview(cursor), onboardingApi.overview(), notificationsApi.preferences()]);
   if (result.status === "signed-out" || profile.status === "signed-out") redirect("/sign-in");
   if (result.status === "not-found" && cursor) redirect("/salary-account#confirmed-deposits");
   if (result.status !== "ok" || profile.status !== "ok") return <AccountUnavailable path="/salary-account" />;
   const view = result.value;
   const { country, phone } = profile.value.profile;
+  const verification = verificationCopy(profile.value);
   const name = [customer.firstName, customer.lastName].filter(Boolean).join(" ") || "Your profile";
   const hasEmployer = Boolean(view.preferences.employerName || view.savedPayerBankName);
 
   const details = view.status === "active" ? await salaryAccountApi.details() : undefined;
+  const closure = query.action === "close-account" ? await closureApi.status() : undefined;
   if (details?.status === "signed-out") redirect("/sign-in");
 
   return (
@@ -130,6 +143,14 @@ export default async function SalaryAccountPage({ searchParams }: {
               </div>
             </div>
           </section>
+          <section id="verification" aria-labelledby="verification-heading">
+            <h2 id="verification-heading">Identity verification</h2>
+            <div className={styles.card}>
+              <p className="font-medium">{verification.title}</p>
+              <p className="mt-1 text-sm text-muted-foreground">{verification.detail}</p>
+              {!profile.value.verification.completed && <Link className="mt-2 inline-block text-link" href="/onboarding">Continue verification</Link>}
+            </div>
+          </section>
           <section id="salary-income" aria-labelledby="salary-income-heading">
             <h2 id="salary-income-heading">Salary Income Source</h2>
             <div className={styles.card}>
@@ -142,14 +163,13 @@ export default async function SalaryAccountPage({ searchParams }: {
           </section>
           <section aria-labelledby="notifications-heading">
             <h2 id="notifications-heading">Notifications</h2>
-            <div className={styles.notifications}>
-              <span className={styles.notificationIcon} aria-hidden="true">
-                <Image src="/brand/envelope.svg" width={24} height={24} alt="" />
-              </span>
-              <p>No notifications yet</p>
+            <div className={styles.card}>
+              {preferences.status === "ok" ? <NotificationPreferencesForm optionalEmail={preferences.value.optionalEmail} />
+                : <p role="status">Notification preferences are temporarily unavailable.</p>}
+              <Link href="/notifications" className="mt-3 inline-block text-link" prefetch={false}>View notifications</Link>
             </div>
           </section>
-          <section aria-labelledby="security-heading">
+          <section id="security" aria-labelledby="security-heading">
             <h2 id="security-heading">Security</h2>
             <div className={`${styles.card} ${styles.password}`}>
               <p>Password</p>
@@ -160,6 +180,10 @@ export default async function SalaryAccountPage({ searchParams }: {
             <h2 id="account-data-heading">Your data</h2>
             <div className={styles.card}><Link className="text-link" href="/salary-account?action=data-export">Download my data</Link></div>
           </section>
+          <section aria-labelledby="close-account-heading">
+            <h2 id="close-account-heading">Account closure</h2>
+            <div className={styles.card}><Link className="text-link" href="/salary-account?action=close-account">Close account</Link></div>
+          </section>
         </div>
       </div>
       {query.action === "password" && (
@@ -168,6 +192,17 @@ export default async function SalaryAccountPage({ searchParams }: {
       {query.action === "data-export" && (
         <CustomerDialog title="Download my data" closeHref="/salary-account"><PersonalDataForm /></CustomerDialog>
       )}
+      {closure && <CustomerDialog title="Close your account" closeHref="/salary-account">
+        <div className="grid gap-4 text-sm">
+          <p>Closing your PaySplit account signs you out on every device and ends your account access. Download your statements and personal data first.</p>
+          {closure.status === "ok" && closure.value.status === "blocked" ? <p role="status">{closureReasons[closure.value.reason]}</p>
+            : closure.status === "ok" && closure.value.status === "needs_review" ? <p role="status">{closureReasons[closure.value.reason]}</p>
+              : closure.status === "ok" && closure.value.status === "pending" ? <p role="status">
+                Closure is in progress. Stop using your salary account details. PaySplit will sign you out after the provider and balance checks finish.
+              </p> : closure.status === "ok" && closure.value.status === "ready" ? <ClosureForm />
+                : <p role="alert">Account closure is temporarily unavailable.</p>}
+        </div>
+      </CustomerDialog>}
       {query.action === "phone" && country && (
         <CustomerDialog title="Edit phone number" closeHref="/salary-account"><PhoneForm phone={phone} /></CustomerDialog>
       )}

@@ -38,7 +38,7 @@
   z-index: 0;
   display: grid;
   align-content: start;
-  gap: 36px;
+  gap: 8px;
   width: min(329px, 30%);
   min-height: 244px;
   translate: -50%;
@@ -48,9 +48,9 @@
   box-shadow: 44px 42px 0 -9px rgb(51 167 245 / 6%), 86px 90px 0 -10px rgb(51 167 245 / 4%);
   color: #fff;
 }
-.notice div { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 14px; }
+.notice > div { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 14px; }
 .notice a { display: inline-flex; min-height: 32px; align-items: center; gap: 10px; color: #83d1ff; }
-.notice p { font-size: 18px; line-height: 1.5; }
+.notice p { font-size: 14px; line-height: 1.5; }
 .createWallet { grid-column: 3; justify-self: end; min-height: 60px; border-radius: 12px; background-color: #33a7f5; }
 
 .onboardingPanel { width: calc(100% - 72px); max-width: 1368px; margin: 20px auto; padding: 15px 27px; border-bottom: 1px solid #e4e4e4; background: #fff; }

@@ -7,7 +7,8 @@ const hour = 60 * minute;
 const leaseDuration = minute;
 
 export function salaryDeposits(
-  db: PrismaClient, repository: ReturnType<typeof salaryRepository>, provider: NonNullable<ReturnType<typeof paystackSalary>>,
+  db: PrismaClient, repository: ReturnType<typeof salaryRepository>,
+  provider: Pick<NonNullable<ReturnType<typeof paystackSalary>>, "listDeposits" | "verify">,
 ) {
   async function enqueue(reference: string, amount: number | null) {
     await db.salaryDepositCheck.createMany({

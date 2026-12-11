@@ -18,7 +18,7 @@ import { type AdminAuth, recordAdminAudit } from "./admin-auth.service.ts";
 
 const customerInclude = {
   verificationAttempts: { where: { supersededAt: null }, take: 1 },
-  salaryAccount: { select: { status: true, bankName: true, accountLast4: true, providerAccountId: true } },
+  salaryAccount: { select: { status: true, bankName: true, accountLast4: true, providerAccountId: true, closureRequestedAt: true } },
 } as const satisfies Prisma.CustomerInclude;
 type Customer = Prisma.CustomerGetPayload<{ include: typeof customerInclude }>;
 const receiptInclude = { account: { select: { customer: { select: { email: true } } } },
@@ -71,7 +71,7 @@ export function createAdminService(db: PrismaClient, auth: AdminAuth, settings: 
     const view = verification(customer, now);
     const approved = view.verification.status === "approved";
     let eligibility: z.infer<typeof adminPayInEligibility> = "eligible";
-    if (customer.disabledAt || customer.recoveryPendingAt) eligibility = "account_restricted";
+    if (customer.disabledAt || customer.recoveryPendingAt || customer.salaryAccount?.closureRequestedAt) eligibility = "account_restricted";
     else if (view.verification.checking) eligibility = "verification_pending";
     else if (!approved) eligibility = "not_verified";
     else if (!payInsConfigured || customer.country !== "NG" || !settings.nigeriaPayments) eligibility = "market_unavailable";

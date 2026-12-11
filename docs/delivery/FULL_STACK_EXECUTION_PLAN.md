@@ -124,9 +124,10 @@ Use each **Done when** gate to verify what works, what is rejected, and what rec
 
 The centralized transaction table and detail view moved into the [Module 6 follow-up](../implementation/MODULE_06_DASHBOARD_AND_TRANSACTIONS.md).
 
-- [ ] **Backend** — Extend the shared transaction feed with search and reporting. Complete receipts, CSV/PDF statements, and authorized user-data exports. Use Paystack payment time in transaction history and preserve verification and ledger credit times for audit.
-- [ ] **Backend** — Deliver the documented in-app and email notices. Include the reminder to set expected pay for automatic splitting and the notice for an additional salary receipt when its cycle already ran automatically. Apply preferences and avoid duplicate delivery. Complete profile, salary, and security settings.
-- [ ] **Frontend** — Connect search, receipts, and statements. Add an unread bell that opens the customer inbox and keep the latest three notifications on the dashboard with a View all link. Move sign-out into the Figma profile popover with copyable salary account details and a Profile & Settings link. Finish settings, loading, empty, and error states.
+- [x] **Backend** — Extend the shared transaction feed with search and reporting. Complete receipts, CSV/PDF statements, and authorized user-data exports. Use Paystack payment time in transaction history and preserve verification and ledger credit times for audit.
+- [x] **Backend** — Implement the documented notice events and Brevo delivery worker. Include the expected-pay reminder and the additional salary receipt notice, apply preferences, and deduplicate events and delivery. Complete profile, salary, and security settings, including guarded account closure.
+- [x] **Frontend** — Connect search, receipts, and statements. Add an unread bell that opens the customer inbox and keep the latest three notifications on the dashboard with a View all link. Move sign-out into the Figma profile popover with copyable salary account details and a Profile & Settings link. Finish settings, loading, empty, and error states.
+- [ ] **Hosted verification** — Apply the migrations, deploy the API and web changes, activate the updated schedule, and verify delivery and duplicate suppression with a controlled Brevo inbox.
 
 **Done when** — Dashboard, history, receipts, and statements reconcile to the ledger. Unauthorized downloads fail. A repeated event cannot send duplicate notices.
 
@@ -146,7 +147,7 @@ The centralized transaction table and detail view moved into the [Module 6 follo
 ## Decisions to resolve in the relevant module
 
 - **Before split and payout work** — Use the corrected Module 5 salary intake for execution. Review rounding, fees, and pending payouts against the allocation rules and provider evidence.
-- **Before enabling closure for an assigned salary account** — Verify in Paystack Test Mode that the old account number stops accepting funds after unassignment. Follow the [Module 9 reporting and closure plan](MODULE_09_REPORTING_NOTIFICATIONS_AND_SETTINGS.md).
+- **Module 9 closure** — Paystack Test Mode confirmed the old number was rejected by Demo Bank after unassignment. See the [implementation evidence](../implementation/MODULE_09_REPORTING_NOTIFICATIONS_AND_SETTINGS.md#4-account-closure).
 - **When a sandbox check fails** — Bring the evidence and alternatives to the project owner. Continue independent modules while the dependent decision is open.
 
 Track open policies in the [decision register](../adr/README.md). Keep the first working sandbox journey early in the one-week assessment and review any change to required scope explicitly.

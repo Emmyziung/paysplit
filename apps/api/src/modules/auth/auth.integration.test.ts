@@ -1,11 +1,13 @@
 import { randomUUID } from "node:crypto";
 import { authHeaders, authPaths, issuedSession, problemDetails } from "@paysplit/contracts";
+import { customerClosurePath } from "@paysplit/contracts/customer-settings";
 import { PrismaPg } from "@prisma/adapter-pg";
 import request from "supertest";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { createApp } from "../../app.ts";
 import { validateDatabaseTarget } from "../../database-config.ts";
 import { PrismaClient } from "../../generated/prisma/client.ts";
+import { createCustomerClosure } from "../customer-settings/closure.service.ts";
 import { AuthError } from "./auth.errors.ts";
 import { createAuthService } from "./auth.service.ts";
 import type { AuthProvider, VerifiedIdentity } from "./auth.types.ts";
@@ -53,9 +55,10 @@ const provider: AuthProvider = {
   },
 };
 const clock = () => new Date(clockMs);
-const api = request(createApp(db, { bffToken, auth: createAuthService({
+const auth = createAuthService({
   provider, repository: createSessionRepository(db), limit: createAuthRateLimit(db, bffToken, clock), clock,
-}) }));
+});
+const api = request(createApp(db, { bffToken, auth, customerClosure: createCustomerClosure(db, auth) }));
 const command = (path: string, client = ip()) => api.post(path)
   .set("Authorization", `Bearer ${bffToken}`).set(authHeaders.clientIp, client);
 const read = (credential: string) => api.get(authPaths.session)
@@ -76,6 +79,26 @@ beforeEach(() => {
 afterAll(() => db.$disconnect());
 
 describe("customer auth with isolated PostgreSQL and a controlled AuthProvider", () => {
+  it("closes an account with no salary account and prevents its sessions and recovery from reopening it", async () => {
+    const first = issuedSession.parse((await login().expect(200)).body);
+    const second = issuedSession.parse((await login().expect(200)).body);
+    const close = (supplied: string) => command(customerClosurePath)
+      .set(authHeaders.session, first.credential).send({ currentPassword: supplied });
+    await api.get(customerClosurePath).expect(401);
+    await api.get(customerClosurePath).set("Authorization", `Bearer ${bffToken}`)
+      .set(authHeaders.session, first.credential).expect(200, { status: "ready" });
+    await close("Wrong1!").expect(401);
+    await read(second.credential).expect(200);
+    await close(password).expect(200, { status: "closed" });
+    await read(first.credential).expect(401);
+    await read(second.credential).expect(401);
+    await login().expect(401);
+    await recover().expect(503);
+    expect(activePassword).toBe(password);
+    const retained = await db.customer.findUniqueOrThrow({ where: { id: first.customer.id }, select: { disabledAt: true } });
+    expect(retained.disabledAt).toBeInstanceOf(Date);
+  });
+
   it("requires the BFF and verifies email before issuing protected access", async () => {
     verified = false;
     await api.post(authPaths.register).send({}).expect(401);

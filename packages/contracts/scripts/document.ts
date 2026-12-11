@@ -26,6 +26,8 @@ import {
 } from "../src/split-execution.ts";
 
 import { personalDataInput, statementQuery, transactionPage, transactionParams, transactionPaths, transactionQuery, transactionView } from "../src/transactions.ts";
+import { notification, notificationPage, notificationParams, notificationPaths, notificationPreferences, notificationQuery, notificationSummary } from "../src/notifications.ts";
+import { customerClosureInput, customerClosurePath, customerClosureView } from "../src/customer-settings.ts";
 import { adminCustomerDetail, adminCustomerQuery, adminCustomers, adminIdParams, adminMfaChallenge, adminMfaInput, adminOverview,
   adminPageQuery, adminPasswordInput, adminPaths, adminPayInConfirmation, adminPayInDetail, adminPayInHandoff, adminPayInInput,
   adminPayInReview, adminPayInRuns, adminProfile, adminProfileInput, adminRecoveryInput, adminSalaryReceipt, adminSalaryTransactions,
@@ -87,8 +89,8 @@ function post(operationId: string, schema: ZodType, status: number, result: type
 function configurationOperation(
   operationId: string,
   { result, path, query, body, status = 200, throttled = false }: {
-    result?: ZodType; path?: typeof destinationParams | typeof splitRuleParams | typeof salaryDepositParams | typeof executionParams | typeof transactionParams | typeof adminIdParams;
-    query?: typeof destinationQuery | typeof splitRuleQuery | typeof listPage | typeof executionQuery | typeof salaryOverviewQuery | typeof executionDashboardQuery | typeof transactionQuery | typeof statementQuery | typeof adminCustomerQuery | typeof adminTransactionQuery;
+    result?: ZodType; path?: typeof destinationParams | typeof splitRuleParams | typeof salaryDepositParams | typeof executionParams | typeof transactionParams | typeof notificationParams | typeof adminIdParams;
+    query?: typeof destinationQuery | typeof splitRuleQuery | typeof listPage | typeof executionQuery | typeof salaryOverviewQuery | typeof executionDashboardQuery | typeof transactionQuery | typeof statementQuery | typeof notificationQuery | typeof adminCustomerQuery | typeof adminTransactionQuery;
     body?: ZodType; status?: number; throttled?: boolean;
   },
 ) {
@@ -245,6 +247,17 @@ export const document = createDocument({
     [transactionPaths.receipt]: { get: downloadOperation("downloadTransactionReceipt", { path: transactionParams }, ["application/pdf"]) },
     [transactionPaths.statement]: { get: downloadOperation("downloadSalaryAccountStatement", { query: statementQuery }, ["text/csv", "application/pdf"]) },
     [transactionPaths.personalData]: { post: downloadOperation("downloadCustomerData", { body: personalDataInput }, ["application/json"]) },
+    [notificationPaths.collection]: { get: configurationOperation("listCustomerNotifications", { query: notificationQuery, result: notificationPage }) },
+    [notificationPaths.summary]: { get: configurationOperation("readNotificationSummary", { result: notificationSummary }) },
+    [notificationPaths.read]: { post: configurationOperation("markNotificationRead", { path: notificationParams, result: notification }) },
+    [notificationPaths.preferences]: {
+      get: configurationOperation("readNotificationPreferences", { result: notificationPreferences }),
+      put: configurationOperation("updateNotificationPreferences", { body: notificationPreferences, result: notificationPreferences }),
+    },
+    [customerClosurePath]: {
+      get: configurationOperation("readCustomerClosureEligibility", { result: customerClosureView }),
+      post: configurationOperation("closeCustomerAccount", { body: customerClosureInput, throttled: true, result: customerClosureView }),
+    },
     [executionPaths.receipts]: { get: configurationOperation("listRunNowDeposits", { result: executionReceipts, query: listPage }) },
     [executionPaths.review]: { post: configurationOperation("reviewRunNow", { result: executionReview, body: runNowInput }) },
     [executionPaths.confirm]: { post: configurationOperation("confirmRunNow", { result: executionResult, body: runNowConfirmation, throttled: true }) },

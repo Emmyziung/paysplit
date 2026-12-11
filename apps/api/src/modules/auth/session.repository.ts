@@ -1,4 +1,6 @@
+import { randomUUID } from "node:crypto";
 import type { PrismaClient } from "../../generated/prisma/client.ts";
+import { enqueueNotice } from "../notifications/events.ts";
 import type { VerifiedIdentity } from "./auth.types.ts";
 import { AuthError } from "./auth.errors.ts";
 
@@ -14,8 +16,12 @@ export function createSessionRepository(db: PrismaClient) {
         return tx.customer.upsert({ where: { supabaseUserId: identity.supabaseUserId }, create: identity, update: {} });
       });
     },
-    async isAdminEmail(email: string) {
-      return Boolean(await db.admin.findUnique({ where: { email }, select: { id: true } }));
+    async recoveryExcluded(email: string) {
+      const [admin, disabled] = await Promise.all([
+        db.admin.findUnique({ where: { email }, select: { id: true } }),
+        db.customer.findFirst({ where: { email, disabledAt: { not: null } }, select: { id: true } }),
+      ]);
+      return Boolean(admin || disabled);
     },
     currentIdentity(customerId: string) {
       return db.customer.findFirst({
@@ -28,7 +34,7 @@ export function createSessionRepository(db: PrismaClient) {
       return customer?.credentialVersion ?? 0;
     },
     async issue(input: {
-      customerId: string; version: number; digest: string; now: Date; expiresAt: Date; previousDigest?: string;
+      customerId: string; version: number; digest: string; now: Date; expiresAt: Date; previousDigest?: string; notifySignIn?: boolean;
     }) {
       return db.$transaction(async (tx) => {
         // Acquire the same customer row lock as password recovery before issuing a credential.
@@ -42,10 +48,14 @@ export function createSessionRepository(db: PrismaClient) {
             where: { digest: input.previousDigest, revokedAt: null }, data: { revokedAt: input.now },
           });
         }
-        return tx.customerSession.create({ data: {
+        const session = await tx.customerSession.create({ data: {
           digest: input.digest, customerId: input.customerId,
           createdAt: input.now, lastSeenAt: input.now, expiresAt: input.expiresAt,
         }, include: { customer: true } });
+        if (input.notifySignIn) await enqueueNotice(tx, {
+          customerId: input.customerId, kind: "new_sign_in", eventKey: randomUUID(), createdAt: input.now,
+        });
+        return session;
       });
     },
     async touch(digest: string, now: Date, oldestActivity: Date) {
@@ -79,11 +89,17 @@ export function createSessionRepository(db: PrismaClient) {
         return customer.credentialVersion;
       });
     },
-    async finishRecovery(customerId: string, version: number) {
-      const result = await db.customer.updateMany({
-        where: { id: customerId, credentialVersion: version }, data: { recoveryPendingAt: null },
+    async finishRecovery(customerId: string, version: number, changedAt?: Date) {
+      return db.$transaction(async (tx) => {
+        const result = await tx.customer.updateMany({
+          where: { id: customerId, credentialVersion: version, recoveryPendingAt: { not: null } },
+          data: { recoveryPendingAt: null },
+        });
+        if (result.count && changedAt) await enqueueNotice(tx, {
+          customerId, kind: "password_changed", eventKey: String(version), createdAt: changedAt,
+        });
+        return result.count === 1;
       });
-      return result.count === 1;
     },
   };
 }

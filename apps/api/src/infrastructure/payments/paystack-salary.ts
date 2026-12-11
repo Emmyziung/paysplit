@@ -14,6 +14,19 @@ const virtualAccount = z.object({
   active: z.literal(true),
   assigned: z.literal(true),
 });
+const closureAccount = virtualAccount.extend({ active: z.boolean(), assigned: z.boolean() });
+const closureCustomer = z.object({
+  id: providerId,
+  customer_code: customerCode,
+  dedicated_account: closureAccount.nullish(),
+});
+const closureTransaction = z.object({
+  domain: z.literal("test"),
+  reference,
+  channel: z.string(),
+  status: z.string(),
+  amount: z.int().nonnegative(),
+});
 const paystackCustomer = z.object({
   id: providerId,
   email: z.email(),
@@ -72,15 +85,17 @@ export type VerifiedSalaryFailure = Pick<VerifiedSalaryTransfer,
   "providerPaymentId" | "reference" | "amountMinor" | "providerCustomerCode" | "receiverAccountNumber"
 > & { status: "failed"; attemptedAt: Date };
 
+export type SalaryClosureAssignment = { accountId: string; customerCode: string; accountNumber: string };
+
 export function paystackSalary(testKey: string | undefined, request = fetch) {
   if (!testKey) return undefined;
   if (!paystackTestKey(testKey)) throw new Error("PaySplit requires a Paystack test secret key.");
 
-  async function get<T extends z.ZodType>(path: string, schema: T, body?: object): Promise<z.infer<T> | null> {
+  async function get<T extends z.ZodType>(path: string, schema: T, body?: object, method = body ? "POST" : "GET"): Promise<z.infer<T> | null> {
     let response: Response;
     try {
       response = await request(new URL(path, "https://api.paystack.co"), {
-        method: body ? "POST" : "GET",
+        method,
         headers: { Authorization: `Bearer ${testKey}`, "Content-Type": "application/json" },
         body: body ? JSON.stringify(body) : undefined,
         redirect: "error",
@@ -89,10 +104,10 @@ export function paystackSalary(testKey: string | undefined, request = fetch) {
     } catch {
       throw new SalaryProviderError("transient");
     }
-    if (response.status === 404 && !body) return null;
+    if (response.status === 404 && method === "GET") return null;
     if (response.status === 429 || response.status >= 500) throw new SalaryProviderError("transient");
     // A rejected HTTP lookup does not establish the outcome of a deposit.
-    if (!response.ok) throw new SalaryProviderError(body ? "rejected" : "transient");
+    if (!response.ok) throw new SalaryProviderError(method === "GET" ? "transient" : "rejected");
     const envelope = z.object({ status: z.literal(true), data: z.unknown() }).safeParse(await response.json().catch(() => null));
     if (!envelope.success) throw new SalaryProviderError("mismatch");
     const result = schema.safeParse(envelope.data.data);
@@ -102,6 +117,20 @@ export function paystackSalary(testKey: string | undefined, request = fetch) {
 
   function readCustomer(id: string) {
     return get(`/customer/${encodeURIComponent(id)}`, paystackCustomer);
+  }
+
+  async function closureIdentity(input: SalaryClosureAssignment) {
+    if (!/^\d{1,16}$/.test(input.accountId) || !customerCode.safeParse(input.customerCode).success) throw new SalaryProviderError("mismatch");
+    const path = `/dedicated_account/${input.accountId}`;
+    const [account, customer] = await Promise.all([
+      get(path, closureAccount), get(`/customer/${encodeURIComponent(input.customerCode)}`, closureCustomer),
+    ]);
+    if (!account || String(account.id) !== input.accountId || account.account_number !== input.accountNumber ||
+        !customer || customer.customer_code !== input.customerCode ||
+        (account.assigned && (!account.active || customer.dedicated_account?.id !== account.id ||
+          !customer.dedicated_account.assigned || customer.dedicated_account.account_number !== input.accountNumber)) ||
+        (!account.assigned && customer.dedicated_account?.assigned)) throw new SalaryProviderError("mismatch");
+    return { account, customer, path };
   }
 
   return {
@@ -153,6 +182,23 @@ export function paystackSalary(testKey: string | undefined, request = fetch) {
         }),
         hasMore: rows.length === 50,
       };
+    },
+    async unassignForClosure(input: SalaryClosureAssignment) {
+      const { account, path } = await closureIdentity(input);
+      if (!account.assigned) return;
+      const result = await get(path, closureAccount, undefined, "DELETE");
+      if (!result || result.id !== account.id || result.account_number !== input.accountNumber || result.assigned) {
+        throw new SalaryProviderError("mismatch");
+      }
+      if ((await closureIdentity(input)).account.assigned) throw new SalaryProviderError("transient");
+    },
+    async closureTransactions(input: SalaryClosureAssignment, since: Date) {
+      const { account, customer } = await closureIdentity(input);
+      if (account.assigned) throw new SalaryProviderError("mismatch");
+      const query = new URLSearchParams({ customer: String(customer.id), from: since.toISOString(), perPage: "100", page: "1" });
+      const rows = await get(`/transaction?${query}`, z.array(closureTransaction));
+      if (!rows || rows.length >= 100) throw new SalaryProviderError("mismatch");
+      return rows.filter((row) => row.channel === "dedicated_nuban");
     },
     async verify(ref: string): Promise<VerifiedSalaryTransfer | VerifiedSalaryFailure | "pending" | "unrelated"> {
       const payment = await get(`/transaction/verify/${encodeURIComponent(ref)}`, paymentState);

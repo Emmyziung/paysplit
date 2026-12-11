@@ -10,12 +10,14 @@ import { AccountUnavailable, CustomerShell } from "../../../features/customer/cu
 import { formatNaira } from "../../../features/destinations/money";
 import type { Wallet } from "../../../features/destinations/wallet-view";
 import { verificationCopy } from "../../../features/onboarding/verification-status";
+import { NoticeList } from "../../../features/notifications/notice-list";
 import { BalanceValue } from "../../../features/salary-account/balance-value";
+import { formatSalaryDate } from "../../../features/salary-account/salary-summary";
 import { salaryShare } from "../../../features/split-rules/allocation-forecast";
 import { TransactionTable, TransactionTabs, type ActivityCategory } from "../../../features/transactions/transaction-table";
 import ledgerStyles from "../../../features/transactions/transactions.module.css";
-import { formatSalaryDate } from "../../../features/salary-account/salary-summary";
 import { destinationsApi } from "../../../lib/server/destinations-api";
+import { notificationsApi } from "../../../lib/server/notifications-api";
 import { onboardingApi } from "../../../lib/server/onboarding-api";
 import { requireCustomer } from "../../../lib/server/require-customer";
 import { salaryAccountApi } from "../../../lib/server/salary-account-api";
@@ -132,10 +134,10 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
     if (values.activity) query.set("activity", values.activity);
     return `/dashboard${query.size ? `?${query}` : ""}#${anchor}`;
   };
-  const [result, account, wallets, executions, eligible, forecast, feed] = await Promise.all([
+  const [result, account, wallets, executions, eligible, forecast, feed, notices] = await Promise.all([
     onboardingApi.overview(), salaryAccountApi.overview(), walletSummary(),
     splitExecutionApi.dashboard(month), splitExecutionApi.receipts(undefined, "1"),
-    splitRulesApi.forecast(), transactionsApi.list(activityQuery),
+    splitRulesApi.forecast(), transactionsApi.list(activityQuery), notificationsApi.summary(),
   ]);
   const profile = result.status === "ok" ? result.value : undefined;
   const salary = account.status === "ok" ? account.value : undefined;
@@ -146,11 +148,6 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   const greeting = localHour < 12 ? "Good Morning" : localHour < 18 ? "Good Afternoon" : "Good Evening";
   const onboarding = profile && !profile.verification.completed;
   const verification = onboarding && profile.profile.country ? verificationCopy(profile) : null;
-  const latest = salary?.deposits[0];
-  const notice = onboarding ? "Welcome to PaySplit. Complete onboarding to get your dedicated salary account."
-    : salary?.awaitingDate ? `Awaiting salary expected on ${formatSalaryDate(salary.awaitingDate)}.`
-    : latest ? `${formatNaira(latest.amountMinor)} received on ${formatSalaryDate(latest.paidAt)}.`
-    : null;
 
   return (
     <CustomerShell page="dashboard">
@@ -161,10 +158,11 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
               <h1>{greeting}{customer.firstName ? `, ${customer.firstName}!` : "!"}</h1>
               <p>{date.format(now)}</p>
             </div>
-            {notice && <div className={styles.notice}>
-              <div><span>Account update</span><Link href={onboarding ? "/onboarding" : latest && !salary?.awaitingDate ? "/salary-account#confirmed-deposits" : "/salary-account#salary-income"}>View <span className={styles.chevron} aria-hidden="true" /></Link></div>
-              <p>{notice}</p>
-            </div>}
+            <section className={styles.notice} aria-labelledby="dashboard-notifications">
+              <div><h2 id="dashboard-notifications">Notifications</h2><Link href="/notifications" aria-label="View all notifications" prefetch={false}>View all <span className={styles.chevron} aria-hidden="true" /></Link></div>
+              {notices.status === "ok" ? (notices.value.items.length ? <NoticeList items={notices.value.items} preview /> :
+                <p>No notifications yet.</p>) : <p>Notifications are temporarily unavailable.</p>}
+            </section>
             <Link href="/wallets/new" className={buttonVariants({ className: styles.createWallet })}><span aria-hidden="true">+</span> Create Wallet</Link>
           </div>
         </header>

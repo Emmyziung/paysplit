@@ -7,6 +7,7 @@ import { createApp } from "./app.ts";
 import { sandboxDatabaseUrl, validateDatabaseTarget } from "./database-config.ts";
 import { type Prisma, PrismaClient } from "./generated/prisma/client.ts";
 import { demoBankPayer, paystackSalary } from "./infrastructure/payments/paystack-salary.ts";
+import { brevoMailer } from "./infrastructure/email/brevo.ts";
 import { paystackRecipients } from "./infrastructure/payments/paystack-recipients.ts";
 import { paystackPayouts } from "./infrastructure/payments/paystack-payouts.ts";
 import { authSettings, configureAuth } from "./modules/auth/auth.config.ts";
@@ -28,6 +29,11 @@ import { createSplitRuleReviews } from "./modules/split-rules/split-rule-reviews
 import { createSplitRulesService } from "./modules/split-rules/split-rules.service.ts";
 import { paystackTestKey } from "./security.ts";
 import { payoutWorker } from "./modules/payouts/payout-worker.ts";
+import { createNotifications } from "./modules/notifications/notifications.service.ts";
+import { createCustomerClosure } from "./modules/customer-settings/closure.service.ts";
+import { customerClosureWorker } from "./modules/customer-settings/closure-worker.ts";
+import { notificationEmailWorker } from "./modules/notifications/email-worker.ts";
+import { scanSalaryNoticeReminders } from "./modules/notifications/reminders.ts";
 
 const env = process.env;
 if (!env.DATABASE_URL) throw new Error("Set DATABASE_URL before starting the sandbox API.");
@@ -60,6 +66,10 @@ const onboarding = configureOnboarding(db, env);
 const eligibility = onboardingSettings(env);
 const auth = configureAuth(db, env);
 const limit = env.BFF_TOKEN ? createAuthRateLimit(db, env.BFF_TOKEN) : undefined;
+const mailer = brevoMailer(env);
+const sendNoticeEmail = mailer ? notificationEmailWorker(db, mailer, {
+  retryUncertain: env.BREVO_IDEMPOTENCY_VERIFIED === "true",
+}) : undefined;
 const adminSettings = authSettings(env);
 const adminProvider = adminSettings && supabaseAdminAuth(adminSettings.url, adminSettings.key,
   new URL("/admin/auth/callback", adminSettings.origin).href);
@@ -78,6 +88,7 @@ const provider = paystackRecipients(env.PAYSTACK_TEST_SECRET_KEY, fetch, payouts
 const salary = salaryRepository(
   db, eligibility, encryption, salaryPayerMatcher(env.PAY_SPLIT_RECIPIENT_ENCRYPTION_KEY), salaryProvider ? demoBankPayer : undefined,
 );
+const closureWork = salaryProvider && encryption ? customerClosureWorker(db, salaryProvider, salary, encryption) : undefined;
 const app = createApp(db, {
   admin: adminSettings && adminAuth ? createAdminRouter(db, adminAuth, adminSettings.token,
     createAdminService(db, adminAuth, eligibility, encryption, Boolean(salaryProvider))) : undefined,
@@ -87,6 +98,15 @@ const app = createApp(db, {
   auth,
   onboarding,
   transactions: createTransactions(db, limit),
+  notifications: createNotifications(db),
+  customerClosure: auth ? createCustomerClosure(db, auth, Boolean(closureWork)) : undefined,
+  closureWork,
+  notificationWork: async () => {
+    const reminders = await scanSalaryNoticeReminders(db, eligibility);
+    const email = await sendNoticeEmail?.();
+    if (email && (email.uncertain || email.failed)) log.warn({ failed: email.failed, uncertain: email.uncertain }, "PaySplit notification email delivery");
+    return { reminders, email };
+  },
   splitRules: createSplitRulesService(db, onboarding),
   splitExecution: auth ? createSplitExecution(db, eligibility, auth, payoutGate) : undefined,
   payouts: payoutProvider && encryption ? payoutWorker(db, eligibility, payoutProvider, encryption, {

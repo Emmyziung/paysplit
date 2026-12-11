@@ -11,6 +11,8 @@
     "./salary-account": "./src/salary-account.ts",
     "./split-execution": "./src/split-execution.ts",
     "./transactions": "./src/transactions.ts",
+    "./notifications": "./src/notifications.ts",
+    "./customer-settings": "./src/customer-settings.ts",
     "./api": "./src/generated/api.ts"
   },
   "scripts": {

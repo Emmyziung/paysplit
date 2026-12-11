@@ -12,7 +12,8 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
   const { result } = await searchParams;
   const confirmed = result === "confirmed";
   const details = confirmed ? "Email confirmed. Sign in to continue." : result === "reset" ?
-    "Password reset. Sign in with your new password." : "Please enter your details, to log in to your account";
+    "Password reset. Sign in with your new password." : result === "closed" ?
+      "Your PaySplit account was closed." : "Please enter your details, to log in to your account";
 
   return (
     <AuthCard title="Welcome back!" details={details} layout="sign-in">

@@ -3,6 +3,9 @@ import type { BeneficiaryPayout, Prisma, PrismaClient } from "../../generated/pr
 import { PaystackPayoutError, type PayoutProvider, type PayoutRecipient, sandboxPayoutBank, type VerifiedPayout } from "../../infrastructure/payments/paystack-payouts.ts";
 import type { EligibilitySettings } from "../destinations/configuration-eligibility.ts";
 import type { recipientEncryption } from "../destinations/recipient-encryption.ts";
+import { enqueueNotice } from "../notifications/events.ts";
+import { flagLateClosureFunds } from "../customer-settings/closure-state.ts";
+import { notifySplitProgress } from "../split-execution/split-execution.service.ts";
 import { advanceSplit, approvedDestination, canDispatchPayouts, type DispatchGate, lockSplitCustomer, splitAccess } from "../split-execution/split-progress.ts";
 
 const minute = 60_000;
@@ -126,6 +129,7 @@ export function payoutWorker(
   async function continueAfterPayout(tx: Prisma.TransactionClient, outcomeId: string, stamp: Date) {
     const outcome = await tx.splitOutcome.findUniqueOrThrow({ where: { id: outcomeId }, select: { executionId: true } });
     const state = await advanceSplit(tx, outcome.executionId, eligibility, stamp);
+    await notifySplitProgress(tx, outcome.executionId, stamp);
     await tx.beneficiaryPayout.update({ where: { outcomeId }, data: {
       resumeAt: state === "waiting" ? new Date(stamp.getTime() + minute) : null,
     } });
@@ -138,6 +142,7 @@ export function payoutWorker(
       const dueAt = new Date(stamp.getTime() + delay);
       const release = { leaseId: null, leasedUntil: null, checks: { increment: 1 } } as const;
       const where = { outcomeId: item.outcomeId };
+      const notice = { customerId: item.customerId, eventKey: item.outcomeId, resourceId: item.outcomeId, createdAt: stamp };
       if (item.eventVersion !== version) {
         await tx.beneficiaryPayout.update({ where, data: { ...release, dueAt: stamp } });
         return { state: "pending" } as const;
@@ -166,6 +171,7 @@ export function payoutWorker(
           ...(checked ? { providerTransferCode: checked.code, merchantFeeMinor: checked.merchantFeeMinor } : {}),
         } });
         await recordAttempt(tx, item, work.leaseId, `payout_${outcome.issue}`);
+        await enqueueNotice(tx, { ...notice, kind: "payout_failed" });
       } else if (outcome.kind === "verified" && ["success", "reversed"].includes(outcome.result.status) &&
           (wasOpen || item.status === "confirmed" || item.status === "reversed") &&
           (!item.reversalSignalled || outcome.result.status === "reversed" || item.status === "confirmed")) {
@@ -180,6 +186,8 @@ export function payoutWorker(
         await tx.$executeRaw`SELECT "sandbox"."post_payout"(${item.outcomeId}::uuid, ${refunded}, ${stamp})`;
         if (wasOpen || (refunded && item.status !== "reversed")) {
           await recordAttempt(tx, item, work.leaseId, refunded ? "payout_reversed" : "payout_settled");
+          await enqueueNotice(tx, { ...notice, kind: refunded ? "payout_reversed" : "payout_settled" });
+          if (refunded) await flagLateClosureFunds(tx, { customerId: item.customerId, subjectId: item.outcomeId, now: stamp });
         }
       } else {
         const status = outcome.kind === "verified" ? outcome.result.status : null;
@@ -190,6 +198,7 @@ export function payoutWorker(
           ...release, dueAt, issue: item.issue === "conflicting_provider_outcome" ? item.issue : report ?? null, status: wasOpen && item.attempts ? "retrying" : item.status,
           ...(outcome.kind === "verified" ? { providerTransferCode: outcome.result.code, merchantFeeMinor: outcome.result.merchantFeeMinor } : {}),
         } });
+        if (item.status === "pending" && item.attempts) await enqueueNotice(tx, { ...notice, kind: "payout_retrying" });
         if (item.attempts && (item.checks === 0 || report && item.issue !== report)) {
           await recordAttempt(tx, item, work.leaseId, report ? `payout_${report}` : "payout_awaiting_verification");
         }

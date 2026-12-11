@@ -24,7 +24,7 @@ export function createAuthService({ provider, repository, limit, clock = () => n
       }
       throw error;
     }
-    if (!await repository.finishRecovery(customerId, version)) throw new AuthError("AUTH_UNAVAILABLE");
+    if (!await repository.finishRecovery(customerId, version, clock())) throw new AuthError("AUTH_UNAVAILABLE");
     return version;
   }
 
@@ -48,7 +48,7 @@ export function createAuthService({ provider, repository, limit, clock = () => n
       const identity = await provider.signIn(input.email, input.password);
       if (identity.email !== input.email) throw new AuthError("INVALID_CREDENTIALS");
       const customer = await repository.ensureCustomer(identity);
-      return sessions.issue(customer.id, version, previous);
+      return sessions.issue(customer.id, version, previous, true);
     },
     async verifyCurrentPassword(customerId: string, password: string, ip: string) {
       await limit("stepUp", ip, customerId);
@@ -62,7 +62,7 @@ export function createAuthService({ provider, repository, limit, clock = () => n
     },
     async requestRecovery(email: string, ip: string) {
       await limit("recoveryRequest", ip, email);
-      if (!await repository.isAdminEmail(email)) await provider.requestRecovery(email);
+      if (!await repository.recoveryExcluded(email)) await provider.requestRecovery(email);
     },
     async completeRecovery(input: z.infer<typeof recoveryInput>, ip: string) {
       await limit("recoveryComplete", ip);

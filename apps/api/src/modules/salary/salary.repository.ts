@@ -9,6 +9,9 @@ import { failAdminPayIn, linkAdminPayIn } from "../admin/admin-payins.repository
 import { lockedEligibility, type EligibilitySettings } from "../destinations/configuration-eligibility.ts";
 import { configurationWrite, type ConfigurationActor } from "../destinations/destinations.repository.ts";
 import type { recipientEncryption } from "../destinations/recipient-encryption.ts";
+import { enqueueNotice } from "../notifications/events.ts";
+import { enqueueAdditionalSalary } from "../notifications/split-notices.ts";
+import { flagLateClosureFunds } from "../customer-settings/closure-state.ts";
 import { awaitedPayday, paymentMonth, priorMonthCutoff, salaryForecast, shiftMonth, type PaydaySetting } from "./salary-calendar.ts";
 
 import { salaryBalance } from "../split-execution/ledger-balances.ts";
@@ -47,9 +50,17 @@ async function assignMonth(
   }
   await tx.salaryReceipt.update({ where: { id: receipt.id }, data: { selectedMonth: month, reviewedAt: now } });
   if (open) {
-    await tx.salaryCycle.createMany({
+    const queued = await tx.salaryCycle.createMany({
       data: { customerId: receipt.customerId, month, receiptId: receipt.id, status: "queued", createdAt: now }, skipDuplicates: true,
     });
+    if (queued.count) return;
+  }
+  const running = await tx.splitExecution.findFirst({
+    where: { customerId: receipt.customerId, month, trigger: "automatic", receiptId: { not: receipt.id } },
+    select: { id: true },
+  });
+  if (running) {
+    await enqueueAdditionalSalary(tx, receipt.customerId, receipt.id, now);
   }
 }
 
@@ -254,12 +265,14 @@ export function salaryRepository(
       return db.$transaction(async (tx) => {
         const candidate = await tx.salaryAccount.findUnique({ where: { providerCustomerCode: payment.providerCustomerCode } });
         if (!candidate) return "unknown_assignment";
-        const [owner] = await tx.$queryRaw<{ id: string }[]>`
-          SELECT id FROM "sandbox"."Customer" WHERE id = ${candidate.customerId}::uuid
-          AND "disabledAt" IS NULL AND "recoveryPendingAt" IS NULL FOR UPDATE
+        const [owner] = await tx.$queryRaw<{ id: string; disabledAt: Date | null; recoveryPendingAt: Date | null }[]>`
+          SELECT id, "disabledAt", "recoveryPendingAt" FROM "sandbox"."Customer" WHERE id = ${candidate.customerId}::uuid
+          FOR UPDATE
         `;
         if (!owner) return "ineligible";
         const account = await tx.salaryAccount.findUniqueOrThrow({ where: { customerId: owner.id } });
+        const closing = account.closureRequestedAt !== null;
+        if (!closing && (owner.disabledAt || owner.recoveryPendingAt)) return "ineligible";
         if (!account.accountDetails || !encryption || account.status !== "active" ||
             account.providerCustomerCode !== payment.providerCustomerCode ||
             encryption.decrypt(owner.id, salaryEncryptionScope, account.accountDetails).accountNumber !== payment.receiverAccountNumber ||
@@ -275,8 +288,10 @@ export function salaryRepository(
         }
         const now = new Date();
         if (!account.activatedAt || payment.paidAt < account.activatedAt || payment.paidAt > now) return "payment_outside_assignment";
-        const access = await lockedEligibility(tx, owner.id, eligibility, now);
-        if (!access.provisionSalaryAccount) return access.checking ? "pending" : "ineligible";
+        if (!closing) {
+          const access = await lockedEligibility(tx, owner.id, eligibility, now);
+          if (!access.provisionSalaryAccount) return access.checking ? "pending" : "ineligible";
+        }
 
         const preferences = await tx.salaryPreference.findUnique({ where: { customerId: owner.id } });
         const creditedAt = new Date();
@@ -289,7 +304,7 @@ export function salaryRepository(
           && awaitedPayday(previousMonth, history, account.activatedAt, creditedAt) ? potentialCutoff : null;
         const payer = matcher?.(owner.id, payment.payer);
         const expected = preferences?.expectedAmountMinor ?? null;
-        const decision = salaryDecision(preferences?.payerId ?? null, expected, payer?.payerId ?? null, payment.amountMinor);
+        const decision = closing ? null : salaryDecision(preferences?.payerId ?? null, expected, payer?.payerId ?? null, payment.amountMinor);
         const automatic = decision === "automatic";
         const receipt = await tx.salaryReceipt.create({ data: {
           customerId: owner.id, providerPaymentId: payment.providerPaymentId, reference: payment.reference, paidAt: payment.paidAt,
@@ -300,7 +315,11 @@ export function salaryRepository(
         } });
         await tx.$executeRaw`SELECT "sandbox"."post_salary_receipt"(${receipt.id}::uuid)`;
         await linkAdminPayIn(tx, receipt, account.providerAccountId);
-        if (automatic && !cutoff) await assignMonth(tx, receipt, arrivalMonth, creditedAt, true, false);
+        if (closing) await flagLateClosureFunds(tx, { customerId: owner.id, subjectId: receipt.id, now: creditedAt });
+        if (automatic) {
+          await enqueueNotice(tx, { customerId: owner.id, kind: "salary_received", eventKey: receipt.id, resourceId: receipt.id, createdAt: creditedAt });
+          if (!cutoff) await assignMonth(tx, receipt, arrivalMonth, creditedAt, true, false);
+        }
         return "posted";
       });
     },
@@ -336,7 +355,10 @@ export function salaryRepository(
               update: { expectedAmountMinor, ...payer },
             });
           }
-          if (input.isSalary && !receipt.previousMonth) await assignMonth(tx, receipt, receipt.arrivalMonth, now, open, false);
+          if (input.isSalary) {
+            await enqueueNotice(tx, { customerId: actor.customerId, kind: "salary_received", eventKey: receiptId, resourceId: receiptId, createdAt: now });
+            if (!receipt.previousMonth) await assignMonth(tx, receipt, receipt.arrivalMonth, now, open, false);
+          }
           return;
         }
 

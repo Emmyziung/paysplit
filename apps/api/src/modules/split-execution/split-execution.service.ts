@@ -10,6 +10,7 @@ import { configurationWrite, type ConfigurationActor } from "../destinations/des
 import { ruleOrder } from "../split-rules/split-rules.repository.ts";
 import { calculateAllocations } from "./allocation.ts";
 import { salaryBalance } from "./ledger-balances.ts";
+import { enqueueAdditionalSalary, enqueueSplitNotices } from "../notifications/split-notices.ts";
 import { advanceSplit, canDispatchPayouts, type DispatchGate, outcomeProgress, payoutAmountAllowed } from "./split-progress.ts";
 import { sandboxPayoutBank } from "../../infrastructure/payments/paystack-payouts.ts";
 
@@ -67,6 +68,12 @@ export function presentRun(run: ExecutionRecord, paidAt: Date) {
     remainderMinor: String(run.originalMinor - allocated - held), heldMinor: String(held),
     walletAllocatedMinor: String(wallet), beneficiaryTransferredMinor: String(beneficiary), outcomes,
   });
+}
+
+export async function notifySplitProgress(tx: Prisma.TransactionClient, executionId: string, now: Date) {
+  const run = await tx.splitExecution.findUniqueOrThrow({ where: { id: executionId }, include: detail });
+  const receipt = await tx.salaryReceipt.findUniqueOrThrow({ where: { id: run.receiptId }, select: { paidAt: true } });
+  await enqueueSplitNotices(tx, run.customerId, presentRun(run, receipt.paidAt), now);
 }
 
 export function createSplitExecution(
@@ -166,9 +173,16 @@ export function createSplitExecution(
         where: { customerId_month: { customerId: receipt.customerId, month: review.dto.source.month } },
         data: { status: "completed", retryAt: null },
       });
+      const additional = await tx.salaryReceipt.findMany({
+        where: { customerId: receipt.customerId, classification: "salary", selectedMonth: review.dto.source.month, id: { not: receipt.id } },
+        select: { id: true },
+      });
+      for (const extra of additional) await enqueueAdditionalSalary(tx, receipt.customerId, extra.id, now);
     }
-    const result = await tx.splitExecution.findUniqueOrThrow({ where: { id }, include: detail });
-    return presentRun(result, receipt.paidAt);
+    const saved = await tx.splitExecution.findUniqueOrThrow({ where: { id }, include: detail });
+    const result = presentRun(saved, receipt.paidAt);
+    await enqueueSplitNotices(tx, receipt.customerId, result, now);
+    return result;
   }
 
   async function present(runs: Awaited<ReturnType<typeof records>>) {

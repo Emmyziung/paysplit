@@ -2,8 +2,10 @@ import "@fontsource-variable/arimo";
 import Image from "next/image";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { accountApi } from "../../lib/server/auth-api";
+import { notificationsApi } from "../../lib/server/notifications-api";
 import styles from "./customer-shell.module.css";
-import { SignOutButton } from "./sign-out-button";
+import { ProfileMenu } from "./profile-menu";
 
 const mobileDestinations = [
   { page: "dashboard", href: "/dashboard", icon: "dashboard", label: "Home" },
@@ -12,9 +14,16 @@ const mobileDestinations = [
   { page: "split-rules", href: "/split-rules", icon: "split-rules", label: "Split Rules" },
 ] as const;
 
-export function CustomerShell({ page, children }: { page: "dashboard" | "onboarding" | "wallets" | "split-rules" | "transactions"; children: ReactNode }) {
+export async function CustomerShell({ page, children }: {
+  page: "dashboard" | "onboarding" | "wallets" | "split-rules" | "transactions" | "notifications"; children: ReactNode;
+}) {
   const financial = page === "wallets" || page === "split-rules" || page === "transactions";
-  const bottomNavigation = financial || page === "dashboard";
+  const bottomNavigation = financial || page === "dashboard" || page === "notifications";
+  const [session, notices] = await Promise.all([accountApi.readSession(), notificationsApi.summary()]);
+  const customer = session.status === "signed-in" ? session.session.customer : undefined;
+  const name = [customer?.firstName, customer?.lastName].filter(Boolean).join(" ");
+  const initials = [customer?.firstName, customer?.lastName].map(value => value?.trim().slice(0, 1)).join("").toUpperCase();
+  const unread = notices.status === "ok" ? notices.value.unreadCount : 0;
   return (
     <div className={`${styles.shell} ${financial ? styles.financial : ""} ${bottomNavigation ? styles.withBottomNavigation : ""}`}>
       <header className={styles.header}>
@@ -36,7 +45,15 @@ export function CustomerShell({ page, children }: { page: "dashboard" | "onboard
               Split Rules
             </Link>
           </div>
-          <SignOutButton />
+          <div className={styles.headerActions}>
+            <Link href="/notifications" className={styles.headerIcon} prefetch={false}
+              aria-current={page === "notifications" ? "page" : undefined}
+              aria-label={unread ? `Notifications, ${unread} unread` : "Notifications"}>
+              <Image src="/customer/navigation/notifications.png" width={22} height={22} alt="" unoptimized />
+              {unread > 0 && <span className={styles.unread} aria-hidden="true" />}
+            </Link>
+            <ProfileMenu name={name || "Your profile"} shortName={customer?.firstName || "Profile"} initials={initials || "P"} />
+          </div>
         </nav>
       </header>
       <main>{children}</main>
@@ -52,7 +69,7 @@ export function CustomerShell({ page, children }: { page: "dashboard" | "onboard
   );
 }
 
-export function AccountUnavailable({ path }: { path: "/dashboard" | "/onboarding" | "/welcome" | "/wallets" | "/beneficiaries" | "/split-rules" | "/salary-account" | "/salary-account/review" | "/transactions" }) {
+export function AccountUnavailable({ path }: { path: "/dashboard" | "/onboarding" | "/welcome" | "/wallets" | "/beneficiaries" | "/split-rules" | "/salary-account" | "/salary-account/review" | "/transactions" | "/notifications" }) {
   return (
     <main className="mx-auto max-w-lg px-5 py-12">
       <h1 className="text-2xl font-semibold">Account access is temporarily unavailable</h1>

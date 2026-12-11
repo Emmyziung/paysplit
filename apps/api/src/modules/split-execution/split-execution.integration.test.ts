@@ -12,6 +12,8 @@ import { demoBankPayer } from "../../infrastructure/payments/paystack-salary.ts"
 import { AuthError } from "../auth/auth.errors.ts";
 import { createSessionRepository } from "../auth/session.repository.ts";
 import { createSessionService, sessionDigest } from "../auth/session.service.ts";
+import { createCustomerClosure } from "../customer-settings/closure.service.ts";
+import { customerClosureWorker } from "../customer-settings/closure-worker.ts";
 import { createDestinationsService } from "../destinations/destinations.service.ts";
 import { destinationsRepository, snapshotRule } from "../destinations/destinations.repository.ts";
 import { recipientEncryption } from "../destinations/recipient-encryption.ts";
@@ -19,6 +21,7 @@ import { salaryPayerMatcher } from "../salary/salary-payer.ts";
 import { salaryEncryptionScope, salaryRepository } from "../salary/salary.repository.ts";
 import { onboardingRepository } from "../onboarding/onboarding.repository.ts";
 import { createOnboardingService } from "../onboarding/onboarding.service.ts";
+import { scanSalaryNoticeReminders } from "../notifications/reminders.ts";
 import { createSplitRulesService } from "../split-rules/split-rules.service.ts";
 import { createTransactions } from "../transactions/transactions.service.ts";
 import { receiptPdf, statementCsv } from "../transactions/transaction-documents.ts";
@@ -101,6 +104,9 @@ it("posts balanced Wallet allocations once and preserves the automatic cycle whe
   expect((await salary.overview(owner, true)).balanceMinor).toBe("25000");
 
   const second = await deposit();
+  expect(await salary.postDeposit(second.input, second.input.amountMinor)).toBe("posted");
+  const alerts = await db.customerNotification.findMany({ where: { customerId: owner, kind: "additional_salary" }, select: { resourceId: true } });
+  expect(alerts).toEqual([{ resourceId: second.receipt.id }]);
   const available = await runs.receipts(actor, { limit: 20 });
   expect(available.items.map(({ receiptId }) => receiptId)).toEqual([second.receipt.id]);
   const expired = await runs.review(actor, second.receipt.id);
@@ -191,6 +197,8 @@ it("reads each posted movement once and projects active rules from expected sala
   const other = await fixture();
   const customerId = actor.customerId;
   const transactions = createTransactions(db);
+  const closure = createCustomerClosure(db, verify);
+  expect(await closure.status(actor)).toEqual({ status: "blocked", reason: "assigned_account" });
   const rules = createSplitRulesService(db, { overview: async () => { throw new Error("Forecast is read-only"); } });
   expect(await rules.forecast(actor)).toBeNull();
   await db.$transaction(async (tx) => {
@@ -219,6 +227,7 @@ it("reads each posted movement once and projects active rules from expected sala
   expect((await runs.recover(customerId)).completed).toBe(1);
 
   const first = await transactions.list(customerId, { limit: 1 });
+  expect(await closure.close(actor, "SandboxExample1!", "192.0.2.1")).toEqual({ status: "blocked", reason: "funds" });
   expect(first).toMatchObject({ total: 3, previousCursor: null, items: [{ direction: "outgoing", type: "wallet_allocation",
     occurredAt: "2026-01-31T23:01:00.000Z" }] });
   const second = await transactions.list(customerId, { limit: 1, after: first.nextCursor ?? undefined });
@@ -284,6 +293,109 @@ it("separates Paystack payment date from statement posting date and exports only
   expect(JSON.stringify(data)).not.toMatch(/supabaseUserId|providerReference|providerSessionId|1000000042/);
 });
 
+it("fences a zero-balance assigned account, reconciles before closing, and preserves a later genuine credit", async () => {
+  if (!encryption) throw Error("Missing fixture encryption");
+  const { actor, deposit } = await fixture();
+  const closure = createCustomerClosure(db, verify, true);
+  const provider = { unassignForClosure: vi.fn(async () => {}), closureTransactions: vi.fn(async () => []), verify: vi.fn(async () => "pending" as const) };
+  const worker = customerClosureWorker(db, provider, salary, encryption);
+  const competing = customerClosureWorker(otherDb, provider, salary, encryption);
+  expect(await closure.status(actor)).toEqual({ status: "ready" });
+  expect(await closure.close(actor, "SandboxExample1!", "192.0.2.1")).toEqual({ status: "pending" });
+  expect(await closure.close(actor, "SandboxExample1!", "192.0.2.1")).toEqual({ status: "pending" });
+  expect((await salary.overview(actor.customerId, true)).status).toBe("restricted");
+  await Promise.all([worker(), competing()]);
+  expect(provider.unassignForClosure).toHaveBeenCalledTimes(1);
+  expect(provider.closureTransactions).not.toHaveBeenCalled();
+  expect(await closure.status(actor)).toEqual({ status: "pending" });
+  vi.setSystemTime(new Date(Date.now() + 5 * 60_000));
+  expect(await worker()).toEqual({ status: "closed" });
+  expect(provider.closureTransactions).toHaveBeenCalledTimes(1);
+  const owner = await db.customer.findUniqueOrThrow({ where: { id: actor.customerId } });
+  expect(owner.disabledAt).not.toBeNull();
+  expect((await db.salaryAccount.findUniqueOrThrow({ where: { customerId: actor.customerId } })).closureCompletedAt).toEqual(owner.disabledAt);
+  await expect(closure.status(actor)).rejects.toMatchObject({ code: "UNAUTHENTICATED" });
+  const { receipt } = await deposit();
+  expect(receipt.selectedMonth).toBeNull();
+  const sessions = createSessionService(createSessionRepository(db));
+  const { credential } = await sessions.issue(actor.customerId, 1);
+  const reopened = { ...actor, sessionDigest: sessionDigest(credential) };
+  expect(await closure.status(reopened)).toEqual({ status: "needs_review", reason: "funds" });
+  expect((await salaryBalance(db, actor.customerId)).balance).toBe(100_000n);
+  await expect(closure.status(actor)).rejects.toMatchObject({ code: "UNAUTHENTICATED" });
+  const suspendedAt = new Date(Date.now() + 1_000);
+  vi.setSystemTime(suspendedAt);
+  await db.customer.update({ where: { id: actor.customerId }, data: { disabledAt: suspendedAt } });
+  await deposit();
+  expect((await db.customer.findUniqueOrThrow({ where: { id: actor.customerId } })).disabledAt).toEqual(suspendedAt);
+});
+
+it("deduplicates expected-pay setup and upcoming-split reminders at the Lagos payday boundary", async () => {
+  const now = new Date("2035-02-27T23:00:00.000Z");
+  vi.setSystemTime(now);
+  const { actor } = await fixture();
+  const owner = actor.customerId;
+  const wallet = await db.destination.create({ data: { customerId: owner, kind: "wallet", name: "Savings", category: "Savings" } });
+  await db.splitRule.create({
+    data: { customerId: owner, destinationId: wallet.id, name: "Savings", status: "active", priority: 1, fixedMinor: 100n },
+  });
+  await db.salaryPreference.create({ data: { customerId: owner, expectedDay: 1 } });
+  const initial = await db.customerNotificationScan.findUniqueOrThrow({ where: { id: 1 } });
+  try {
+    for (let run = 0; run < 2; run += 1) {
+      await db.customerNotificationScan.update({ where: { id: 1 }, data: { afterCustomerId: null, dueAt: now } });
+      do {
+        await scanSalaryNoticeReminders(db, settings, now);
+      } while ((await db.customerNotificationScan.findUniqueOrThrow({ where: { id: 1 } })).dueAt <= now);
+    }
+    expect(await db.customerNotification.findMany({
+      where: { customerId: owner }, select: { kind: true, eventKey: true }, orderBy: { kind: "asc" },
+    })).toEqual([
+      { kind: "salary_setup", eventKey: "expected-pay" },
+      { kind: "salary_upcoming", eventKey: "2035-03" },
+    ]);
+  } finally {
+    const { afterCustomerId, dueAt } = initial;
+    await db.customerNotificationScan.update({ where: { id: 1 }, data: { afterCustomerId, dueAt } });
+  }
+});
+
+it("holds assigned-account closure when a deposit races provider unassignment or provider readback stays uncertain", async () => {
+  if (!encryption) throw Error("Missing fixture encryption");
+  const sleepCase = await fixture();
+  const closure = createCustomerClosure(db, verify, true);
+  const state = { release: () => {} };
+  const entered = Promise.withResolvers<void>();
+  const provider = {
+    unassignForClosure: vi.fn(async () => {
+      entered.resolve();
+      await new Promise<void>((resolve) => { state.release = resolve; });
+    }),
+    closureTransactions: vi.fn(async () => []), verify: vi.fn(async () => "pending" as const),
+  };
+  const worker = customerClosureWorker(db, provider, salary, encryption);
+  await closure.close(sleepCase.actor, "SandboxExample1!", "192.0.2.1");
+  const running = worker();
+  try {
+    await entered.promise;
+    await sleepCase.deposit();
+  } finally {
+    state.release();
+  }
+  expect(await running).toEqual({ status: "needs_review" });
+  expect(await closure.status(sleepCase.actor)).toEqual({ status: "needs_review", reason: "funds" });
+
+  const uncertain = await fixture();
+  await closure.close(uncertain.actor, "SandboxExample1!", "192.0.2.1");
+  provider.unassignForClosure.mockRejectedValue(Error("Provider timed out"));
+  for (let attempt = 1; attempt <= 4; attempt += 1) {
+    expect(await worker()).toEqual({ status: attempt === 4 ? "needs_review" : "retrying" });
+    vi.setSystemTime(new Date(Date.now() + attempt * 60_000));
+  }
+  expect(await closure.status(uncertain.actor)).toEqual({ status: "needs_review", reason: "provider" });
+  expect(provider.closureTransactions).not.toHaveBeenCalled();
+});
+
 async function payoutFixture(walletAmount = 30_000n, walletFirst = false) {
   const test = await fixture();
   const owner = test.actor.customerId;
@@ -339,6 +451,7 @@ it("holds a payout through an accepted timeout, deduplicates events, resumes the
   const { owner, actor, beneficiaryId, run, intent, provider, runner, response, setOutcome, execution, encrypt } = test;
   const feed = createTransactions(db);
   const payoutId = `beneficiary:${intent.outcomeId}`;
+  expect(await createCustomerClosure(db, verify).status(actor)).toEqual({ status: "blocked", reason: "money_pending" });
   expect(run).toMatchObject({ status: "pending", heldMinor: "10000", allocatedMinor: "0", remainderMinor: "90000" });
   expect(run.outcomes.map(row => row.status)).toEqual(["pending", "queued"]);
   expect(await salaryBalance(db, owner)).toEqual({ balance: 100_000n, held: 10_000n, available: 90_000n });
