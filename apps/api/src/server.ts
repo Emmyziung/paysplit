@@ -67,9 +67,7 @@ const eligibility = onboardingSettings(env);
 const auth = configureAuth(db, env);
 const limit = env.BFF_TOKEN ? createAuthRateLimit(db, env.BFF_TOKEN) : undefined;
 const mailer = brevoMailer(env);
-const sendNoticeEmail = mailer ? notificationEmailWorker(db, mailer, {
-  retryUncertain: env.BREVO_IDEMPOTENCY_VERIFIED === "true",
-}) : undefined;
+const sendNoticeEmail = mailer ? notificationEmailWorker(db, mailer) : undefined;
 const adminSettings = authSettings(env);
 const adminProvider = adminSettings && supabaseAdminAuth(adminSettings.url, adminSettings.key,
   new URL("/admin/auth/callback", adminSettings.origin).href);

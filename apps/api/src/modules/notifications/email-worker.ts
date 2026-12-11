@@ -7,10 +7,7 @@ import { noticeCopy, noticeHref } from "./events.ts";
 const retryWindowMs = 10 * 60_000;
 const maximumAttempts = 4;
 
-export function notificationEmailWorker(db: PrismaClient, mailer: NoticeMailer, options: {
-  retryUncertain: boolean; clock?: () => Date;
-}) {
-  const clock = options.clock ?? (() => new Date());
+export function notificationEmailWorker(db: PrismaClient, mailer: NoticeMailer, clock = () => new Date()) {
   return async () => {
     const started = clock();
     const sendable = (now: Date) => ({
@@ -39,7 +36,7 @@ export function notificationEmailWorker(db: PrismaClient, mailer: NoticeMailer, 
       let state: "pending" | "accepted" | "suppressed" | "failed" | "uncertain";
       let next: Date | null = null;
       let firstAttemptAt = claimed.firstAttemptAt;
-      if (oldAttempt && (expired || !options.retryUncertain || item.emailAttempts >= maximumAttempts)) {
+      if (oldAttempt && (expired || item.emailAttempts >= maximumAttempts)) {
         state = "uncertain";
       } else if (customer.disabledAt || (!notice.required && !customer.optionalEmail)) {
         state = oldAttempt ? "uncertain" : "suppressed";
@@ -55,7 +52,7 @@ export function notificationEmailWorker(db: PrismaClient, mailer: NoticeMailer, 
           state = "pending";
           next = new Date(clock().getTime() + 60_000 * claimed.emailAttempts);
           firstAttemptAt = oldAttempt;
-        } else if (result === "uncertain" && options.retryUncertain && claimed.emailAttempts < maximumAttempts) {
+        } else if (result === "uncertain" && claimed.emailAttempts < maximumAttempts) {
           state = "pending";
           next = new Date(clock().getTime() + 60_000);
         } else {

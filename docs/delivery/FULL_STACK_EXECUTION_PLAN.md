@@ -127,7 +127,7 @@ The centralized transaction table and detail view moved into the [Module 6 follo
 - [x] **Backend** — Extend the shared transaction feed with search and reporting. Complete receipts, CSV/PDF statements, and authorized user-data exports. Use Paystack payment time in transaction history and preserve verification and ledger credit times for audit.
 - [x] **Backend** — Implement the documented notice events and Brevo delivery worker. Include the expected-pay reminder and the additional salary receipt notice, apply preferences, and deduplicate events and delivery. Complete profile, salary, and security settings, including guarded account closure.
 - [x] **Frontend** — Connect search, receipts, and statements. Add an unread bell that opens the customer inbox and keep the latest three notifications on the dashboard with a View all link. Move sign-out into the Figma profile popover with copyable salary account details and a Profile & Settings link. Finish settings, loading, empty, and error states.
-- [ ] **Hosted verification** — Apply the migrations, deploy the API and web changes, activate the updated schedule, and verify delivery and duplicate suppression with a controlled Brevo inbox.
+- [x] **Hosted verification** — Apply the migrations, deploy the API and web changes, activate the updated schedule, and verify delivery and duplicate suppression with a controlled Brevo inbox.
 
 **Done when** — Dashboard, history, receipts, and statements reconcile to the ledger. Unauthorized downloads fail. A repeated event cannot send duplicate notices.
 

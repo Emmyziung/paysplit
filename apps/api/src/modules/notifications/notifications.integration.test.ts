@@ -58,7 +58,7 @@ it("sends each required notice once and suppresses optional email without hiding
   await enqueueNotice(db, { customerId: owner.customerId, kind: "salary_setup", eventKey: "setup", createdAt: now });
   await enqueueNotice(db, { customerId: owner.customerId, kind: "new_sign_in", eventKey: "session", createdAt: now });
   const mail = vi.fn(async () => "accepted" as const);
-  const worker = notificationEmailWorker(db, mail, { retryUncertain: true, clock: () => now });
+  const worker = notificationEmailWorker(db, mail, () => now);
   await Promise.all([worker(), worker()]);
   expect(mail).toHaveBeenCalledTimes(1);
   expect(mail).toHaveBeenCalledWith(expect.objectContaining({ title: "New PaySplit sign-in" }));
@@ -75,7 +75,7 @@ it("reuses the same provider key on a bounded retry and fences an ambiguous send
   let now = new Date("2001-01-04T12:00:00Z");
   await enqueueNotice(db, { customerId: owner.customerId, kind: "salary_upcoming", eventKey: "day", createdAt: now });
   const mail = vi.fn(async () => "uncertain" as const);
-  const worker = notificationEmailWorker(db, mail, { retryUncertain: true, clock: () => now });
+  const worker = notificationEmailWorker(db, mail, () => now);
   expect(await worker()).toMatchObject({ retried: 1 });
   now = new Date(now.getTime() + 60_000);
   expect(await worker()).toMatchObject({ retried: 1 });
