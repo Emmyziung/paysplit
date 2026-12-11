@@ -2,7 +2,7 @@
 
 [AGENTS.md](../AGENTS.md) is the entry point for project instructions. The [PRD](<../Copy of PaySplit PRD.docx>), [project scope](<../Copy of PaySplit_Project_Scope.docx>) and [full-stack role brief](<../Copy of PaySplit_Role_FullStack.docx>) contain the assessment requirements.
 
-The owner-selected assessment domain is [splitpay.cv](https://splitpay.cv). Domain configuration and hosted verification are tracked in the [hosting record](implementation/MODULE_01_SANDBOX.md#16-assessment-domain).
+The owner-selected assessment domain is [splitpay.cv](https://www.splitpay.cv). Domain configuration and hosted verification are tracked in the [hosting record](implementation/MODULE_01_SANDBOX.md#16-assessment-domain).
 
 | Folder | Responsibility | Documents |
 | --- | --- | --- |

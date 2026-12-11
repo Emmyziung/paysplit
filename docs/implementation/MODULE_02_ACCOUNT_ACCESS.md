@@ -37,12 +37,12 @@ For the hosted assessment migration, use `PAY_SPLIT_DATABASE_TARGET=assessment n
 
 ## 4. Hosted account access configuration
 
-The owner-selected canonical web origin is `https://splitpay.cv`. The [hosting record](MODULE_01_SANDBOX.md#16-assessment-domain) tracks the domain configuration and verification still needed.
+The owner-selected canonical web origin is `https://www.splitpay.cv`. The [hosting record](MODULE_01_SANDBOX.md#16-assessment-domain) tracks the domain configuration and verification still needed.
 
-1. In **Vercel → web → Settings → Domains**, attach `splitpay.cv` and configure the DNS records displayed by Vercel. Confirm HTTPS is valid before testing account access.
-2. In **Vercel → web → Settings → Environment Variables**, set the production `PAY_SPLIT_WEB_ORIGIN` to `https://splitpay.cv` and redeploy to apply it. The web app uses this value for its canonical origin and same-origin checks.
-3. In **Render → paysplit-sandbox-api → Environment**, set `PAY_SPLIT_WEB_ORIGIN` to `https://splitpay.cv` and deploy the environment change. The API also uses the existing Supabase URL, publishable key, and BFF service token.
-4. In **Supabase → Authentication → URL Configuration**, set **Site URL** to `https://splitpay.cv/` and add `https://splitpay.cv/auth/callback` and `https://splitpay.cv/admin/auth/callback` to **Redirect URLs**. A separate local Auth project can allow `http://localhost:3000/auth/callback` when needed. [Redirect URLs](https://supabase.com/docs/guides/auth/redirect-urls)
+1. In **Vercel → web → Settings → Domains**, attach `splitpay.cv` and `www.splitpay.cv`, serve production at `www.splitpay.cv`, and configure the DNS records displayed by Vercel. Confirm HTTPS is valid before testing account access.
+2. In **Vercel → web → Settings → Environment Variables**, set the production `PAY_SPLIT_WEB_ORIGIN` to `https://www.splitpay.cv` and redeploy to apply it. The web app uses this value for its canonical origin and same-origin checks.
+3. In **Render → paysplit-sandbox-api → Environment**, set `PAY_SPLIT_WEB_ORIGIN` to `https://www.splitpay.cv` and deploy the environment change. The API also uses the existing Supabase URL, publishable key, and BFF service token.
+4. In **Supabase → Authentication → URL Configuration**, set **Site URL** to `https://www.splitpay.cv/` and add `https://www.splitpay.cv/auth/callback` and `https://www.splitpay.cv/admin/auth/callback` to **Redirect URLs**. A separate local Auth project can allow `http://localhost:3000/auth/callback` when needed. [Redirect URLs](https://supabase.com/docs/guides/auth/redirect-urls)
 5. In **Authentication → Email Templates**, set the signup and reset links as shown below. In **Authentication → Sign In / Providers → Email**, set **Email OTP expiration** to `900` seconds. Keep email confirmation enabled. [Supabase templates](https://supabase.com/docs/guides/auth/auth-email-templates) · [Link expiration](https://supabase.com/docs/guides/auth/auth-email-passwordless)
 
 ```html

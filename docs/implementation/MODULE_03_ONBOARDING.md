@@ -16,7 +16,7 @@
 
 ## 3. Hosted setup
 
-- Set the Render API's `PAY_SPLIT_WEB_ORIGIN` to `https://splitpay.cv` so new Didit sessions return to `https://splitpay.cv/onboarding/return`. The [hosting record](MODULE_01_SANDBOX.md#16-assessment-domain) tracks verification of the new domain and return flow.
+- Set the Render API's `PAY_SPLIT_WEB_ORIGIN` to `https://www.splitpay.cv` so new Didit sessions return to `https://www.splitpay.cv/onboarding/return`. The [hosting record](MODULE_01_SANDBOX.md#16-assessment-domain) tracks verification of the new domain and return flow.
 - Set the five grouped Didit settings from `.env.example` on the Render API. The Nigeria workflow offers both lookups. The Argentina and US workflows each restrict document capture to the corresponding passport and include passive liveness.
 - Register `https://paysplit-sandbox-api.onrender.com/webhooks/didit` in the Didit sandbox as a v3 destination for `status.updated` and `data.updated`. The destination signing secret belongs in the API environment.
 - Supabase Cron job `paysplit-kyc-reconcile` is active in the assessment project. It checks for due readbacks once a minute and only calls Render when work is due. Render processes a bounded batch through the existing authenticated cron endpoint using the token in Supabase Vault.

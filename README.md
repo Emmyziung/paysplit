@@ -4,7 +4,7 @@ PaySplit is a full-stack salary-splitting assessment project. Account access run
 
 ## Assessment deployment
 
-The owner-selected assessment domain is [splitpay.cv](https://splitpay.cv). Customer access uses [Sign in](https://splitpay.cv/sign-in), and administrator access uses [Admin sign in](https://splitpay.cv/admin/sign-in).
+The owner-selected assessment domain is [splitpay.cv](https://www.splitpay.cv). Customer access uses [Sign in](https://www.splitpay.cv/sign-in), and administrator access uses [Admin sign in](https://www.splitpay.cv/admin/sign-in).
 
 Hosted configuration and access on this domain still need verification. Follow the [hosting record](docs/implementation/MODULE_01_SANDBOX.md#16-assessment-domain) and [account access configuration](docs/implementation/MODULE_02_ACCOUNT_ACCESS.md#4-hosted-account-access-configuration) before submitting this URL.
 

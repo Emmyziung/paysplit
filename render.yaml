@@ -13,7 +13,7 @@ services:
       - key: PAY_SPLIT_DATABASE_TARGET
         value: assessment
       - key: PAY_SPLIT_WEB_ORIGIN
-        value: https://splitpay.cv
+        value: https://www.splitpay.cv
       - key: BFF_TOKEN
         sync: false
       - key: SUPABASE_URL
