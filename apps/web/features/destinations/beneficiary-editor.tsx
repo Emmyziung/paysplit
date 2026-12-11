@@ -2,12 +2,12 @@ import { resourceId } from "@paysplit/contracts/destinations";
 import { NavigationLink as Link } from "../../components/ui/navigation-link";
 import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
-import { BrandLoader } from "../../components/ui/brand-loader";
+import { FieldSkeleton } from "../../components/ui/field-skeleton";
 import { destinationsApi } from "../../lib/server/destinations-api";
 import { requireCustomer } from "../../lib/server/require-customer";
 import { AccountUnavailable } from "../customer/customer-shell";
 import { CustomerDialog } from "../customer/customer-dialog";
-import { BeneficiariesContent } from "./beneficiaries-content";
+import { BeneficiariesContent, BeneficiariesSkeleton } from "./beneficiaries-content";
 import { BankChangeForm, BeneficiaryForm } from "./beneficiary-form";
 import { WalletScreen } from "./wallet-view";
 
@@ -18,13 +18,31 @@ async function NewRecipientFields() {
   return <BeneficiaryForm banks={banks.value.items} />;
 }
 
+function RecipientFieldsSkeleton() {
+  return <div className="grid gap-5" aria-busy="true">
+    <p className="sr-only" role="status">Loading supported banks…</p>
+    <div className="grid gap-5 sm:grid-cols-2">
+      <FieldSkeleton label="Beneficiary name" width={0} />
+      <FieldSkeleton label="Category" value="Select category" />
+    </div>
+    <FieldSkeleton label="Payment narration (optional)" width={0} />
+    <div className="grid gap-5 sm:grid-cols-2">
+      <FieldSkeleton label="Bank" value="Select bank" />
+      <FieldSkeleton label="Account number" width={0} />
+    </div>
+    <span className="primary-action inline-flex min-h-11 items-center justify-center rounded-lg px-4 text-sm font-medium">
+      Look up account
+    </span>
+  </div>;
+}
+
 export async function NewBeneficiary() {
   if (!await requireCustomer()) return <AccountUnavailable />;
   return (
     <WalletScreen title="Destinations">
-      <Suspense fallback={<BrandLoader label="Loading Beneficiaries…" />}><BeneficiariesContent /></Suspense>
+      <Suspense fallback={<BeneficiariesSkeleton />}><BeneficiariesContent /></Suspense>
       <CustomerDialog title="Add Beneficiary" closeHref="/beneficiaries">
-        <Suspense fallback={<BrandLoader label="Loading supported banks…" />}><NewRecipientFields /></Suspense>
+        <Suspense fallback={<RecipientFieldsSkeleton />}><NewRecipientFields /></Suspense>
       </CustomerDialog>
     </WalletScreen>
   );

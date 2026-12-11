@@ -10,11 +10,11 @@ import { AccountUnavailable, CustomerShell } from "../../../features/customer/cu
 import { formatNaira } from "../../../features/destinations/money";
 import type { Wallet } from "../../../features/destinations/wallet-view";
 import { verificationCopy } from "../../../features/onboarding/verification-status";
-import { NoticeList } from "../../../features/notifications/notice-list";
+import { NoticeList, PendingNotices } from "../../../features/notifications/notice-list";
 import { BalanceValue } from "../../../features/salary-account/balance-value";
 import { formatSalaryDate } from "../../../features/salary-account/salary-summary";
 import { salaryShare } from "../../../features/split-rules/allocation-forecast";
-import { TransactionTable, TransactionTabs, type ActivityCategory } from "../../../features/transactions/transaction-table";
+import { TransactionTable, TransactionTableSkeleton, TransactionTabs, type ActivityCategory } from "../../../features/transactions/transaction-table";
 import ledgerStyles from "../../../features/transactions/transactions.module.css";
 import { destinationsApi } from "../../../lib/server/destinations-api";
 import { notificationsApi } from "../../../lib/server/notifications-api";
@@ -27,7 +27,7 @@ import { splitRulesApi } from "../../../lib/server/split-rules-api";
 import { transactionsApi } from "../../../lib/server/transactions-api";
 import { CashFlow } from "./cash-flow";
 import styles from "./dashboard.module.css";
-import { SkeletonText } from "./skeleton-text";
+import { SkeletonText } from "../../../components/ui/skeleton-text";
 import { SummaryCarousel } from "./summary-carousel";
 
 export const metadata: Metadata = { title: "Dashboard" };
@@ -113,7 +113,7 @@ function WalletPreview({ wallets, loading = false }: { wallets?: Wallet[]; loadi
         <h2 id="wallets-heading">Wallets</h2>
         <Link href="/wallets" className={styles.iconLink} aria-label="View wallets"><span className={styles.chevron} aria-hidden="true" /></Link>
       </header>
-      {loading ? <ul className={styles.walletStack} aria-hidden="true">
+      <div className={styles.walletsCollection}>{loading ? <ul className={styles.walletStack} aria-hidden="true">
         {[0, 1, 2].map((slot) => <li key={slot}><div className={styles.walletPlaceholder}>
           <WalletIcon />
           <span className={styles.walletName}><strong><SkeletonText width={15} /></strong><small><SkeletonText width={8} /></small></span>
@@ -130,7 +130,7 @@ function WalletPreview({ wallets, loading = false }: { wallets?: Wallet[]; loadi
       </ul> : <div className={styles.walletEmpty}>
         <h3>{wallets ? "No wallet yet" : "Wallets unavailable"}</h3>
         {wallets && <><p>You have no wallet to display yet.</p><Link href="/wallets/new" className={buttonVariants()}>Create Wallet</Link></>}
-      </div>}
+      </div>}</div>
     </section>
   );
 }
@@ -216,25 +216,6 @@ function SalaryBalance({ customer, result, loading = false }: {
   </li>;
 }
 
-function PendingNotices() {
-  return <ul className={styles.pendingNotices} aria-hidden="true">
-    {[0, 1, 2].map((slot) => <li key={slot}>
-      <i /><SkeletonText width={18} /><SkeletonText width={6} />
-    </li>)}
-  </ul>;
-}
-
-function PendingActivityRows() {
-  return [0, 1, 2, 3, 4].map((slot) => <tr key={slot} inert>
-    <th scope="row"><span className={ledgerStyles.rowLink}>
-      <span className={ledgerStyles.direction} /><SkeletonText width={19} />
-    </span></th>
-    <td><span className={ledgerStyles.category}><SkeletonText width={8} /></span></td>
-    <td><SkeletonText width={12} /></td>
-    <td><span className={ledgerStyles.status}><SkeletonText width={8} /></span></td>
-    <td><SkeletonText width={9} /></td>
-  </tr>);
-}
 function DashboardView({ customer, filters, now, data, stream }: {
   customer: DashboardCustomer; filters: DashboardFilters; now: Date; data?: DashboardData; stream: boolean;
 }) {
@@ -253,7 +234,7 @@ function DashboardView({ customer, filters, now, data, stream }: {
         </div>
         <section className={styles.notice} aria-labelledby="dashboard-notifications">
           <div><h2 id="dashboard-notifications">Notifications</h2><Link href="/notifications" aria-label="View all notifications" prefetch={false}>View all <span className={styles.chevron} aria-hidden="true" /></Link></div>
-          <DashboardSection stream={stream} source={data?.notices} fallback={<PendingNotices />}>
+          <DashboardSection stream={stream} source={data?.notices} fallback={<PendingNotices count={3} preview />}>
             {(notices) => notices.status === "ok" ? (notices.value.items.length ? <NoticeList items={notices.value.items} preview /> :
               <p>No notifications yet.</p>) : <p>Notifications are temporarily unavailable.</p>}
           </DashboardSection>
@@ -346,8 +327,8 @@ function ActivityPanel({ data, filters, stream }: { data?: DashboardData["activi
       <h2 id="activity-heading">Recent Activity &amp; Splits</h2>
       <TransactionTabs category={activity} href={(filter) => dashboardHref({ month, activity: filter }, "recent-activity", !stream)} />
     </header>
-    <DashboardSection stream={stream} source={data} key={activity} fallback={<>
-      <TransactionTable items={[]} pendingRows={<PendingActivityRows />} detailHref={() => "/transactions"} />
+    <div className={styles.activityViewport}><DashboardSection stream={stream} source={data} key={activity} fallback={<>
+      <TransactionTableSkeleton count={5} />
       <ActivityFooter count={<SkeletonText width={22} />} />
     </>}>
       {(feed) => <>
@@ -355,7 +336,7 @@ function ActivityPanel({ data, filters, stream }: { data?: DashboardData["activi
           detailHref={(transaction) => `/transactions?${new URLSearchParams({ transaction, source: "dashboard", ...(activity ? { category: activity } : {}) })}`} />
         <ActivityFooter count={feed.status === "ok" ? `Showing ${feed.value.items.length} of ${feed.value.total} activity entries` : undefined} />
       </>}
-    </DashboardSection>
+    </DashboardSection></div>
   </section>;
 }
 

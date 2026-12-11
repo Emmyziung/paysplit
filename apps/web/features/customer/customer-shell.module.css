@@ -47,6 +47,9 @@
 .profilePopoverHeading, .profileDetails, .profileActions { padding: 16px 22px; }
 .profilePopoverHeading { display: flex; align-items: center; gap: 12px; border-bottom: 1px solid #e2e8ee; }
 .profilePopoverHeading strong { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.profileDetails { display: grid; align-content: start; min-block-size: 14rem; }
+.profileDetails:has(.profileDetailsMessage) { align-content: center; }
+.profileDetailsMessage { text-align: center; }
 .profileDetails dl { display: grid; gap: 13px; }
 .profileDetails dt { color: #4c5965; font-size: 14px; }
 .profileDetails dd { overflow-wrap: anywhere; }

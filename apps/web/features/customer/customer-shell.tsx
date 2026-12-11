@@ -4,6 +4,7 @@ import { NavigationLink as Link } from "../../components/ui/navigation-link";
 import { Suspense, type ReactNode } from "react";
 import { RetryButton } from "../../components/ui/retry-button";
 import { ScreenState } from "../../components/ui/screen-state";
+import { SkeletonText } from "../../components/ui/skeleton-text";
 import { accountApi } from "../../lib/server/auth-api";
 import { notificationsApi } from "../../lib/server/notifications-api";
 import styles from "./customer-shell.module.css";
@@ -29,18 +30,11 @@ async function HeaderNotifications({ notices, current }: { notices: ReturnType<t
   return <NotificationsLink current={current} unread={result.status === "ok" ? result.value.unreadCount : 0} />;
 }
 
-export async function CustomerShell({ page, children, streamNotifications = false }: {
-  page: "dashboard" | "onboarding" | "wallets" | "split-rules" | "transactions" | "notifications";
-  children: ReactNode; streamNotifications?: boolean;
-}) {
+type CustomerPage = "dashboard" | "onboarding" | "wallets" | "split-rules" | "transactions" | "notifications";
+
+function CustomerFrame({ page, children, actions }: { page: CustomerPage; children: ReactNode; actions: ReactNode }) {
   const financial = page === "wallets" || page === "split-rules" || page === "transactions";
   const bottomNavigation = financial || page === "dashboard" || page === "notifications";
-  const notices = notificationsApi.summary();
-  const session = await accountApi.readSession();
-  const customer = session.status === "signed-in" ? session.session.customer : undefined;
-  const name = [customer?.firstName, customer?.lastName].filter(Boolean).join(" ");
-  const initials = [customer?.firstName, customer?.lastName].map(value => value?.trim().slice(0, 1)).join("").toUpperCase();
-  const headerNotifications = <HeaderNotifications notices={notices} current={page === "notifications"} />;
   return (
     <div className={`${styles.shell} ${financial ? styles.financial : ""} ${bottomNavigation ? styles.withBottomNavigation : ""}`}>
       <header className={styles.header}>
@@ -62,10 +56,7 @@ export async function CustomerShell({ page, children, streamNotifications = fals
               Split Rules
             </Link>
           </div>
-          <div className={styles.headerActions}>
-            {streamNotifications ? <Suspense fallback={<NotificationsLink current={false} />}>{headerNotifications}</Suspense> : headerNotifications}
-            <ProfileMenu name={name || "Your profile"} shortName={customer?.firstName || "Profile"} initials={initials || "P"} />
-          </div>
+          <div className={styles.headerActions}>{actions}</div>
         </nav>
       </header>
       <main>{children}</main>
@@ -79,6 +70,32 @@ export async function CustomerShell({ page, children, streamNotifications = fals
       </nav>}
     </div>
   );
+}
+
+export async function CustomerShell({ page, children, streamNotifications = false }: {
+  page: CustomerPage; children: ReactNode; streamNotifications?: boolean;
+}) {
+  const notices = notificationsApi.summary();
+  const session = await accountApi.readSession();
+  const customer = session.status === "signed-in" ? session.session.customer : undefined;
+  const name = [customer?.firstName, customer?.lastName].filter(Boolean).join(" ");
+  const initials = [customer?.firstName, customer?.lastName].map(value => value?.trim().slice(0, 1)).join("").toUpperCase();
+  const current = page === "notifications";
+  const headerNotifications = <HeaderNotifications notices={notices} current={current} />;
+  return <CustomerFrame page={page} actions={<>
+    {streamNotifications ? <Suspense fallback={<NotificationsLink current={current} />}>{headerNotifications}</Suspense> : headerNotifications}
+    <ProfileMenu name={name || "Your profile"} shortName={customer?.firstName || "Profile"} initials={initials || "P"} />
+  </>}>{children}</CustomerFrame>;
+}
+
+export function CustomerShellSkeleton({ page, children }: { page: CustomerPage; children: ReactNode }) {
+  return <CustomerFrame page={page} actions={<>
+    <NotificationsLink current={page === "notifications"} />
+    <span className={styles.profileTrigger} aria-hidden="true">
+      <span className={styles.avatar}><SkeletonText width={2} /></span>
+      <span className={styles.profileName}><SkeletonText width={6} /></span>
+    </span>
+  </>}>{children}</CustomerFrame>;
 }
 
 export function AccountUnavailable() {

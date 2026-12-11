@@ -2,36 +2,43 @@ import { resourceId } from "@paysplit/contracts/destinations";
 import { NavigationLink as Link } from "../../../../components/ui/navigation-link";
 import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
-import { BrandLoader } from "../../../../components/ui/brand-loader";
+import { SkeletonText } from "../../../../components/ui/skeleton-text";
 import { buttonVariants } from "../../../../components/ui/button";
 import { RetryButton } from "../../../../components/ui/retry-button";
 import { ScreenState } from "../../../../components/ui/screen-state";
 import { CustomerDialog } from "../../../../features/customer/customer-dialog";
 import { AccountUnavailable } from "../../../../features/customer/customer-shell";
 import { RemoveBeneficiaryForm } from "../../../../features/destinations/beneficiary-form";
-import { BeneficiariesContent } from "../../../../features/destinations/beneficiaries-content";
+import { BeneficiariesContent, BeneficiariesSkeleton } from "../../../../features/destinations/beneficiaries-content";
 import { WalletScreen } from "../../../../features/destinations/wallet-view";
 import { formatAllocation } from "../../../../features/split-rules/split-rule-summary";
-import { TransactionTable } from "../../../../features/transactions/transaction-table";
+import { TransactionTable, TransactionTableSkeleton } from "../../../../features/transactions/transaction-table";
 import { destinationsApi } from "../../../../lib/server/destinations-api";
 import { requireCustomer } from "../../../../lib/server/require-customer";
 import { splitRulesApi } from "../../../../lib/server/split-rules-api";
 import { transactionsApi } from "../../../../lib/server/transactions-api";
 import { cn } from "../../../../lib/utils";
 
-async function LinkedRule({ ruleId, name }: { ruleId: string; name: string }) {
-  const result = await splitRulesApi.read(ruleId);
-  if (result.status === "signed-out") redirect("/sign-in");
+function LinkedRuleCard({ ruleId, name, allocation, loading = false }: {
+  ruleId: string; name: string; allocation?: string; loading?: boolean;
+}) {
   return (
-    <div className="grid gap-2 rounded-2xl bg-field p-4 text-sm">
+    <div className="grid min-h-36 gap-2 rounded-2xl bg-field p-4 text-sm" aria-busy={loading || undefined}>
       <Link href={`/split-rules/${ruleId}`} className="text-link">{name}</Link>
-      {result.status === "ok" && <dl className="space-y-1">
+      <dl className="space-y-1">
         <dt className="text-xs text-muted-foreground">Allocation method and value</dt>
-        <dd className="text-xl font-medium">{formatAllocation(result.value.allocation)}</dd>
-      </dl>}
+        <dd className="text-xl font-medium">{loading ? <SkeletonText width={10} /> : allocation ?? "—"}</dd>
+      </dl>
       <Link href={`/split-rules/${ruleId}/edit`} className={cn(buttonVariants(), "min-h-10 w-full")}>Reconfigure rule</Link>
     </div>
   );
+}
+
+async function LinkedRule({ ruleId, name }: { ruleId: string; name: string }) {
+  const result = await splitRulesApi.read(ruleId);
+  if (result.status === "signed-out") redirect("/sign-in");
+  return <LinkedRuleCard ruleId={ruleId} name={name}
+    allocation={result.status === "ok" ? formatAllocation(result.value.allocation) : undefined} />;
 }
 
 async function TransferHistory({ destinationId }: { destinationId: string }) {
@@ -65,7 +72,7 @@ export default async function BeneficiaryPage({ params }: { params: Promise<{ be
   return (
     <WalletScreen title="Destinations">
       <div inert>
-        <Suspense fallback={<BrandLoader label="Loading Beneficiaries…" />}><BeneficiariesContent /></Suspense>
+        <Suspense fallback={<BeneficiariesSkeleton />}><BeneficiariesContent /></Suspense>
       </div>
       <CustomerDialog title={beneficiary.name} closeHref="/beneficiaries" closeLabel="Back to Beneficiaries">
         <div className="grid min-w-0 gap-4">
@@ -88,14 +95,16 @@ export default async function BeneficiaryPage({ params }: { params: Promise<{ be
           </section>
           <section aria-labelledby="linked-rule-title">
             <h3 id="linked-rule-title" className="mb-2 text-sm font-medium">Linked rule</h3>
-            {beneficiary.linkedRule ? <Suspense fallback={<BrandLoader label="Loading linked rule…" />}>
+            {beneficiary.linkedRule ? <Suspense fallback={<LinkedRuleCard ruleId={beneficiary.linkedRule.id} name={beneficiary.linkedRule.name} loading />}>
               <LinkedRule ruleId={beneficiary.linkedRule.id} name={beneficiary.linkedRule.name} />
             </Suspense> : <Link className="inline-flex min-h-11 items-center rounded-xl bg-white px-4 text-sm text-link"
               href={`/split-rules/new?destination=${id}`}>Create split rule</Link>}
           </section>
           <section aria-labelledby="transfer-history-title">
             <h3 id="transfer-history-title" className="mb-2 text-sm font-medium">Transfer history</h3>
-            <Suspense fallback={<BrandLoader label="Loading transfers…" />}><TransferHistory destinationId={id} /></Suspense>
+            <div className="min-h-[300px]">
+              <Suspense fallback={<TransactionTableSkeleton count={5} />}><TransferHistory destinationId={id} /></Suspense>
+            </div>
           </section>
           <div className="flex flex-wrap items-start justify-between gap-3">
             <Link href={`/beneficiaries/${id}/edit`} className={buttonVariants()}>Edit Beneficiary</Link>

@@ -1,9 +1,8 @@
 import { resourceId } from "@paysplit/contracts/destinations";
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { BrandLoader } from "../../../components/ui/brand-loader";
 import { AccountUnavailable } from "../../../features/customer/customer-shell";
-import { BeneficiariesContent } from "../../../features/destinations/beneficiaries-content";
+import { BeneficiariesContent, BeneficiariesSkeleton } from "../../../features/destinations/beneficiaries-content";
 import { WalletScreen } from "../../../features/destinations/wallet-view";
 import { requireCustomer } from "../../../lib/server/require-customer";
 
@@ -14,7 +13,7 @@ export default async function BeneficiariesPage({ searchParams }: { searchParams
   const after = resourceId.safeParse((await searchParams).after).data;
   return (
     <WalletScreen title="Destinations">
-      <Suspense key={after} fallback={<BrandLoader label="Loading beneficiaries…" />}><BeneficiariesContent after={after} /></Suspense>
+      <Suspense key={after} fallback={<BeneficiariesSkeleton />}><BeneficiariesContent after={after} /></Suspense>
     </WalletScreen>
   );
 }

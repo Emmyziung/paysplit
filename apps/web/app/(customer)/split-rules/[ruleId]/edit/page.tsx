@@ -2,13 +2,12 @@ import { resourceId } from "@paysplit/contracts/destinations";
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
-import { BrandLoader } from "../../../../../components/ui/brand-loader";
 import { RetryButton } from "../../../../../components/ui/retry-button";
 import { ScreenState } from "../../../../../components/ui/screen-state";
 import { AccountUnavailable } from "../../../../../features/customer/customer-shell";
 import { WalletScreen } from "../../../../../features/destinations/wallet-view";
 import { SplitRuleForm } from "../../../../../features/split-rules/split-rule-form";
-import { SplitRulesContent } from "../../../../../features/split-rules/split-rules-content";
+import { SplitRulesContent, SplitRulesSkeleton } from "../../../../../features/split-rules/split-rules-content";
 import { destinationsApi } from "../../../../../lib/server/destinations-api";
 import { requireCustomer } from "../../../../../lib/server/require-customer";
 import { splitRulesApi } from "../../../../../lib/server/split-rules-api";
@@ -32,7 +31,7 @@ export default async function EditSplitRulePage({ params }: { params: Promise<{ 
   return (
     <WalletScreen area="split-rules" title="Split Rules">
       <div inert>
-        <Suspense fallback={<BrandLoader label="Loading split rules…" />}><SplitRulesContent /></Suspense>
+        <Suspense fallback={<SplitRulesSkeleton />}><SplitRulesContent /></Suspense>
       </div>
       <SplitRuleForm rule={rule.value} destinations={choices} />
     </WalletScreen>

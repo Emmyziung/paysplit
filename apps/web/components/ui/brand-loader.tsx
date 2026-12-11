@@ -10,7 +10,3 @@ export function BrandLoader({ label, inline = false }: { label: string; inline?:
     </span>
   );
 }
-
-export function PageLoader({ label }: { label: string }) {
-  return <main className={styles.page} data-route-loading=""><span className="sr-only" role="status">{label}</span></main>;
-}

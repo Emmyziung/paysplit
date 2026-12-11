@@ -5,7 +5,7 @@ import Image from "next/image";
 import { NavigationLink as Link } from "../../components/ui/navigation-link";
 import { useEffect, useId, useRef, useState } from "react";
 import type { z } from "zod";
-import { BrandLoader } from "../../components/ui/brand-loader";
+import { SkeletonText } from "../../components/ui/skeleton-text";
 import { AccountCopyControls } from "../salary-account/account-details-controls";
 import { CustomerDialog } from "./customer-dialog";
 import styles from "./customer-shell.module.css";
@@ -65,7 +65,7 @@ export function ProfileMenu({ name, shortName, initials }: { name: string; short
           <Image src="/brand/close.svg" alt="" width={18} height={18} />
         </button>
       </div>
-      <div className={styles.profileDetails}>
+      <div className={styles.profileDetails} aria-busy={details.status === "loading" || undefined}>
         {details.status === "ready" ? <dl>
           <div className={styles.accountNumberRow}>
             <div><dt>Account number</dt><dd>{details.value.accountNumber}</dd></div>
@@ -73,9 +73,21 @@ export function ProfileMenu({ name, shortName, initials }: { name: string; short
           </div>
           <div><dt>Account name</dt><dd>{details.value.accountName}</dd></div>
           <div><dt>Bank name</dt><dd>{details.value.bankName}</dd></div>
-        </dl> : details.status === "loading" ? <BrandLoader label="Loading account details…" />
-          : details.status === "restricted" ? <p>View Profile &amp; Settings for your salary account status.</p>
-            : <p role="status">Account details are temporarily unavailable.</p>}
+        </dl> : details.status === "loading" ? <>
+          <p role="status" className="sr-only">Loading account details…</p>
+          <dl>
+            <div className={styles.accountNumberRow}>
+              <div><dt>Account number</dt><dd><SkeletonText width={10} /></dd></div>
+              <span className="grid size-11 shrink-0 place-items-center" aria-hidden="true">
+                <Image src="/brand/copy.svg" width={20} height={20} alt="" />
+              </span>
+            </div>
+            <div><dt>Account name</dt><dd><SkeletonText width={19} /></dd></div>
+            <div><dt>Bank name</dt><dd><SkeletonText width={14} /></dd></div>
+          </dl>
+        </> : <p className={styles.profileDetailsMessage} role="status">{details.status === "restricted"
+          ? "View Profile & Settings for your salary account status."
+          : "Account details are temporarily unavailable."}</p>}
       </div>
       <div className={styles.profileActions}>
         <button type="button" className={styles.profileSecondary} onClick={() => {

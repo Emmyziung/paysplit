@@ -2,10 +2,9 @@ import { resourceId } from "@paysplit/contracts/destinations";
 import { splitRuleQuery } from "@paysplit/contracts/split-rules";
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { BrandLoader } from "../../../components/ui/brand-loader";
 import { AccountUnavailable } from "../../../features/customer/customer-shell";
 import { WalletScreen } from "../../../features/destinations/wallet-view";
-import { SplitRulesContent } from "../../../features/split-rules/split-rules-content";
+import { SplitRulesContent, SplitRulesSkeleton } from "../../../features/split-rules/split-rules-content";
 import { SalaryForecast } from "../../../features/salary-account/salary-summary";
 import { splitExecutionApi } from "../../../lib/server/split-execution-api";
 import { RuleActionsMenu } from "../../../features/split-rules/rule-actions-menu";
@@ -26,7 +25,7 @@ export default async function SplitRulesPage({ searchParams }: { searchParams: P
       <RuleActionsMenu canRun={eligible.status === "ok" && eligible.value.items.length > 0} unavailable={eligible.status !== "ok"} />
     }>
       {salary.status === "ok" && <SalaryForecast view={salary.value} split />}
-      <Suspense key={`${status ?? "all"}:${after ?? "first"}`} fallback={<BrandLoader label="Loading split rules…" />}>
+      <Suspense key={`${status ?? "all"}:${after ?? "first"}`} fallback={<SplitRulesSkeleton status={status} />}>
         <SplitRulesContent status={status} after={after} />
       </Suspense>
     </WalletScreen>

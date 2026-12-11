@@ -3,12 +3,11 @@ import type { Metadata } from "next";
 import { NavigationLink as Link } from "../../../../components/ui/navigation-link";
 import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
-import { BrandLoader } from "../../../../components/ui/brand-loader";
 import { CustomerDialog } from "../../../../features/customer/customer-dialog";
 import { AccountUnavailable } from "../../../../features/customer/customer-shell";
 import { WalletScreen } from "../../../../features/destinations/wallet-view";
-import { SplitRuleForm } from "../../../../features/split-rules/split-rule-form";
-import { SplitRulesContent } from "../../../../features/split-rules/split-rules-content";
+import { SplitRuleFieldsSkeleton, SplitRuleForm } from "../../../../features/split-rules/split-rule-form";
+import { SplitRulesContent, SplitRulesSkeleton } from "../../../../features/split-rules/split-rules-content";
 import { destinationsApi } from "../../../../lib/server/destinations-api";
 import { onboardingApi } from "../../../../lib/server/onboarding-api";
 import { requireCustomer } from "../../../../lib/server/require-customer";
@@ -40,8 +39,8 @@ export default async function NewSplitRulePage({ searchParams }: { searchParams:
   const selectedId = resourceId.safeParse((await searchParams).destination).data;
   return (
     <WalletScreen area="split-rules" title="Split Rules">
-      <Suspense fallback={<BrandLoader label="Loading split rules…" />}><SplitRulesContent /></Suspense>
-      <Suspense fallback={<CustomerDialog title="Create split rule" closeHref="/split-rules"><BrandLoader label="Loading destinations…" /></CustomerDialog>}>
+      <Suspense fallback={<SplitRulesSkeleton />}><SplitRulesContent /></Suspense>
+      <Suspense fallback={<CustomerDialog title="Create split rule" closeHref="/split-rules"><SplitRuleFieldsSkeleton /></CustomerDialog>}>
         <NewRuleFields selectedId={selectedId} />
       </Suspense>
     </WalletScreen>

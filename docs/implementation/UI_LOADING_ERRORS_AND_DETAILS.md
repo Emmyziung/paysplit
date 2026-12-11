@@ -26,7 +26,7 @@ Authenticated customer and admin links use Next.js link status to ignore another
 
 Dashboard panels show inline placeholders as they load. Transaction search disables its controls while the new results load and continues to work as a GET submission with JavaScript disabled. [Dashboard loading](DASHBOARD_LOADING.md) · [Transaction search](../../apps/web/features/transactions/transaction-filters.tsx)
 
-Route and component loading indicators provide feedback where data is loading. The former top navigation badge was removed because it could overlap those indicators. The full-page spinner stays in the root layout so it can finish its 150 ms fade when a streamed route fallback disappears. The fallback carries the route-specific status announcement. Reduced-motion preferences skip the fade. [Transition styles](../../apps/web/components/ui/navigation-progress.module.css)
+Read-only loading states use the layout and colors of the destination view. The former top badge and full-page spinner were removed. Actions such as signing in, saving, and recipient lookup still use a spinner. [Stable loading layouts](STABLE_LOADING_LAYOUTS.md)
 
 The public landing page checks the customer session in its Server Component. The landing header renders one **Continue to Dashboard** action for a signed-in customer and the existing **Login** and **Get Started** actions for a visitor. [Landing page](../../apps/web/app/page.tsx) · [Landing header](../../apps/web/features/landing/landing-page.tsx)
 

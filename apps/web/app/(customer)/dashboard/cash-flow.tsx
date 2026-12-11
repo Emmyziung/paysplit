@@ -4,7 +4,7 @@ import type { CSSProperties } from "react";
 import type { z } from "zod";
 import { formatNaira } from "../../../features/destinations/money";
 import styles from "./dashboard.module.css";
-import { SkeletonText } from "./skeleton-text";
+import { SkeletonText } from "../../../components/ui/skeleton-text";
 
 type Month = z.infer<typeof executionDashboard>["months"][number];
 const tickCount = 4;

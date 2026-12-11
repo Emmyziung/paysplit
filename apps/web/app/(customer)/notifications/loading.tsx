@@ -1,5 +1,8 @@
-import { PageLoader } from "../../../components/ui/brand-loader";
+import { CustomerShellSkeleton } from "../../../features/customer/customer-shell";
+import { InboxSkeleton, NotificationsView } from "../../../features/notifications/inbox-view";
 
 export default function LoadingNotifications() {
-  return <PageLoader label="Loading notifications…" />;
+  return <CustomerShellSkeleton page="notifications">
+    <NotificationsView filter="all"><InboxSkeleton /></NotificationsView>
+  </CustomerShellSkeleton>;
 }

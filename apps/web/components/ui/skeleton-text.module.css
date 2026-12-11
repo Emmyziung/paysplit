@@ -1,0 +1,15 @@
+.text {
+  display: inline-block;
+  max-width: 100%;
+  height: 0.72em;
+  border-radius: 0.25em;
+  background: linear-gradient(105deg, var(--skeleton-base, #dce8f0) 30%, var(--skeleton-glint, #f1f8fd) 50%, var(--skeleton-base, #dce8f0) 70%) 100% 0 / 240% 100%;
+  animation: shimmer 1.5s ease-in-out infinite;
+  vertical-align: 0.08em;
+}
+
+@keyframes shimmer { to { background-position-x: -50%; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .text { animation: none; }
+}

@@ -30,10 +30,10 @@ export function WalletCarousel({ children }: { children: ReactNode }) {
 
   return (
     <div className="min-w-0">
-      {(position.previous || position.next) && <div className={styles.carouselControls}>
+      <div className={styles.carouselControls}>{(position.previous || position.next) && <>
         <button type="button" aria-label="Previous Wallets" disabled={!position.previous} onClick={() => scroll(-1)}>←</button>
         <button type="button" aria-label="Next Wallets" disabled={!position.next} onClick={() => scroll(1)}>→</button>
-      </div>}
+      </>}</div>
       <ul ref={list} className={styles.walletCarousel} aria-label="Wallets">{children}</ul>
     </div>
   );

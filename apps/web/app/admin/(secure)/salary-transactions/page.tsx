@@ -2,6 +2,7 @@ import { adminPaths, adminSalaryTransactions, adminTransactionQuery } from "@pay
 import { NavigationLink as Link } from "../../../../components/ui/navigation-link";
 import { Button } from "../../../../components/ui/button";
 import { Input } from "../../../../components/ui/input";
+import { Suspense } from "react";
 import { AdminTable, NextPage, adminDate, panel, statusLabel, textLink } from "../../../../features/admin/admin-views";
 import { formatNaira } from "../../../../features/destinations/money";
 import { adminData, adminQuery } from "../../../../lib/server/admin-api";
@@ -9,13 +10,14 @@ import { adminData, adminQuery } from "../../../../lib/server/admin-api";
 export const metadata = { title: "Admin salary transactions" };
 
 type Search = { customerId?: string; from?: string; to?: string; classification?: string; after?: string };
+const columns = ["Customer", "Amount", "Classification", "Paid at", "Reference"];
+const pageSize = adminTransactionQuery.parse({}).limit;
 
 export default async function AdminTransactions({ searchParams }: { searchParams: Promise<Search> }) {
   const requested = await searchParams;
   const checked = adminTransactionQuery.safeParse(Object.fromEntries(Object.entries(requested).filter(([, value]) => value !== "")));
   const selected = checked.success ? checked.data : undefined;
   const filters = { customerId: selected?.customerId, from: selected?.from, to: selected?.to, classification: selected?.classification };
-  const page = await adminData(adminQuery(adminPaths.transactions, { ...filters, after: selected?.after }), adminSalaryTransactions);
   return <>
     <h1 className="text-2xl font-semibold sm:text-3xl">Salary transactions</h1>
     <section className={`${panel} grid gap-4`}>
@@ -30,11 +32,20 @@ export default async function AdminTransactions({ searchParams }: { searchParams
         {filters.customerId && <Link className={textLink} href="/admin/salary-transactions">Show all users</Link>}
       </form>
       {!checked.success && <p role="alert" className="text-sm text-destructive">Check the selected filters.</p>}
-      <AdminTable title="Salary transactions" columns={["Customer", "Amount", "Classification", "Paid at", "Reference"]}
-        rows={page.items.map(item => ({ key: item.id, cells: [item.customerEmail, formatNaira(item.amountMinor),
-          statusLabel(item.classification), adminDate(item.paidAt), <Link key={item.id} className={textLink} href={`/admin/salary-transactions/${item.id}`}>{item.providerReference}</Link>,
-        ] }))} />
-      <NextPage path="/admin/salary-transactions" cursor={page.nextCursor} query={filters} />
+      <Suspense fallback={<AdminTable title="Salary transactions" columns={columns} rows={[]} reserve={pageSize} loading />}>
+        <SalaryTransactionResults filters={filters} after={selected?.after} />
+      </Suspense>
     </section>
+  </>;
+}
+
+async function SalaryTransactionResults({ filters, after }: { filters: Omit<Search, "after">; after?: string }) {
+  const page = await adminData(adminQuery(adminPaths.transactions, { ...filters, after }), adminSalaryTransactions);
+  return <>
+    <AdminTable title="Salary transactions" columns={columns} reserve={pageSize}
+      rows={page.items.map(item => ({ key: item.id, cells: [item.customerEmail, formatNaira(item.amountMinor),
+        statusLabel(item.classification), adminDate(item.paidAt), <Link key={item.id} className={textLink} href={`/admin/salary-transactions/${item.id}`}>{item.providerReference}</Link>,
+      ] }))} />
+    <NextPage path="/admin/salary-transactions" cursor={page.nextCursor} query={filters} />
   </>;
 }

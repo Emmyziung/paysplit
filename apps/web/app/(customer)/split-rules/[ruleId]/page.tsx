@@ -3,14 +3,13 @@ import type { Metadata } from "next";
 import { NavigationLink as Link } from "../../../../components/ui/navigation-link";
 import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
-import { BrandLoader } from "../../../../components/ui/brand-loader";
 import { RetryButton } from "../../../../components/ui/retry-button";
 import { ScreenState } from "../../../../components/ui/screen-state";
 import { AccountUnavailable } from "../../../../features/customer/customer-shell";
 import { WalletScreen } from "../../../../features/destinations/wallet-view";
 import { SplitRuleControls } from "../../../../features/split-rules/split-rule-controls";
 import { formatAllocation } from "../../../../features/split-rules/split-rule-summary";
-import { SplitRulesContent } from "../../../../features/split-rules/split-rules-content";
+import { SplitRulesContent, SplitRulesSkeleton } from "../../../../features/split-rules/split-rules-content";
 import { requireCustomer } from "../../../../lib/server/require-customer";
 import { splitRulesApi } from "../../../../lib/server/split-rules-api";
 
@@ -32,7 +31,7 @@ export default async function SplitRulePage({ params }: { params: Promise<{ rule
   return (
     <WalletScreen area="split-rules" title="Split Rules">
       <div inert>
-        <Suspense fallback={<BrandLoader label="Loading split rules…" />}><SplitRulesContent /></Suspense>
+        <Suspense fallback={<SplitRulesSkeleton />}><SplitRulesContent /></Suspense>
       </div>
       <SplitRuleControls key={rule.revision} rule={rule}>
         <section className="grid gap-4 rounded-2xl bg-field p-4" aria-label="Rule details">

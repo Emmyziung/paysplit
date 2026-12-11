@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { NavigationLink as Link } from "../../components/ui/navigation-link";
 import { RetryButton } from "../../components/ui/retry-button";
 import { ScreenState } from "../../components/ui/screen-state";
+import { SkeletonText, skeletonSlots } from "../../components/ui/skeleton-text";
 import { formatNaira } from "../destinations/money";
 import styles from "./transactions.module.css";
 
@@ -29,6 +30,18 @@ export function TransactionTabs({ category, href, compact = false }: { category?
 
 export function TransactionStatus({ status }: { status: Transaction["status"] }) {
   return <span className={styles.status} data-status={status}>{statusLabels[status]}</span>;
+}
+
+export function TransactionTableSkeleton({ full = false, count }: { full?: boolean; count: number }) {
+  const rows = skeletonSlots(count).map((key) => <tr key={key} inert>
+    <th scope="row"><span className={styles.rowLink}><span className={styles.direction} /><SkeletonText width={19} /></span></th>
+    <td className={styles.categoryCell}><span className={styles.category}><SkeletonText width={8} /></span></td>
+    {full && <td className={styles.reference}><SkeletonText width={12} /></td>}
+    <td className={styles.date}><SkeletonText width={10} /></td>
+    <td className={styles.statusCell}><span className={styles.status}><SkeletonText width={8} /></span></td>
+    <td className={styles.amount}><SkeletonText width={9} /></td>
+  </tr>);
+  return <TransactionTable full={full} items={[]} pendingRows={rows} detailHref={() => "/transactions"} />;
 }
 
 export function TransactionTable({ items, detailHref, full = false, unavailable = false, filtered = false, pendingRows }: {

@@ -1,4 +1,5 @@
 import type { Notification, NotificationFilter } from "@paysplit/contracts/notifications";
+import { SkeletonText, skeletonSlots } from "../../components/ui/skeleton-text";
 import { openNotice } from "./actions";
 import styles from "./notifications.module.css";
 
@@ -40,7 +41,7 @@ export function NoticeList({ items, preview = false, filter, after }: {
 
   const groups = Map.groupBy(items, notice => localDay.format(new Date(notice.createdAt)));
   return (
-    <div className={styles.inbox}>
+    <div className={styles.noticeGroups}>
       {Array.from(groups, ([day, notices]) => (
         <section className={styles.day} key={day}>
           <h2>{day === today ? "Today" : day === yesterday ? "Yesterday" : readableDate.format(new Date(notices[0].createdAt))}</h2>
@@ -49,4 +50,19 @@ export function NoticeList({ items, preview = false, filter, after }: {
       ))}
     </div>
   );
+}
+
+export function PendingNotices({ count, preview = false }: { count: number; preview?: boolean }) {
+  return <ul className={preview ? styles.preview : styles.list} aria-hidden="true">
+    {skeletonSlots(count).map((key) => <li key={key} className={styles.notice}>
+      <div className={styles.pendingRow}>
+        <span className={styles.badge} />
+        <span className={styles.noticeText}>
+          <strong><SkeletonText width={22} /></strong>
+          {!preview && <span><SkeletonText width={40} /></span>}
+        </span>
+        <span className={styles.pendingDate}><SkeletonText width={7} /></span>
+      </div>
+    </li>)}
+  </ul>;
 }

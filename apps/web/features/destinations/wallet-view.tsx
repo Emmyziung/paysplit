@@ -1,18 +1,21 @@
 import type { DestinationView } from "@paysplit/contracts/destinations";
 import { NavigationLink as Link } from "../../components/ui/navigation-link";
 import type { ReactNode } from "react";
-import { CustomerShell } from "../customer/customer-shell";
+import { CustomerShell, CustomerShellSkeleton } from "../customer/customer-shell";
+import { SkeletonText } from "../../components/ui/skeleton-text";
 import { formatNaira } from "./money";
 import styles from "./wallet-view.module.css";
 
 export type Wallet = Extract<DestinationView, { kind: "wallet" }>;
 
-export function WalletScreen({ title, action, children, area = "wallets", back }: {
+export function WalletScreen({ title, action, children, area = "wallets", back, loading = false }: {
   title: string; action?: ReactNode; children: ReactNode; area?: "wallets" | "split-rules" | "transactions";
   back?: { href: string; label: string; breadcrumb: string };
+  loading?: boolean;
 }) {
+  const Shell = loading ? CustomerShellSkeleton : CustomerShell;
   return (
-    <CustomerShell page={area}>
+    <Shell page={area}>
       <div className={styles.page}>
         <header className={styles.heading}>
           <div className={`${styles.titleRow} ${!action ? styles.centeredTitle : ""}`}>
@@ -32,8 +35,28 @@ export function WalletScreen({ title, action, children, area = "wallets", back }
         </header>
         {children}
       </div>
-    </CustomerShell>
+    </Shell>
   );
+}
+
+export function WalletCardSkeleton() {
+  return <li className={styles.walletCard} inert>
+    <div className="flex min-w-0 flex-wrap items-start justify-between gap-3">
+      <div className="min-w-0">
+        <p className="font-medium"><SkeletonText width={13} /></p>
+        <p className="text-sm"><SkeletonText width={8} /></p>
+      </div>
+      <p className="text-2xl font-medium"><SkeletonText width={7} /></p>
+    </div>
+    <div className="space-y-1.5">
+      <p className="flex justify-between gap-2 text-xs"><SkeletonText width={11} /><SkeletonText width={4} /></p>
+      <div className={styles.progress} />
+    </div>
+    <div className="mt-auto flex items-center justify-between gap-2 border-t border-border pt-2">
+      <span className="text-xs"><SkeletonText width={11} /></span>
+      <span className="inline-flex min-h-11 items-center text-sm">View Wallet <span className="mx-2">→</span></span>
+    </div>
+  </li>;
 }
 
 export function WalletTarget({ wallet }: { wallet: Wallet }) {

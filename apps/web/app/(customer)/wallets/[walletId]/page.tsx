@@ -3,7 +3,6 @@ import type { Metadata } from "next";
 import { NavigationLink as Link } from "../../../../components/ui/navigation-link";
 import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
-import { BrandLoader } from "../../../../components/ui/brand-loader";
 import { buttonVariants } from "../../../../components/ui/button";
 import { RetryButton } from "../../../../components/ui/retry-button";
 import { ScreenState } from "../../../../components/ui/screen-state";
@@ -12,7 +11,7 @@ import { AccountUnavailable } from "../../../../features/customer/customer-shell
 import { formatNaira } from "../../../../features/destinations/money";
 import { RemoveWalletForm } from "../../../../features/destinations/wallet-form";
 import { WalletActivity, WalletScreen, WalletTarget } from "../../../../features/destinations/wallet-view";
-import { WalletsContent } from "../../../../features/destinations/wallets-content";
+import { WalletsContent, WalletsSkeleton } from "../../../../features/destinations/wallets-content";
 import { destinationsApi } from "../../../../lib/server/destinations-api";
 import { requireCustomer } from "../../../../lib/server/require-customer";
 
@@ -36,7 +35,7 @@ export default async function WalletPage({ params }: { params: Promise<{ walletI
   return (
     <WalletScreen title="Destinations">
       <div inert>
-        <Suspense fallback={<BrandLoader label="Loading Wallets…" />}><WalletsContent /></Suspense>
+        <Suspense fallback={<WalletsSkeleton />}><WalletsContent /></Suspense>
       </div>
       <CustomerDialog title={wallet.name} closeHref="/wallets" closeLabel="Back to Wallets">
         <div className="grid min-w-0 gap-4">

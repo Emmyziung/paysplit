@@ -17,10 +17,6 @@
   animation: logo-cycle 1.8s ease-in-out infinite;
 }
 
-.page {
-  min-height: 65dvh;
-}
-
 @keyframes logo-cycle {
   0% { transform: scale(1) rotate(0deg); }
   22% { transform: scale(1.2) rotate(0deg); }

@@ -1,6 +1,7 @@
 import type { SplitRuleForecast } from "@paysplit/contracts/split-rules";
 import { NavigationLink as Link } from "../../components/ui/navigation-link";
 import type { CSSProperties } from "react";
+import { SkeletonText } from "../../components/ui/skeleton-text";
 import { formatNaira } from "../destinations/money";
 import styles from "./split-rules-content.module.css";
 
@@ -11,7 +12,21 @@ export function salaryShare(part: string, baseline: string) {
   return total > 0n ? Number(BigInt(part) * 100_000n / total) / 1000 : 0;
 }
 
-export function AllocationForecast({ forecast, unavailable }: { forecast: SplitRuleForecast; unavailable: boolean }) {
+export function AllocationForecast({ forecast, unavailable = false, loading = false }: {
+  forecast: SplitRuleForecast; unavailable?: boolean; loading?: boolean;
+}) {
+  if (loading) return <section className={styles.allocation} aria-label="Allocation progress" aria-busy="true">
+    <dl className={styles.allocationHeading}>
+      {["Monthly Salary Baseline", "Total Allocated", "Spend Account Remainder"].map((label) =>
+        <div key={label}><dt>{label}</dt><dd><SkeletonText width={8} /></dd></div>)}
+    </dl>
+    <p className={styles.progressLabel}>Allocation Progress <span><SkeletonText width={10} /></span></p>
+    <div className={styles.segments} aria-hidden="true" />
+    <ul className={styles.segmentLegend} aria-hidden="true">
+      {palette.slice(0, 3).map((color) =>
+        <li key={color}><span style={{ backgroundColor: color }} /><SkeletonText width={10} /></li>)}
+    </ul>
+  </section>;
   if (!forecast) return <section className={styles.allocation} aria-label="Allocation progress">
     <h2>Monthly Salary Baseline</h2>
     {unavailable ? <p role="alert">Salary forecast is temporarily unavailable.</p>

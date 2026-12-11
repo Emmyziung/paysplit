@@ -6,6 +6,7 @@ import { NavigationLink as Link } from "../../components/ui/navigation-link";
 import { useActionState, useState } from "react";
 import { BrandLoader } from "../../components/ui/brand-loader";
 import { Button, buttonVariants } from "../../components/ui/button";
+import { FieldSkeleton } from "../../components/ui/field-skeleton";
 import { Input } from "../../components/ui/input";
 import { Label } from "../../components/ui/label";
 import { CustomerDialog } from "../customer/customer-dialog";
@@ -19,6 +20,33 @@ const kinds = [
   { value: "wallet", title: "Move to Wallet", detail: "Internal budget or savings.", icon: "/customer/rule-wallet.png" },
   { value: "beneficiary", title: "Send to Beneficiary", detail: "External bank payout.", icon: "/customer/rule-beneficiary.png" },
 ] as const;
+
+export function SplitRuleFieldsSkeleton() {
+  return <div className="grid gap-5" aria-busy="true">
+    <p className="sr-only" role="status">Loading destinations…</p>
+    <FieldSkeleton label="Rule name" value="e.g. Monthly savings" />
+    <div>
+      <p className="mb-2 text-sm font-medium">Destination type</p>
+      <div className="grid gap-2 sm:grid-cols-2">{kinds.map((choice) =>
+        <div key={choice.value} className="flex min-h-14 min-w-0 items-center gap-2 rounded-lg bg-field px-2 py-2 text-sm">
+          <Image src={choice.icon} alt="" width={42} height={42} className="shrink-0" />
+          <span className="min-w-0 flex-1"><strong className="block font-medium">{choice.title}</strong>
+            <span className="text-xs text-muted-foreground">{choice.detail}</span></span>
+          <span className="size-5 shrink-0 rounded-full border border-border" aria-hidden="true" />
+        </div>)}</div>
+    </div>
+    <FieldSkeleton label="Destination" boxClass="min-h-12 rounded-lg bg-field" />
+    <div>
+      <p className="mb-2 text-sm font-medium">Allocation method &amp; value</p>
+      <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] gap-2">
+        <FieldSkeleton label="" value="Fixed" boxClass="min-h-12 rounded-lg bg-field" />
+        <FieldSkeleton label="" value="Amount in naira" />
+      </div>
+    </div>
+    <FieldSkeleton label="Priority" value="1" boxClass="min-h-12 rounded-lg bg-field" />
+    <span className="primary-action inline-flex min-h-11 items-center justify-center justify-self-end rounded-lg px-4 text-sm font-medium">Save draft</span>
+  </div>;
+}
 
 export function SplitRuleForm({ destinations, selected, rule, canActivate = false }: {
   destinations: { id: string; name: string; kind: "wallet" | "beneficiary" }[];

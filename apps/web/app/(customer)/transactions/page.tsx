@@ -2,17 +2,17 @@ import { transactionParams, transactionQuery, type TransactionQuery } from "@pay
 import type { Metadata } from "next";
 import { NavigationLink as Link } from "../../../components/ui/navigation-link";
 import { notFound, redirect } from "next/navigation";
-import { Suspense } from "react";
-import { PageLoader } from "../../../components/ui/brand-loader";
+import { Suspense, type ReactNode } from "react";
 import { RetryButton } from "../../../components/ui/retry-button";
 import { ScreenState } from "../../../components/ui/screen-state";
+import { SkeletonText } from "../../../components/ui/skeleton-text";
 import { CustomerDialog } from "../../../features/customer/customer-dialog";
 import { AccountUnavailable } from "../../../features/customer/customer-shell";
 import { formatNaira } from "../../../features/destinations/money";
 import { WalletScreen } from "../../../features/destinations/wallet-view";
 import { ReceiptActions, StatementForm } from "../../../features/transactions/report-downloads";
 import { TransactionSearch } from "../../../features/transactions/transaction-filters";
-import { TransactionStatus, TransactionTable, TransactionTabs, transactionLabels } from "../../../features/transactions/transaction-table";
+import { TransactionStatus, TransactionTable, TransactionTableSkeleton, TransactionTabs, transactionLabels } from "../../../features/transactions/transaction-table";
 import styles from "../../../features/transactions/transactions.module.css";
 import { outcomeReasons } from "../../../features/split-execution/outcome-breakdown";
 import { requireCustomer } from "../../../lib/server/require-customer";
@@ -23,6 +23,7 @@ const timestamp = new Intl.DateTimeFormat("en-NG", { dateStyle: "medium", timeSt
 const date = new Intl.DateTimeFormat("en-CA", { dateStyle: "short", timeZone: "Africa/Lagos" });
 const filterKeys = ["category", "destinationId", "search", "type", "status", "from", "to"] as const;
 type PageOptions = Omit<TransactionQuery, "limit"> & { transaction?: string; statement?: string; source?: string };
+const pageSize = 10;
 
 function pageHref(values: PageOptions = {}) {
   const query = new URLSearchParams();
@@ -36,18 +37,21 @@ export default async function TransactionsPage({ searchParams }: { searchParams:
   const content = <TransactionsContent requested={requested} />;
   // Let detail lookups and cursor redirects resolve before sending a response status.
   if (requested.transaction || requested.before || requested.after) return content;
-  return <Suspense fallback={<PageLoader label="Loading transactions…" />}>{content}</Suspense>;
+  return <Suspense fallback={<TransactionsSkeleton current={readFilters(requested).data} />}>{content}</Suspense>;
 }
 
-async function TransactionsContent({ requested }: { requested: Record<string, string | string[] | undefined> }) {
-  const fromDashboard = requested.source === "dashboard" || requested.from === "dashboard";
+function readFilters(requested: Record<string, string | string[] | undefined>) {
   const query = Object.fromEntries(filterKeys.map((key) => {
     const value = requested[key];
     return [key, typeof value === "string" && (!value.trim() || (key === "from" && value === "dashboard")) ? undefined : value];
   }));
-  const parsed = transactionQuery.safeParse({ ...query, after: requested.after, before: requested.before, limit: 10 });
-  const { limit, before, after, ...filters } = parsed.success ? parsed.data : transactionQuery.parse({ limit: 10 });
-  const { category, search, ...scope } = filters;
+  return transactionQuery.safeParse({ ...query, after: requested.after, before: requested.before, limit: pageSize });
+}
+
+async function TransactionsContent({ requested }: { requested: Record<string, string | string[] | undefined> }) {
+  const fromDashboard = requested.source === "dashboard" || requested.from === "dashboard";
+  const parsed = readFilters(requested);
+  const { limit, before, after, ...filters } = parsed.success ? parsed.data : transactionQuery.parse({ limit: pageSize });
   const current = { ...filters, before, after };
   const selected = transactionParams.safeParse({ transactionId: requested.transaction }).data?.transactionId;
   const showStatement = requested.statement === "1";
@@ -64,33 +68,17 @@ async function TransactionsContent({ requested }: { requested: Record<string, st
   const hasFilters = Object.values(filters).some(Boolean);
 
   return <WalletScreen area="transactions" title="Transactions"
-    action={<Link className={`primary-action ${styles.statementButton}`} href={pageHref({ ...current, statement: "1" })}>
-      <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M12 15V3m-4 4 4-4 4 4M6 10H5a2 2 0 0 0-2 2v6a3 3 0 0 0 3 3h12a3 3 0 0 0 3-3v-6a2 2 0 0 0-2-2h-1" />
-      </svg>
-      Export Statement CSV
-    </Link>}>
-    <section className={styles.historyFrame} aria-labelledby="transaction-history">
-      <div className={styles.panel}>
-        <header className={styles.heading}>
-          <h2 id="transaction-history">Transaction &amp; Splits History</h2>
-          <div className={styles.historyControls}>
-            <TransactionSearch key={pageHref({ category, ...scope })} search={search} scope={{ category, ...scope }} />
-            <TransactionTabs compact category={category} href={(filter) => pageHref({ category: filter, search })} />
-          </div>
-        </header>
-        {!parsed.success && <p className={styles.filterError} role="alert">{parsed.error.issues[0]?.message ?? "Check your transaction filters."}</p>}
+    action={<StatementLink current={current} />}>
+    <TransactionHistory filters={filters} error={parsed.error?.issues[0]?.message} footer={feed.status === "ok" && <>
+      <p>Showing {feed.value.items.length} of {feed.value.total} activity entries</p>
+      <nav className={styles.pagination} aria-label="Transaction pages">
+        {feed.value.previousCursor && <Link className={styles.outgoingLink} href={pageHref({ ...filters, before: feed.value.previousCursor })}>Previous</Link>}
+        {feed.value.nextCursor && <Link className={styles.outgoingLink} href={pageHref({ ...filters, after: feed.value.nextCursor })}>Next</Link>}
+      </nav>
+    </>}>
         <TransactionTable full filtered={hasFilters} items={feed.status === "ok" ? feed.value.items : []} unavailable={feed.status !== "ok"}
           detailHref={(transaction) => pageHref({ ...current, transaction })} />
-        {feed.status === "ok" && <footer className={styles.footer}>
-          <p>Showing {feed.value.items.length} of {feed.value.total} activity entries</p>
-          <nav className={styles.pagination} aria-label="Transaction pages">
-            {feed.value.previousCursor && <Link className={styles.outgoingLink} href={pageHref({ ...filters, before: feed.value.previousCursor })}>Previous</Link>}
-            {feed.value.nextCursor && <Link className={styles.outgoingLink} href={pageHref({ ...filters, after: feed.value.nextCursor })}>Next</Link>}
-          </nav>
-        </footer>}
-      </div>
-    </section>
+    </TransactionHistory>
     {showStatement && <CustomerDialog title="Export salary account statement" closeHref={fromDashboard ? "/dashboard" : pageHref(current)}>
       <StatementForm today={date.format(new Date())} />
     </CustomerDialog>}
@@ -121,5 +109,44 @@ async function TransactionsContent({ requested }: { requested: Record<string, st
         {transaction.receiptAvailable && <ReceiptActions transactionId={transaction.id} />}
       </> : <ScreenState description="We couldn’t load this transaction."><RetryButton /></ScreenState>}
     </CustomerDialog>}
+  </WalletScreen>;
+}
+
+function StatementLink({ current }: { current: PageOptions }) {
+  return <Link className={`primary-action ${styles.statementButton}`} href={pageHref({ ...current, statement: "1" })}>
+    <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M12 15V3m-4 4 4-4 4 4M6 10H5a2 2 0 0 0-2 2v6a3 3 0 0 0 3 3h12a3 3 0 0 0 3-3v-6a2 2 0 0 0-2-2h-1" />
+    </svg>
+    Export Statement CSV
+  </Link>;
+}
+
+function TransactionHistory({ filters, children, footer, error, loading = false }: {
+  filters: Omit<TransactionQuery, "limit" | "after" | "before">; children: ReactNode; footer?: ReactNode; error?: string; loading?: boolean;
+}) {
+  const { category, search, ...scope } = filters;
+  return <section className={styles.historyFrame} aria-labelledby="transaction-history" aria-busy={loading || undefined}>
+    <div className={styles.panel}>
+      <header className={styles.heading}>
+        <h2 id="transaction-history">Transaction &amp; Splits History</h2>
+        <div className={styles.historyControls}>
+          <TransactionSearch key={pageHref({ category, ...scope })} search={search} scope={{ category, ...scope }} />
+          <TransactionTabs compact category={category} href={(filter) => pageHref({ category: filter, search })} />
+        </div>
+      </header>
+      {error && <p className={styles.filterError} role="alert">{error}</p>}
+      <div className={styles.historyRows}>{children}</div>
+      <footer className={styles.footer}>{footer}</footer>
+    </div>
+  </section>;
+}
+
+function TransactionsSkeleton({ current }: { current?: TransactionQuery }) {
+  const { limit, ...filters } = current ?? { limit: pageSize };
+  return <WalletScreen area="transactions" title="Transactions" loading action={<StatementLink current={filters} />}>
+    <TransactionHistory filters={filters} loading footer={<SkeletonText width={25} />}>
+      <p className="sr-only" role="status">Loading transactions…</p>
+      <TransactionTableSkeleton full count={limit} />
+    </TransactionHistory>
   </WalletScreen>;
 }

@@ -99,14 +99,14 @@ export default async function SalaryAccountPage({ searchParams }: {
                 <h2 id="account-details-heading">Account Details</h2>
                 {details?.status === "ok" && <AccountCopyControls details={details.value} />}
               </div>
-              <div className={styles.card}>
+              <div className={`${styles.card} ${styles.accountDetailsCard}`}>
                 {details?.status === "ok" ? (
                   <dl className={styles.bankDetails}>
                     <div><dt>Account Number</dt><dd className={styles.accountNumber}>{details.value.accountNumber}</dd></div>
                     <div><dt>Account Name</dt><dd>{details.value.accountName}</dd></div>
                     <div><dt>Bank Name</dt><dd>{details.value.bankName}</dd></div>
                   </dl>
-                ) : <div className="grid gap-3 text-sm">
+                ) : <div className={`${styles.accountDetailsMessage} grid gap-3 text-sm`}>
                   {view.status === "restricted" && (profile.value.verification.completed
                     ? <p>Salary account access is currently unavailable.</p>
                     : <p>Complete verification to set up your salary account. <Link href="/onboarding" className="text-link underline">Complete onboarding</Link></p>)}
@@ -119,7 +119,7 @@ export default async function SalaryAccountPage({ searchParams }: {
             </section>
             <section id="confirmed-deposits" aria-labelledby="confirmed-deposits-heading">
               <h2 id="confirmed-deposits-heading">Confirmed deposits</h2>
-              <DepositActivity deposits={view.deposits} />
+              <div className={styles.depositCollection}><DepositActivity deposits={view.deposits} /></div>
               {view.nextCursor && <Link className={styles.more} href={`/salary-account?after=${view.nextCursor}#confirmed-deposits`}>More deposits <span aria-hidden="true">→</span></Link>}
               {cursor && <Link className={styles.more} href="/salary-account#confirmed-deposits">Latest deposits</Link>}
             </section>
