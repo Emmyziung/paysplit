@@ -6,7 +6,7 @@
 
 ### Setup
 
-- **Vercel** serves the Next.js app from `apps/web`. The server calls Render using `PAY_SPLIT_API_URL` and `BFF_TOKEN`. [PaySplit sandbox](https://web-seven-pink-t02m901gir.vercel.app)
+- **Vercel** serves the Next.js app from `apps/web`. The server calls Render using `PAY_SPLIT_API_URL` and `BFF_TOKEN`. The owner-selected assessment domain is [splitpay.cv](https://splitpay.cv). Its configuration and verification are tracked in [section 1.6](#16-assessment-domain).
 - **Render** runs the Express API with a restricted `DATABASE_URL`, the same `BFF_TOKEN` as Vercel, and a separate `CRON_TOKEN`. [API health check](https://paysplit-sandbox-api.onrender.com/healthz) · [Render Blueprint](../../render.yaml)
 - **Supabase** hosts the `sandbox` schema that Prisma uses. The migration and runtime connections are separate. The runtime verifies PostgreSQL TLS using the bundled Supabase CA. [Schema](../../apps/api/prisma/schema.prisma) · [Database configuration](../../apps/api/src/database-config.ts)
 
@@ -62,7 +62,7 @@ Didit uses a combined registry label for both Nigerian outcomes. Before relying 
 
 ### Setup
 
-- **Supabase Site URL.** Set `https://web-seven-pink-t02m901gir.vercel.app` under **Authentication → URL Configuration**. [Supabase redirect settings](https://supabase.com/docs/guides/auth/redirect-urls)
+- **Supabase Site URL.** Set `https://splitpay.cv/` under **Authentication → URL Configuration** and allow the customer and admin callbacks documented in the [hosted account access configuration](MODULE_02_ACCOUNT_ACCESS.md#4-hosted-account-access-configuration). [Supabase redirect settings](https://supabase.com/docs/guides/auth/redirect-urls)
 - **Custom SMTP.** Use `smtp-relay.brevo.com` on port `465` with the Brevo SMTP login, SMTP key, and verified sender. [Brevo SMTP setup](https://help.brevo.com/hc/en-us/articles/7924908994450-Send-transactional-emails-using-Brevo-SMTP)
 - **Email templates.** Signup and recovery use email links. The six-digit flow is deferred.
 
@@ -85,3 +85,23 @@ Module 2 builds registration, sign-in, and recovery screens and server-managed s
 - **Release checks.** All 20 API tests, API type checking, and the production Next.js build passed. [API tests](../../apps/api/src/app.test.ts)
 
 The full verification timeline is preserved in Git at `5ba08aa`.
+
+## 1.6 Assessment domain
+
+On December 11, 2026, the owner selected `splitpay.cv` as the assessment domain after `.vercel.app` access timed out across several networks and succeeded through a VPN. The earlier hosted checkpoints used `https://web-seven-pink-t02m901gir.vercel.app`. The new canonical web origin is `https://splitpay.cv`.
+
+### Required configuration
+
+- Attach `splitpay.cv` to the existing Vercel web project and configure the DNS records shown by that project's domain settings. Confirm the domain has a valid HTTPS certificate.
+- Set `PAY_SPLIT_WEB_ORIGIN=https://splitpay.cv` in the Vercel production environment and the Render API environment. Apply the environment changes through their normal deployment controls. The web app uses this origin for secure cookies and same-origin checks. The API uses it to construct Auth and Didit return URLs. [Web origin](../../apps/web/lib/server/web-origin.ts) · [Auth configuration](../../apps/api/src/modules/auth/auth.config.ts) · [KYC configuration](../../apps/api/src/modules/onboarding/onboarding.config.ts)
+- Set the Supabase Site URL and exact customer and admin callback URLs using the [account access setup](MODULE_02_ACCOUNT_ACCESS.md#4-hosted-account-access-configuration). New Didit sessions should return to `https://splitpay.cv/onboarding/return`. [Onboarding setup](MODULE_03_ONBOARDING.md#3-hosted-setup) · [Admin setup](MODULE_08_ADMIN_DASHBOARD_AND_SANDBOX_PAYINS.md#assessment-setup)
+
+### Verification status
+
+The documentation now uses the owner-selected domain. DNS and TLS, Vercel domain assignment, hosted environment values, and provider callback configuration remain unverified for `splitpay.cv`.
+
+- [ ] Open the landing page, customer sign-in, and admin sign-in without a VPN on the networks that previously timed out.
+- [ ] Verify customer signup, confirmation, sign-in, recovery, and sign-out on `splitpay.cv` using a controlled sandbox identity.
+- [ ] Verify admin MFA sign-in and recovery through `https://splitpay.cv/admin/auth/callback`.
+- [ ] Start a new sandbox KYC session and verify the return to `https://splitpay.cv/onboarding/return` and server-verified outcome.
+- [ ] Confirm the authenticated customer and admin pages can reach the existing API and record the results for submission. [Module 10 checks](../delivery/FULL_STACK_EXECUTION_PLAN.md#module-10--deployed-verification-and-submission)

@@ -13,6 +13,7 @@ Define the API contract → build and test the backend → connect the screen
 
 - **Confirmed** — Supabase Auth, Supabase-hosted PostgreSQL with Prisma, and the PaySplit-owned API and OpenAPI contract.
 - **Selected for sandbox verification** — Render (API), Vercel (web), Supabase Cron (scheduled jobs), Didit (KYC), Paystack (payments), Brevo (email), and Sentry (error reporting). See the [Module 1 record](../implementation/MODULE_01_SANDBOX.md) for account setup and test results.
+- The owner-selected assessment domain is [splitpay.cv](https://splitpay.cv). Verification of hosted configuration and access is tracked in the [hosting record](../implementation/MODULE_01_SANDBOX.md#16-assessment-domain).
 
 ### Testing cadence
 
@@ -137,7 +138,7 @@ The centralized transaction table and detail view moved into the [Module 6 follo
 
 **Goal** — Deliver a working, verifiable full-stack sandbox demo.
 
-- [ ] Run the full automated suite and deployed smoke checks. Verify authentication, callbacks, scheduled recovery, restart behavior, and redacted error reporting.
+- [ ] Run the full automated suite and deployed smoke checks at `https://splitpay.cv`. Verify DNS and HTTPS, access without a VPN on the previously affected networks, customer and admin authentication and recovery callbacks, the Didit return, scheduled recovery, restart behavior, and redacted error reporting. [Domain verification](../implementation/MODULE_01_SANDBOX.md#16-assessment-domain)
 - [ ] Walk through real signup and KYC, an admin pay-in, a confirmed deposit, a Wallet allocation, and a Beneficiary payout. Verify both views against the same records.
 - [ ] Compare responsive screens with the approved Figma designs. Check keyboard and screen-reader flows, financial confirmations, and failure states.
 - [ ] Prepare the setup README, deployed URL, tool-choice writeup, and 3–5 minute demo. Record provider evidence and any approved scope gaps.

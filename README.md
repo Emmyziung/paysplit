@@ -2,6 +2,12 @@
 
 PaySplit is a full-stack salary-splitting assessment project. Account access runs through a Next.js web app and an Express API backed by Supabase Auth, PostgreSQL, and Prisma.
 
+## Assessment deployment
+
+The owner-selected assessment domain is [splitpay.cv](https://splitpay.cv). Customer access uses [Sign in](https://splitpay.cv/sign-in), and administrator access uses [Admin sign in](https://splitpay.cv/admin/sign-in).
+
+Hosted configuration and access on this domain still need verification. Follow the [hosting record](docs/implementation/MODULE_01_SANDBOX.md#16-assessment-domain) and [account access configuration](docs/implementation/MODULE_02_ACCOUNT_ACCESS.md#4-hosted-account-access-configuration) before submitting this URL.
+
 ## Start PaySplit locally
 
 Once you've completed [first-time setup](#first-time-setup), use these steps each time you want to run PaySplit.

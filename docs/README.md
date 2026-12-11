@@ -2,6 +2,8 @@
 
 [AGENTS.md](../AGENTS.md) is the entry point for project instructions. The [PRD](<../Copy of PaySplit PRD.docx>), [project scope](<../Copy of PaySplit_Project_Scope.docx>) and [full-stack role brief](<../Copy of PaySplit_Role_FullStack.docx>) contain the assessment requirements.
 
+The owner-selected assessment domain is [splitpay.cv](https://splitpay.cv). Domain configuration and hosted verification are tracked in the [hosting record](implementation/MODULE_01_SANDBOX.md#16-assessment-domain).
+
 | Folder | Responsibility | Documents |
 | --- | --- | --- |
 | `engineering/` | System boundaries, proposed technology choices, app design, coding conventions, accessibility and Figma integration | [Architecture](engineering/ARCHITECTURE.md), [Backend design plan](engineering/BACKEND_PLAN.md), [Frontend design plan](engineering/FRONTEND_PLAN.md), [Engineering standards](engineering/ENGINEERING_STANDARDS.md) |
