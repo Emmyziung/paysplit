@@ -110,11 +110,11 @@ Use each **Done when** gate to verify what works, what is rejected, and what rec
 
 **Goal** — Let an authorized operator initiate and trace a test salary run.
 
-- [ ] **Backend** — Add trusted admin provisioning, sign-in, recovery, MFA, and permission-scoped inspection of users, rules, and transactions.
-- [ ] **Backend** — Implement FR-32 through the provider. Link the admin request to the normal receipt and split flow. Record the actor and outcome.
-- [ ] **Frontend** — Connect the admin dashboard, detail views, pay-in review, run history, and admin settings.
+- [x] **Backend** — Add trusted admin provisioning, sign-in, recovery, MFA, and permission-scoped inspection of users, rules, and transactions.
+- [x] **Backend** — Implement FR-32 through the provider. Link the admin request to the normal receipt and split flow. Record the actor and outcome.
+- [x] **Frontend** — Connect the admin dashboard, detail views, pay-in review, run history, and admin settings.
 
-**Done when** — An authorized admin can initiate a provider-backed test pay-in and see the confirmed result. Customer sessions and admins without pay-in permission are denied. The dashboard distinguishes requested and confirmed deposits.
+**Done** — The hosted operator initiated a ₦1,000 Paystack Demo Bank payment. The dashboard distinguished the pending request from the confirmed receipt, then showed the automatic split for an unused salary cycle. Hosted customer and inspection-only sessions were denied pay-in access. [Module 8 verification](../implementation/MODULE_08_ADMIN_DASHBOARD_AND_SANDBOX_PAYINS.md#5-first-cycle-hosted-check)
 
 [Module 8 detailed plan and acceptance checks](MODULE_08_ADMIN_DASHBOARD_AND_SANDBOX_PAYINS.md)
 

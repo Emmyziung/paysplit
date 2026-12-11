@@ -14,6 +14,7 @@ import { createAuthService } from "../auth/auth.service.ts";
 import { createSessionRepository } from "../auth/session.repository.ts";
 import { createSessionService } from "../auth/session.service.ts";
 import { recipientEncryption } from "../destinations/recipient-encryption.ts";
+import { approvalLifetimeMs } from "../onboarding/onboarding.domain.ts";
 import { salaryDeposits } from "../salary/salary-deposits.service.ts";
 import { salaryPayerMatcher } from "../salary/salary-payer.ts";
 import { salaryEncryptionScope, salaryRepository } from "../salary/salary.repository.ts";
@@ -42,7 +43,7 @@ async function fixture(canPayIn = false) {
   const recoveryLink = randomBytes(25).toString("base64url");
   const tokens = { access_token: "fixture-access-token", refresh_token: "fixture-refresh-token" };
   let factorEnrolled = false;
-  let recoveryUsed = false;
+  let recoveryExpiresAt = 0;
   let currentPassword = original;
   let mails = 0;
   let now = Date.now();
@@ -58,10 +59,13 @@ async function fixture(canPayIn = false) {
       factorEnrolled = true;
       return { identity, tokens };
     },
-    async requestRecovery() { mails++; },
+    async requestRecovery() {
+      mails++;
+      recoveryExpiresAt = now + 60_000;
+    },
     async recovery(link) {
-      if (recoveryUsed || link !== recoveryLink) throw new AuthError("INVALID_LINK");
-      recoveryUsed = true;
+      if (link !== recoveryLink || now >= recoveryExpiresAt) throw new AuthError("INVALID_LINK");
+      recoveryExpiresAt = 0;
       return { identity, tokens };
     },
     async updatePassword(_, password) { currentPassword = password; },
@@ -145,7 +149,7 @@ async function fixture(canPayIn = false) {
   };
   return { api, call, admin, identity, recoveryLink, begin, mfa, signIn, customer, payment, webhook,
     cron: () => api.post("/internal/cron").set("Authorization", `Bearer ${cronToken}`).send({}), get mails() { return mails; },
-    advance(ms: number) { now += ms; } };
+    clock, advance(ms: number) { now += ms; } };
 }
 
 afterAll(async () => { await Promise.all([db.$disconnect(), owner.$disconnect()]); });
@@ -206,6 +210,21 @@ describe("Module 8 admin access", () => {
       expect.arrayContaining([{ action: "profile_updated" }, { action: "password_replaced" }]),
     );
   });
+
+  it("leaves the password and current session intact when the provider recovery link has expired", async () => {
+    const f = await fixture();
+    const credential = await f.signIn();
+    await f.call("post", adminPaths.requestRecovery).send({ email: f.identity.email }).expect(200);
+    f.advance(60_000);
+    const recovery = await f.call("post", adminPaths.completeRecovery).send({
+      tokenHash: f.recoveryLink, password: newPassword, confirmPassword: newPassword, code: goodCode,
+    }).expect(422);
+    expect(recovery.body.code).toBe("INVALID_LINK");
+    await f.call("get", adminPaths.session, credential).expect(200);
+    await f.call("post", adminPaths.signIn).send({ email: f.identity.email, password: newPassword }).expect(401);
+    expect(await f.signIn()).toHaveLength(43);
+    expect(await owner.adminAudit.count({ where: { adminId: f.admin.id, action: "password_replaced" } })).toBe(0);
+  });
 });
 
 describe("Module 8 admin pay-in and receipt", () => {
@@ -241,6 +260,25 @@ describe("Module 8 admin pay-in and receipt", () => {
     const results = await Promise.all([confirm(credential, second), confirm(secondCredential, third)]);
     expect(results.map(result => result.status).sort()).toEqual([200, 409]);
     expect(await db.adminPayIn.count({ where: { customerId: target.id } })).toBe(1);
+  });
+
+  it("rejects incorrect step-up MFA and an approval that expires during pay-in review", async () => {
+    const f = await fixture(true);
+    const target = await f.customer();
+    const credential = await f.signIn();
+    const input = { customerId: target.id, amountMinor: "100000" };
+    await db.verificationAttempt.updateMany({ where: { customerId: target.id },
+      data: { reviewedAt: new Date(f.clock().getTime() - approvalLifetimeMs + 1) } });
+    const review = await f.call("post", adminPaths.review, credential).send(input).expect(201);
+    const confirmation = { reviewId: review.body.id, password: original };
+    await f.call("post", adminPaths.confirm, credential).send({ ...confirmation, code: "999999" }).expect(401);
+
+    f.advance(1);
+    const detail = await f.call("get", adminPaths.customer.replace("{id}", target.id), credential).expect(200);
+    expect(detail.body).toMatchObject({ verification: "checking", payInEligibility: "verification_pending" });
+    await f.call("post", adminPaths.confirm, credential).send({ ...confirmation, code: goodCode }).expect(403);
+    await f.call("post", adminPaths.review, credential).send(input).expect(403);
+    expect(await db.adminPayIn.count({ where: { customerId: target.id } })).toBe(0);
   });
 
   it("automatically matches the verified receipt after the operator leaves and preserves the original match on replay", async () => {
