@@ -12,9 +12,11 @@ const statusLabels: Record<Transaction["status"], string> = {
 };
 export type ActivityCategory = "wallet" | "beneficiary";
 
-export function TransactionTabs({ category, href }: { category?: ActivityCategory; href: (category?: ActivityCategory) => string }) {
+export function TransactionTabs({ category, href, compact = false }: { category?: ActivityCategory; href: (category?: ActivityCategory) => string; compact?: boolean }) {
   const choices = [
-    { label: "All Transactions" }, { label: "Wallets", category: "wallet" }, { label: "Beneficiaries", category: "beneficiary" },
+    { label: compact ? "All" : "All Transactions" },
+    { label: compact ? "Wallet" : "Wallets", category: "wallet" },
+    { label: compact ? "Beneficiary" : "Beneficiaries", category: "beneficiary" },
   ] as const;
   return <nav className={styles.tabs} aria-label="Transaction categories">
     {choices.map((choice) => {

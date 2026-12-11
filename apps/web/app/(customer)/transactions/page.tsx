@@ -1,4 +1,4 @@
-import { transactionParams, transactionQuery, transactionStatus, transactionType, type TransactionQuery } from "@paysplit/contracts/transactions";
+import { transactionParams, transactionQuery, type TransactionQuery } from "@paysplit/contracts/transactions";
 import type { Metadata } from "next";
 import { NavigationLink as Link } from "../../../components/ui/navigation-link";
 import { notFound, redirect } from "next/navigation";
@@ -11,18 +11,16 @@ import { AccountUnavailable } from "../../../features/customer/customer-shell";
 import { formatNaira } from "../../../features/destinations/money";
 import { WalletScreen } from "../../../features/destinations/wallet-view";
 import { ReceiptActions, StatementForm } from "../../../features/transactions/report-downloads";
-import { TransactionFilters } from "../../../features/transactions/transaction-filters";
+import { TransactionSearch } from "../../../features/transactions/transaction-filters";
 import { TransactionStatus, TransactionTable, TransactionTabs, transactionLabels } from "../../../features/transactions/transaction-table";
 import styles from "../../../features/transactions/transactions.module.css";
 import { outcomeReasons } from "../../../features/split-execution/outcome-breakdown";
 import { requireCustomer } from "../../../lib/server/require-customer";
-import { destinationsApi } from "../../../lib/server/destinations-api";
 import { transactionsApi } from "../../../lib/server/transactions-api";
 
 export const metadata: Metadata = { title: "Transactions" };
 const timestamp = new Intl.DateTimeFormat("en-NG", { dateStyle: "medium", timeStyle: "short", timeZone: "Africa/Lagos" });
 const date = new Intl.DateTimeFormat("en-CA", { dateStyle: "short", timeZone: "Africa/Lagos" });
-const statusLabels = { confirmed: "Confirmed", pending: "Pending", failed: "Failed", retrying: "Retrying", reversed: "Reversed" };
 const filterKeys = ["category", "destinationId", "search", "type", "status", "from", "to"] as const;
 type PageOptions = Omit<TransactionQuery, "limit"> & { transaction?: string; statement?: string; source?: string };
 
@@ -49,73 +47,49 @@ async function TransactionsContent({ requested }: { requested: Record<string, st
   }));
   const parsed = transactionQuery.safeParse({ ...query, after: requested.after, before: requested.before, limit: 10 });
   const { limit, before, after, ...filters } = parsed.success ? parsed.data : transactionQuery.parse({ limit: 10 });
-  const { category } = filters;
+  const { category, search, ...scope } = filters;
   const current = { ...filters, before, after };
   const selected = transactionParams.safeParse({ transactionId: requested.transaction }).data?.transactionId;
   const showStatement = requested.statement === "1";
   const listQuery = new URLSearchParams({ limit: String(limit) });
   for (const [key, value] of Object.entries(current)) if (value) listQuery.set(key, value);
-  const [feed, detail, destinations] = await Promise.all([
+  const [feed, detail] = await Promise.all([
     transactionsApi.list(listQuery),
     selected && !showStatement ? transactionsApi.read(selected) : null,
-    destinationsApi.list(category, undefined, 50),
   ]);
-  if (feed.status === "signed-out" || detail?.status === "signed-out" || destinations.status === "signed-out") redirect("/sign-in");
+  if (feed.status === "signed-out" || detail?.status === "signed-out") redirect("/sign-in");
   if (feed.status === "not-found" && (after || before)) redirect(pageHref(filters));
   if (detail?.status === "not-found") notFound();
   const transaction = detail?.status === "ok" ? detail.value : null;
-  const choices = destinations.status === "ok" ? destinations.value.items : [];
   const hasFilters = Object.values(filters).some(Boolean);
 
   return <WalletScreen area="transactions" title="Transactions"
-    action={<Link className={styles.exportButton} href={pageHref({ ...current, statement: "1" })}>Export statement</Link>}>
-    <section className={styles.panel} aria-labelledby="transaction-history">
-      <header className={styles.heading}>
-        <h2 id="transaction-history">Transaction &amp; Splits History</h2>
-        <TransactionTabs category={category} href={(filter) => pageHref({ ...filters, category: filter, destinationId: undefined })} />
-      </header>
-      <TransactionFilters key={pageHref(filters)}>
-        {category && <input type="hidden" name="category" value={category} />}
-        <div className={styles.searchBar}>
-          <label><span>Search transactions</span>
-            <input name="search" type="search" defaultValue={filters.search} maxLength={100} placeholder="Description or reference" />
-          </label>
-          <button type="submit" className={styles.exportSecondary}>Search</button>
-          {hasFilters && <Link className={styles.outgoingLink} href="/transactions">Clear filters</Link>}
-        </div>
-        <details open={Boolean(filters.type || filters.status || filters.destinationId || filters.from || filters.to) || undefined}>
-          <summary>Filters</summary>
-          <div className={styles.reportFields}>
-            <label>Type <select name="type" defaultValue={filters.type ?? ""}>
-              <option value="">All types</option>
-              {transactionType.options.map((type) => <option key={type} value={type}>{transactionLabels[type]}</option>)}
-            </select></label>
-            <label>Status <select name="status" defaultValue={filters.status ?? ""}>
-              <option value="">All statuses</option>
-              {transactionStatus.options.map((status) => <option key={status} value={status}>{statusLabels[status]}</option>)}
-            </select></label>
-            <label>Destination <select name="destinationId" defaultValue={filters.destinationId ?? ""}>
-              <option value="">All destinations</option>
-              {filters.destinationId && !choices.some(({ id }) => id === filters.destinationId) &&
-                <option value={filters.destinationId}>Selected destination</option>}
-              {choices.map(({ id, name, kind }) => <option key={id} value={id}>{name} ({kind === "wallet" ? "Wallet" : "Beneficiary"})</option>)}
-            </select></label>
-            <label>Start date <input type="date" name="from" defaultValue={filters.from} min="2000-01-01" /></label>
-            <label>End date <input type="date" name="to" defaultValue={filters.to} min="2000-01-01" /></label>
+    action={<Link className={`primary-action ${styles.statementButton}`} href={pageHref({ ...current, statement: "1" })}>
+      <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M12 15V3m-4 4 4-4 4 4M6 10H5a2 2 0 0 0-2 2v6a3 3 0 0 0 3 3h12a3 3 0 0 0 3-3v-6a2 2 0 0 0-2-2h-1" />
+      </svg>
+      Export Statement CSV
+    </Link>}>
+    <section className={styles.historyFrame} aria-labelledby="transaction-history">
+      <div className={styles.panel}>
+        <header className={styles.heading}>
+          <h2 id="transaction-history">Transaction &amp; Splits History</h2>
+          <div className={styles.historyControls}>
+            <TransactionSearch key={pageHref({ category, ...scope })} search={search} scope={{ category, ...scope }} />
+            <TransactionTabs compact category={category} href={(filter) => pageHref({ category: filter, search })} />
           </div>
-          <button type="submit" className={styles.exportSecondary}>Apply filters</button>
-        </details>
-        {!parsed.success && <p role="alert">{parsed.error.issues[0]?.message ?? "Check your transaction filters."}</p>}
-      </TransactionFilters>
-      <TransactionTable full filtered={hasFilters} items={feed.status === "ok" ? feed.value.items : []} unavailable={feed.status !== "ok"}
-        detailHref={(transaction) => pageHref({ ...current, transaction })} />
-      {feed.status === "ok" && <footer className={styles.footer}>
-        <p>Showing {feed.value.items.length} of {feed.value.total} activity entries</p>
-        <nav className={styles.pagination} aria-label="Transaction pages">
-          {feed.value.previousCursor && <Link className={styles.outgoingLink} href={pageHref({ ...filters, before: feed.value.previousCursor })}>Previous</Link>}
-          {feed.value.nextCursor && <Link className={styles.outgoingLink} href={pageHref({ ...filters, after: feed.value.nextCursor })}>Next</Link>}
-        </nav>
-      </footer>}
+        </header>
+        {!parsed.success && <p className={styles.filterError} role="alert">{parsed.error.issues[0]?.message ?? "Check your transaction filters."}</p>}
+        <TransactionTable full filtered={hasFilters} items={feed.status === "ok" ? feed.value.items : []} unavailable={feed.status !== "ok"}
+          detailHref={(transaction) => pageHref({ ...current, transaction })} />
+        {feed.status === "ok" && <footer className={styles.footer}>
+          <p>Showing {feed.value.items.length} of {feed.value.total} activity entries</p>
+          <nav className={styles.pagination} aria-label="Transaction pages">
+            {feed.value.previousCursor && <Link className={styles.outgoingLink} href={pageHref({ ...filters, before: feed.value.previousCursor })}>Previous</Link>}
+            {feed.value.nextCursor && <Link className={styles.outgoingLink} href={pageHref({ ...filters, after: feed.value.nextCursor })}>Next</Link>}
+          </nav>
+        </footer>}
+      </div>
     </section>
     {showStatement && <CustomerDialog title="Export salary account statement" closeHref={fromDashboard ? "/dashboard" : pageHref(current)}>
       <StatementForm today={date.format(new Date())} />

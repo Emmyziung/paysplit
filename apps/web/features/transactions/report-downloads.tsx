@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent, type MouseEvent } from "react";
 import { BrandLoader } from "../../components/ui/brand-loader";
+import { Button, buttonVariants } from "../../components/ui/button";
 import styles from "./transactions.module.css";
 
 async function saveReport(url: string, options?: { share?: boolean; input?: { currentPassword: string } }) {
@@ -69,7 +70,7 @@ export function ReceiptActions({ transactionId }: { transactionId: string }) {
     void download(href);
   }
   return <div className={styles.exportActions} aria-busy={pending}>
-    <a className={styles.exportButton} href={href} onClick={onDownload} download>Download receipt PDF</a>
+    <a className={buttonVariants()} href={href} onClick={onDownload} download>Download receipt PDF</a>
     <button type="button" className={styles.exportSecondary} onClick={() => void download(href, { share: true })} disabled={pending}>Share receipt</button>
     {pending ? <BrandLoader label="Preparing receipt…" /> : message && <p role={failed ? "alert" : "status"}>{message}</p>}
   </div>;
@@ -92,7 +93,7 @@ export function StatementForm({ today }: { today: string }) {
       <label>File format <select name="format" defaultValue="csv"><option value="csv">CSV</option><option value="pdf">PDF</option></select></label>
     </div>
     <div className={styles.exportActions}>
-      <button type="submit" className={styles.exportButton} disabled={pending}>Download statement</button>
+      <Button type="submit" disabled={pending}>Download statement</Button>
       {pending ? <BrandLoader label="Preparing statement…" /> : message && <p role={failed ? "alert" : "status"}>{message}</p>}
     </div>
   </form>;
@@ -114,7 +115,7 @@ export function PersonalDataForm() {
       <label>Current password <input name="currentPassword" type="password" required maxLength={72} autoComplete="current-password" /></label>
     </div>
     <div className={styles.exportActions}>
-      <button type="submit" className={styles.exportButton} disabled={pending}>Download my data</button>
+      <Button type="submit" disabled={pending}>Download my data</Button>
       {pending ? <BrandLoader label="Preparing your data…" /> : message && <p role={failed ? "alert" : "status"}>{message}</p>}
     </div>
   </form>;

@@ -15,7 +15,6 @@ import { changeAdminPassword, confirmAdminPayIn, resetAdminPassword, reviewAdmin
   signInAdmin, updateAdminProfile, verifyAdmin } from "./actions";
 import { type AdminFormState, initialAdminFormState } from "./form-state";
 
-const primary = "bg-[#086eb0] text-white hover:bg-[#075e97]";
 
 export function Notice({ state }: { state: AdminFormState }) {
   if (!state.message) return null;
@@ -37,7 +36,7 @@ function MfaField({ state }: { state: AdminFormState }) {
 }
 
 function Submit({ pending, children }: { pending: boolean; children: ReactNode }) {
-  return <Button disabled={pending} type="submit" className={primary}>{pending && <BrandLoader label="Please wait…" inline />}{children}</Button>;
+  return <Button disabled={pending} type="submit">{pending && <BrandLoader label="Please wait…" inline />}{children}</Button>;
 }
 
 export function AdminSignInForm() {
@@ -129,7 +128,7 @@ function PayInConfirmation({ review, edit }: { review: z.infer<typeof adminPayIn
         <dt className="font-medium">Account number</dt><dd><CopyValue value={handoff.account.accountNumber} label="Copy account number" /></dd>
         <dt className="font-medium">Amount</dt><dd><CopyValue value={decimalFromMinor(handoff.amountMinor)} label="Copy amount" /></dd>
       </dl>
-      <a href={demoBankUrl} target="_blank" rel="noopener noreferrer" className={`${buttonVariants()} ${primary}`}>Open Paystack Demo Bank</a>
+      <a href={demoBankUrl} target="_blank" rel="noopener noreferrer" className={buttonVariants()}>Open Paystack Demo Bank</a>
     </>}
     <Link className={buttonVariants({ variant: "outline" })} href={`/admin/pay-ins/${handoff.runId}`}>View pay-in run</Link>
   </div>;

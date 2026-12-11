@@ -82,7 +82,7 @@ export function ProfileMenu({ name, shortName, initials }: { name: string; short
           popover.current?.hidePopover();
           setConfirming(true);
         }}>Log out</button>
-        <Link className={styles.profilePrimary} href="/salary-account" onClick={() => popover.current?.hidePopover()}>View Profile</Link>
+        <Link className={`primary-action ${styles.profilePrimary}`} href="/salary-account" onClick={() => popover.current?.hidePopover()}>View Profile</Link>
       </div>
     </section>
     {confirming && <CustomerDialog title="Sign out of PaySplit?" onDismiss={dismissConfirmation}>

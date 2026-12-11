@@ -9,7 +9,7 @@ export function RetryButton({ retry }: { retry?: () => void }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   return (
-    <Button type="button" className="min-h-11 bg-link text-white hover:bg-[#064e7d]" disabled={pending}
+    <Button type="button" disabled={pending}
       onClick={() => startTransition(() => retry ? retry() : router.refresh())}>
       {pending && <BrandLoader label="Retrying…" inline />}Try again
     </Button>

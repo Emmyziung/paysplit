@@ -55,8 +55,7 @@
 .profileActions, .signOutActions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .profileActions { border-top: 1px solid #e2e8ee; }
 .profilePrimary, .profileSecondary { display: inline-grid; place-items: center; min-height: 44px; padding: 8px; border: 1px solid #b9c7d3; border-radius: 10px; font-size: 14px; }
-.profilePrimary { border-color: #075e97; color: white; background: #075e97; }
-.profilePrimary:hover { background: #064c79; }
+.profilePrimary { border-color: var(--color-primary); }
 .profileSecondary:hover { background: #f1f7fb; }
 .signOutActions { margin-top: 16px; }
 .signOutActions button { width: 100%; min-height: 44px; }

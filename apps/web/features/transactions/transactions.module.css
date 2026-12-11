@@ -1,10 +1,15 @@
+.historyFrame { padding: 15px; border: 1px solid #e4e4e4; border-radius: 32px; background: #fff; }
 .panel { padding: 8px; border: 1px solid #e4e4e4; border-radius: 24px; background: #f7f7f7; }
 .heading, .footer { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 12px; padding: 7px 14px 11px; }
 .heading h2 { font-size: 18px; font-weight: 400; }
+.historyFrame .heading { padding: 0 15px 10px; }
+.historyControls { display: flex; min-width: 0; align-items: center; gap: 12px; }
 .footer { min-height: 44px; padding-block: 8px 1px; color: #545b62; font-size: 13px; }
 .tabs { display: flex; flex-wrap: wrap; gap: 2px; padding: 3px; border: 1px solid #e1e3e5; border-radius: 12px; background: #f0f1f2; }
 .tabs a { display: inline-flex; align-items: center; min-height: 32px; padding: 0 8px; border-radius: 8px; font-size: 13px; }
 .tabs a[aria-current="page"] { background: #fff; color: #171918; font-weight: 500; }
+.historyControls .tabs { flex: none; }
+.historyControls .tabs a { font-size: 14px; }
 .tableCard { min-width: 0; overflow-x: auto; border: 1px solid #e4e4e4; border-radius: 19px; background: #fff; }
 .table { width: 100%; border-collapse: collapse; font-size: 13px; }
 .table :is(td, th) { padding: 10px 12px; text-align: left; border-bottom: 1px solid #ececec; }
@@ -32,24 +37,38 @@
 .details { display: grid; gap: 10px; margin-top: 16px; }
 .details div { display: flex; justify-content: space-between; gap: 12px; font-size: 14px; color: #505b63; }
 .details dd { color: #171918; text-align: end; overflow-wrap: anywhere; min-width: 0; }
-.filters { display: grid; gap: 10px; margin: 0 6px 12px; }
-.searchBar, .exportActions { display: flex; align-items: end; flex-wrap: wrap; gap: 10px; }
-.searchBar label { flex: 1 1 15rem; max-width: 28rem; }
-.filters summary { width: fit-content; min-height: 36px; padding: 6px 0; cursor: pointer; color: #075e97; }
-.filters details > button { margin-top: 10px; }
-.filters label, .reportFields label { display: grid; min-width: 0; gap: 5px; font-size: 13px; }
-.filters :is(input, select), .reportFields :is(input, select) {
+.search { width: 146px; min-width: 0; }
+.searchField {
+  display: flex; align-items: center; min-height: 40px;
+  border: 1px solid #e1e3e5; border-radius: 12px; color: #62676a;
+}
+.searchField:focus-within { border-color: var(--color-ring); }
+.searchField button { display: grid; flex: 0 0 29px; min-height: 34px; place-items: center; border-radius: 9px; }
+.searchField button:first-of-type { margin-inline-start: 4px; }
+.searchField button:last-child { margin-inline-end: 2px; }
+.searchField button:focus-visible { outline: 2px solid var(--color-ring); outline-offset: -2px; }
+.searchField button:disabled { opacity: .6; cursor: progress; }
+.searchField input[type="search"] {
+  flex: 1; min-width: 0; width: 100%; min-height: 38px; padding-inline: 7px;
+  border-radius: 10px; background: transparent; color: #171918; font-size: 14px;
+}
+.searchField input:focus { box-shadow: none; }
+.searchField input::placeholder { color: #62676a; opacity: 1; }
+.searchField input::-webkit-search-cancel-button { display: none; }
+.filterError { margin: 0 14px 10px; color: var(--color-destructive); font-size: 14px; }
+.exportActions { display: flex; align-items: end; flex-wrap: wrap; gap: 10px; }
+.reportFields label { display: grid; min-width: 0; gap: 5px; font-size: 13px; }
+.reportFields :is(input, select) {
   min-width: 0; width: 100%; min-height: 42px; padding: 7px 10px;
   border: 1px solid #c3cdd5; border-radius: 8px; background: white; color: #171918; font: inherit;
 }
-.exportButton, .exportSecondary {
-  display: inline-flex; align-items: center; justify-content: center; min-height: 42px; border: 1px solid #075e97;
-  border-radius: 9px; padding: 7px 13px; font-size: 14px; font-weight: 500; color: #075e97; background: white;
+.statementButton, .exportSecondary {
+  display: inline-flex; align-items: center; justify-content: center; min-height: 42px;
+  border-radius: 9px; padding: 7px 13px; font-size: 14px;
 }
-.exportButton { color: white; background: #075e97; }
-.exportButton:hover { background: #064c79; }
+.statementButton { gap: 8px; min-width: 205px; min-height: 60px; padding-inline: 16px; border-radius: 12px; font-weight: 400; }
+.exportSecondary { border: 1px solid var(--color-primary); color: var(--color-link); background: white; font-weight: 500; }
 .exportSecondary:hover { background: #edf6fc; }
-.filters button:disabled { opacity: .6; cursor: progress; }
 .exportActions { margin-top: 16px; }
 .exportActions p { flex: 1 0 100%; font-size: 14px; }
 .reportForm { display: grid; gap: 16px; font-size: 14px; }
@@ -57,6 +76,9 @@
 .reportFields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 145px), 1fr)); gap: 10px; }
 
 @media (max-width: 700px) {
+  .historyFrame { padding: 7px; border-radius: 26px; }
+  .historyFrame .heading { padding-inline: 5px; }
+  .statementButton { min-width: 0; min-height: 44px; }
   .full .table { display: block; }
   .full .table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .full .table tbody { display: block; }
@@ -69,4 +91,9 @@
   .full .statusCell { grid-area: 2 / 2; text-align: end; }
   .full .reference { grid-area: 3 / 1; font-size: 12px; }
   .full .date { grid-area: 3 / 2; text-align: end; font-size: 12px; }
+}
+
+@media (max-width: 440px) {
+  .historyControls { width: 100%; flex-wrap: wrap; gap: 8px; }
+  .search { flex: 1 1 110px; }
 }
