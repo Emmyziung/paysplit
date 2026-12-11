@@ -4,6 +4,7 @@ import "@fontsource/poppins/latin-500.css";
 import Image from "next/image";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { NavigationLink } from "../../components/ui/navigation-link";
 import styles from "./landing-page.module.css";
 
 const landingAssets = "/landing";
@@ -45,7 +46,7 @@ function LaptopArtwork() {
   );
 }
 
-export function LandingPage({ interactive = true }: { interactive?: boolean }) {
+export function LandingPage({ interactive = true, signedIn = false }: { interactive?: boolean; signedIn?: boolean }) {
   const TopBar = interactive ? "header" : "div";
   const Hero = interactive ? "main" : "div";
   const Heading = interactive ? "h1" : "p";
@@ -57,12 +58,20 @@ export function LandingPage({ interactive = true }: { interactive?: boolean }) {
           <span>Paysplit</span>
         </div>
         <nav aria-label="Account access" className={styles.accountLinks}>
-          <AccountLink href="/sign-in" className={`${styles.accountLink} ${styles.login}`} interactive={interactive}>
-            Login <Image src={`${landingAssets}/login-arrow.svg`} width={16} height={16} alt="" />
-          </AccountLink>
-          <AccountLink href="/sign-up" className={`${styles.accountLink} ${styles.getStarted} primary-action`} interactive={interactive}>
-            Get Started
-          </AccountLink>
+          {interactive && signedIn ? (
+            <NavigationLink href="/dashboard" className={`${styles.accountLink} ${styles.dashboard} primary-action`}>
+              Continue to Dashboard
+            </NavigationLink>
+          ) : (
+            <>
+              <AccountLink href="/sign-in" className={`${styles.accountLink} ${styles.login}`} interactive={interactive}>
+                Login <Image src={`${landingAssets}/login-arrow.svg`} width={16} height={16} alt="" />
+              </AccountLink>
+              <AccountLink href="/sign-up" className={`${styles.accountLink} ${styles.getStarted} primary-action`} interactive={interactive}>
+                Get Started
+              </AccountLink>
+            </>
+          )}
         </nav>
       </TopBar>
       <Hero className={styles.hero}>

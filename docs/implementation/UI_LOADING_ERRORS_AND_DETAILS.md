@@ -28,6 +28,8 @@ Dashboard shows a loading preview when opened through an in-app link. A direct D
 
 The navigation badge, Dashboard preview, and full-page spinner fade in and out over 150 milliseconds. The full-page spinner stays in the root layout so it can finish fading when a streamed route fallback disappears. The fallback still carries the route-specific status announcement. Reduced-motion preferences skip the fades. [Transition styles](../../apps/web/components/ui/navigation-progress.module.css)
 
+The public landing page checks the customer session in its Server Component. The landing header renders one **Continue to Dashboard** action for a signed-in customer and the existing **Login** and **Get Started** actions for a visitor. The Dashboard link uses the same pending indicator as the customer navigation. [Landing page](../../apps/web/app/page.tsx) · [Landing header](../../apps/web/features/landing/landing-page.tsx)
+
 ## 3. Local verification
 
 - The production web build, lint, and OpenAPI contract checks passed.

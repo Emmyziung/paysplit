@@ -185,6 +185,29 @@ test("closes an unassigned account from Profile & Settings", async ({ page, requ
   await expect(page).toHaveURL(/\/sign-in$/);
 });
 
+test("the landing header shows the dashboard link only for a valid customer session", async ({ page, request, baseURL }) => {
+  await page.setViewportSize({ width: 320, height: 760 });
+  await page.goto("/");
+  const header = page.getByRole("navigation", { name: "Account access" });
+  await expect(header.getByRole("link")).toHaveText(["Login", "Get Started"]);
+
+  const email = `salary-${randomUUID()}@example.test`;
+  const account = await request.post(`http://127.0.0.1:4911/fixture/verified-customer/${encodeURIComponent(email)}?session=yes`);
+  expect(account.ok()).toBe(true);
+  const { credential } = await account.json() as { credential: string };
+  await page.context().addCookies([{ name: "paysplit-session", value: credential, url: baseURL, httpOnly: true, sameSite: "Lax" }]);
+  const landing = await page.reload();
+  expect(landing?.headers()["cache-control"]).toContain("no-store");
+  await expect(header.getByRole("link")).toHaveText(["Continue to Dashboard"]);
+  const dashboard = header.getByRole("link", { name: "Continue to Dashboard" });
+  await expect(dashboard).toHaveCSS("background-color", "rgb(51, 167, 245)");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  await dashboard.click();
+  await expect(page).toHaveURL(/\/dashboard$/, { timeout: 15000 });
+  await page.goBack();
+  await expect(header.getByRole("link")).toHaveText(["Continue to Dashboard"]);
+});
+
 test("auth screens reflow at 320px and retain keyboard access", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 760 });
   await page.goto("/");

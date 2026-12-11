@@ -54,11 +54,13 @@
   line-height: normal;
 }
 
-.getStarted {
-  width: 133px;
+.getStarted, .dashboard {
   font-size: 13.846px;
   line-height: 1.3;
 }
+
+.getStarted { width: 133px; }
+.dashboard { margin-inline-start: auto; }
 
 .hero {
   position: relative;
