@@ -10,7 +10,7 @@ export function AccountModal({ layout, labelledBy, children }: {
   children: ReactNode;
 }) {
   return (
-    <main className={styles.stage} data-account-layout={layout}>
+    <main className={styles.stage} data-account-layout={layout} data-auth-screen={layout === "welcome" ? undefined : ""}>
       <div className={styles.backdrop} aria-hidden="true"><LandingPage interactive={false} /></div>
       <section className={styles.card} aria-labelledby={labelledBy}>
         {children}

@@ -3,7 +3,7 @@
 import { emailAccepted, emailInput, signInInput } from "@paysplit/contracts";
 import { adminMfaChallenge, adminMfaInput, adminPasswordInput, adminPaths, adminPayInConfirmation, adminPayInHandoff,
   adminPayInInput, adminPayInReview, adminProfile, adminProfileInput, adminRecoveryInput, issuedAdminSession } from "@paysplit/contracts/admin";
-import { redirect } from "next/navigation";
+import { redirect, RedirectType } from "next/navigation";
 import { adminApi, adminCookie, clearAdminCookie, saveAdminCookie } from "../../lib/server/admin-api";
 import { isSameOrigin } from "../../lib/server/web-origin";
 import { readAuthForm } from "../auth/form-validation";
@@ -37,7 +37,7 @@ export async function verifyAdmin(_state: AdminFormState, form: FormData): Promi
   if (!result.ok) return failure(result);
   await clearAdminCookie("mfa");
   await saveAdminCookie("session", result.value.credential, result.value.expiresAt);
-  redirect("/admin");
+  redirect("/admin", RedirectType.replace);
 }
 
 export async function sendAdminRecovery(_state: AdminFormState, form: FormData): Promise<AdminFormState> {

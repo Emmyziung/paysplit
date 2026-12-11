@@ -2,6 +2,7 @@ import Image from "next/image";
 import { NavigationLink as Link } from "../../components/ui/navigation-link";
 import type { ReactNode } from "react";
 import type { ExecutionResult } from "@paysplit/contracts/split-execution";
+import { redirectAuthenticatedAdmin } from "../../lib/server/guest-auth";
 import { formatNaira } from "../destinations/money";
 
 export const panel = "min-w-0 rounded-xl border border-slate-200 bg-white p-5";
@@ -28,8 +29,9 @@ export function AdminBrand() {
   </span>;
 }
 
-export function AdminAuthCard({ title, children }: { title: string; children: ReactNode }) {
-  return <div className="grid min-h-dvh grid-rows-[auto_1fr_auto] bg-[#f9fafb] sm:p-5">
+export async function AdminAuthCard({ title, children }: { title: string; children: ReactNode }) {
+  await redirectAuthenticatedAdmin();
+  return <div data-auth-screen="" className="grid min-h-dvh grid-rows-[auto_1fr_auto] bg-[#f9fafb] sm:p-5">
     <header className="flex items-center border-b border-slate-200 bg-white px-5 py-4 sm:px-8"><AdminBrand /></header>
     <main className="grid place-items-center bg-white px-4 py-10">
       <section className="grid w-full max-w-[33.75rem] gap-6 px-2 sm:px-6">

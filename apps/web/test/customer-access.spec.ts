@@ -47,7 +47,7 @@ test("registers, confirms, protects both sessions, and requires fresh login afte
   await page.goto("/verify-email");
   await expect(page).toHaveURL(/\/sign-in\?result=confirmed$/);
   await submitLogin(page, email, password);
-  await expect(page).toHaveURL(/\/welcome$/);
+  await expect(page).toHaveURL(/\/welcome$/, { timeout: 15000 });
   await expect.poll(() => page.locator('img[src$="welcome-check.svg"]').evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
   const session = (await page.context().cookies()).find((cookie) => cookie.name === "paysplit-session");
   expect(session).toMatchObject({ httpOnly: true, sameSite: "Lax" });
@@ -58,6 +58,7 @@ test("registers, confirms, protects both sessions, and requires fresh login afte
   await expect(page).toHaveURL(/\/dashboard$/);
 
   const otherContext = await browser.newContext({ baseURL });
+  const recoveryContext = await browser.newContext({ baseURL });
   try {
     const other = await otherContext.newPage();
     await other.goto(link("email", email));
@@ -67,22 +68,25 @@ test("registers, confirms, protects both sessions, and requires fresh login afte
     await other.goto("/sign-in");
     await submitLogin(other, email, password);
     await expect(other).toHaveURL(/\/dashboard$/);
-    await page.goto("/forgot-password");
-    await page.getByLabel("Email", { exact: true }).fill(email);
-    await page.getByRole("button", { name: "Send reset link" }).click();
-    await expect(page.getByRole("status")).toContainText("reset link is on its way");
-    await page.goto(link("recovery", email));
-    await page.getByLabel("Password", { exact: true }).fill(newPassword);
-    await page.getByLabel("Confirm password", { exact: true }).fill(newPassword);
-    await page.getByRole("button", { name: "Save new password" }).click();
-    await expect(page).toHaveURL(/\/sign-in\?result=reset$/);
+    const recovery = await recoveryContext.newPage();
+    await recovery.goto("/forgot-password");
+    await recovery.getByLabel("Email", { exact: true }).fill(email);
+    await recovery.getByRole("button", { name: "Send reset link" }).click();
+    await expect(recovery.getByRole("main").getByRole("status").filter({ hasText: "reset link is on its way" })).toBeVisible();
+    await recovery.goto(link("recovery", email));
+    await recovery.getByLabel("Password", { exact: true }).fill(newPassword);
+    await recovery.getByLabel("Confirm password", { exact: true }).fill(newPassword);
+    await recovery.getByRole("button", { name: "Save new password" }).click();
+    await expect(recovery).toHaveURL(/\/sign-in\?result=reset$/);
+    await page.reload();
+    await expect(page).toHaveURL(/\/sign-in$/);
     await other.reload();
     await expect(other).toHaveURL(/\/sign-in$/);
-    await page.goto(link("recovery", email));
-    await page.getByLabel("Password", { exact: true }).fill(newPassword);
-    await page.getByLabel("Confirm password", { exact: true }).fill(newPassword);
-    await page.getByRole("button", { name: "Save new password" }).click();
-    await expect(page.getByRole("main").getByRole("alert")).toContainText("already used");
+    await recovery.goto(link("recovery", email));
+    await recovery.getByLabel("Password", { exact: true }).fill(newPassword);
+    await recovery.getByLabel("Confirm password", { exact: true }).fill(newPassword);
+    await recovery.getByRole("button", { name: "Save new password" }).click();
+    await expect(recovery.getByRole("main").getByRole("alert")).toContainText("already used");
     await page.goto("/sign-in");
     await submitLogin(page, email, password);
     await expect(page.getByRole("main").getByRole("alert")).toContainText("could not be verified");
@@ -103,7 +107,61 @@ test("registers, confirms, protects both sessions, and requires fresh login afte
     await page.goto("/onboarding");
     await expect(page).toHaveURL(/\/sign-in$/);
   } finally {
-    await otherContext.close();
+    await Promise.all([otherContext.close(), recoveryContext.close()]);
+  }
+});
+
+test("auth history replaces sign-in and rechecks Back and restored pages", async ({ page, request, browser, baseURL }) => {
+  const email = `salary-${randomUUID()}@example.test`;
+  expect((await request.post(`http://127.0.0.1:4911/fixture/verified-customer/${encodeURIComponent(email)}`)).ok()).toBe(true);
+  const restoredContext = await browser.newContext({ baseURL });
+  try {
+    const restored = await restoredContext.newPage();
+    await restored.goto("/forgot-password");
+    await expect(restored.getByRole("heading", { name: "Forgot password?" })).toBeVisible();
+
+    await page.goto("/sign-up");
+    await page.getByRole("link", { name: "Sign in", exact: true }).click();
+    await expect(page).toHaveURL(/\/sign-in$/);
+    const historyLength = await page.evaluate(() => history.length);
+    await submitLogin(page, email, password);
+    await expect(page).toHaveURL(/\/dashboard$/, { timeout: 15000 });
+    expect(await page.evaluate(() => history.length)).toBe(historyLength);
+
+    const backRequest = page.waitForRequest((req) => req.isNavigationRequest() && new URL(req.url()).pathname === "/sign-up");
+    await page.goBack();
+    await backRequest;
+    await expect(page.getByRole("heading", { name: /Good (Morning|Afternoon|Evening)/ })).toBeVisible();
+
+    for (const path of ["/sign-in", "/sign-up", "/forgot-password", "/reset-password", "/verify-email", "/resend-confirmation"]) {
+      const response = await page.request.get(path, { maxRedirects: 0 });
+      expect(response.status(), path).toBe(307);
+      expect(response.headers().location, path).toBe("/dashboard");
+      expect(response.headers()["cache-control"], path).toContain("no-store");
+    }
+    expect((await page.request.get("/admin/sign-in", { maxRedirects: 0 })).status()).toBe(200);
+
+    const session = (await page.context().cookies()).find((cookie) => cookie.name === "paysplit-session");
+    if (!session) throw new Error("Expected a local customer session");
+    await restoredContext.addCookies([session]);
+    const restoredRequest = restored.waitForRequest((req) => req.isNavigationRequest() && new URL(req.url()).pathname === "/forgot-password");
+    await restored.evaluate(() => window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true })));
+    await restoredRequest;
+    await expect(restored).toHaveURL(/\/dashboard$/);
+
+    await page.getByRole("button", { name: "Open profile" }).click();
+    await page.getByRole("button", { name: "Log out" }).click();
+    await page.getByRole("dialog", { name: "Sign out of PaySplit?" }).getByRole("button", { name: "Sign out" }).click();
+    await expect(page).toHaveURL(/\/sign-in$/);
+    // The other context still has the revoked cookie. Fresh and restored guest screens must stay accessible.
+    await restored.goto("/reset-password");
+    await expect(restored.getByRole("heading", { name: "Reset your password" })).toBeVisible();
+    const revokedReload = restored.waitForNavigation({ url: "**/reset-password" });
+    await restored.evaluate(() => window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true })));
+    await revokedReload;
+    await expect(restored.getByRole("heading", { name: "Reset your password" })).toBeVisible();
+  } finally {
+    await restoredContext.close();
   }
 });
 

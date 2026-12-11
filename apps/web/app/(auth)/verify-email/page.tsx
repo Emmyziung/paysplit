@@ -4,23 +4,20 @@ import { redirect } from "next/navigation";
 import { confirmAction, resendAction } from "../../../features/auth/actions";
 import { AuthCard } from "../../../features/auth/auth-card";
 import { AuthForm } from "../../../features/auth/auth-form";
-import { accountApi } from "../../../lib/server/auth-api";
 import { confirmationFingerprint, readEmailVerification, readProof } from "../../../lib/server/auth-cookies";
+import { redirectAuthenticatedCustomer } from "../../../lib/server/guest-auth";
 
 export const metadata: Metadata = { title: "Verify email" };
 export const maxDuration = 90;
 
 export default async function VerifyEmailPage({ searchParams }: { searchParams: Promise<{ result?: string }> }) {
+  await redirectAuthenticatedCustomer();
   const [proof, verification, query] = await Promise.all([readProof("email"), readEmailVerification(), searchParams]);
   const invalid = !proof && query.result === "invalid";
   const pending = verification && "pendingEmail" in verification;
   const confirmed = verification && "confirmedProof" in verification &&
     (proof ? confirmationFingerprint(proof) === verification.confirmedProof : !invalid);
-  if (confirmed || (!proof && !pending)) {
-    const session = await accountApi.readSession();
-    if (session.status === "signed-in") redirect("/dashboard");
-    if (confirmed) redirect("/sign-in?result=confirmed");
-  }
+  if (confirmed) redirect("/sign-in?result=confirmed");
   const details = invalid ? "This link is invalid, expired, or already used. Request a fresh link to continue." : proof ?
     "Confirm your email to finish setting up account access." : "Open the confirmation link in your inbox.";
   return (

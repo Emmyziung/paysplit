@@ -1,7 +1,7 @@
 "use server";
 
 import { changePasswordInput, emailInput, registerInput, resetPasswordInput, signInInput } from "@paysplit/contracts";
-import { redirect } from "next/navigation";
+import { redirect, RedirectType } from "next/navigation";
 import { accountApi, type Problem } from "../../lib/server/auth-api";
 import { clearProof, clearSessionCookie, confirmationFingerprint, readEmailVerification, readProof, setEmailVerification, setSessionCookie } from "../../lib/server/auth-cookies";
 import { isSameOrigin } from "../../lib/server/web-origin";
@@ -79,7 +79,7 @@ export async function signInAction(_state: AuthFormState, form: FormData): Promi
   const result = await accountApi.signIn(input.value);
   if (!result.ok) return failed(result.problem);
   await setSessionCookie(result.value.credential, result.value.expiresAt);
-  redirect(form.get("intent") === "welcome" ? "/welcome" : "/dashboard");
+  redirect(form.get("intent") === "welcome" ? "/welcome" : "/dashboard", RedirectType.replace);
 }
 
 export async function requestRecoveryAction(_state: AuthFormState, form: FormData): Promise<AuthFormState> {

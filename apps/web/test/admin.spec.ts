@@ -11,11 +11,17 @@ async function signIn(page: Page, canPayIn: boolean) {
   await page.goto("/admin");
   await expect(page).toHaveURL(/\/admin\/sign-in$/);
   await page.getByLabel("Email address").fill(email);
-  await page.getByLabel("Password", { exact: true }).fill("BrowserAdmin1!");
+  const password = page.getByLabel("Password", { exact: true });
+  await page.getByRole("button", { name: "Show password" }).click();
+  await expect(password).toHaveAttribute("type", "text");
+  await page.getByRole("button", { name: "Hide password" }).click();
+  await password.fill("BrowserAdmin1!");
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await page.getByLabel("Authenticator code").fill("123456");
+  const historyLength = await page.evaluate(() => history.length);
   await page.getByRole("button", { name: "Verify and sign in" }).click();
   await expect(page.getByRole("heading", { name: "Admin overview" })).toBeVisible();
+  expect(await page.evaluate(() => history.length)).toBe(historyLength);
   const cookie = (await page.context().cookies()).find(item => item.name === "paysplit-admin-session");
   expect(cookie).toMatchObject({ httpOnly: true, sameSite: "Strict" });
   return email;
@@ -56,6 +62,12 @@ test("admin pay-in review, Demo Bank handoff, and verified split result", async 
 
 test("inspection-only admin sees information and can sign out without a pay-in form", async ({ page }) => {
   await signIn(page, false);
+  for (const path of ["/admin/sign-in", "/admin/forgot-password", "/admin/reset-password"]) {
+    const response = await page.request.get(path, { maxRedirects: 0 });
+    expect(response.status(), path).toBe(307);
+    expect(response.headers().location, path).toBe("/admin");
+  }
+  expect((await page.request.get("/sign-in", { maxRedirects: 0 })).status()).toBe(200);
   const customer = await page.request.post(`${fixture}/fixture/admin-pay-in-customer`);
   const { id } = await customer.json();
   await page.goto(`/admin/users/${id}`);

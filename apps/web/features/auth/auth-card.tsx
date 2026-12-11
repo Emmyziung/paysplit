@@ -1,15 +1,17 @@
 import Image from "next/image";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { redirectAuthenticatedCustomer } from "../../lib/server/guest-auth";
 import { AccountModal, type AccountModalLayout } from "./account-modal";
 
-export function AuthCard({ title, details, invalid = false, layout = "recovery", children }: {
+export async function AuthCard({ title, details, invalid = false, layout = "recovery", children }: {
   title: string;
   details: string;
   invalid?: boolean;
   layout?: AccountModalLayout;
   children: ReactNode;
 }) {
+  await redirectAuthenticatedCustomer();
   return (
     <AccountModal layout={layout} labelledBy="auth-title">
       <Link href="/" aria-label="Back to PaySplit home" className="absolute top-4 right-4 grid size-11 place-items-center rounded-lg hover:bg-muted">
