@@ -36,7 +36,7 @@ export function TransactionSearch({ search = "", scope }: { search?: string; sco
 
   return <search className={styles.search}>
     <form className={styles.searchField} action="/transactions" onSubmit={submit}
-      aria-busy={pending} data-navigation-pending={pending ? "" : undefined}>
+      aria-busy={pending}>
       {Object.entries(scope).map(([name, filter]) => filter && <input key={name} type="hidden" name={name} value={filter} />)}
       <button type="submit" aria-label="Search" disabled={pending}>
         <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round">
