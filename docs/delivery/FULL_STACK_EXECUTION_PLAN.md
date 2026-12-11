@@ -138,9 +138,9 @@ The centralized transaction table and detail view moved into the [Module 6 follo
 
 **Goal** — Deliver a working, verifiable full-stack sandbox demo.
 
-- [ ] Run the full automated suite and deployed smoke checks at `https://www.splitpay.cv`. Verify DNS and HTTPS, access without a VPN on the previously affected networks, customer and admin authentication and recovery callbacks, the Didit return, scheduled recovery, restart behavior, and redacted error reporting. [Domain verification](../implementation/MODULE_01_SANDBOX.md#16-assessment-domain)
+- [ ] Run the full automated suite and deployed smoke checks at `https://www.splitpay.cv`. The project owner confirmed access without a VPN on the previously affected networks. Verify DNS and HTTPS, customer and admin authentication and recovery callbacks, the Didit return, scheduled recovery, restart behavior, and redacted error reporting. [Domain verification](../implementation/MODULE_01_SANDBOX.md#16-assessment-domain)
 - [ ] Walk through real signup and KYC, an admin pay-in, a confirmed deposit, a Wallet allocation, and a Beneficiary payout. Verify both views against the same records.
-- [ ] Compare responsive screens with the approved Figma designs. Check keyboard and screen-reader flows, financial confirmations, and failure states.
+- [ ] Compare responsive screens with the approved Figma designs when the owner resumes design review. Check keyboard and screen-reader flows, financial confirmations, and failure states.
 - [ ] Prepare the setup README, deployed URL, tool-choice writeup, and 3–5 minute demo. Record provider evidence and any approved scope gaps.
 
 **Done when** — The deployed journey can be repeated with test accounts, financial records agree, and the submission states exactly what was verified.

@@ -1,68 +1,72 @@
 # PaySplit
 
-PaySplit is a full-stack salary-splitting assessment project. Account access runs through a Next.js web app and an Express API backed by Supabase Auth, PostgreSQL, and Prisma.
+PaySplit is a salary-splitting sandbox. A verified customer can receive a simulated salary, allocate it to internal Wallets and external Beneficiaries, and review the resulting transactions, receipts, statements, and notifications. Authorized administrators can initiate and trace sandbox pay-ins.
 
-## Assessment deployment
+**Live assessment** · [Customer app](https://www.splitpay.cv) · [Admin sign-in](https://www.splitpay.cv/admin/sign-in)
 
-The owner-selected assessment domain is [splitpay.cv](https://www.splitpay.cv). Customer access uses [Sign in](https://www.splitpay.cv/sign-in), and administrator access uses [Admin sign in](https://www.splitpay.cv/admin/sign-in).
+The web app runs on Vercel and the API runs on Render. Both use free hosting for the assessment. [Tool choices](TOOL_CHOICES.md) · [OpenAPI contract](packages/contracts/openapi.json)
 
-Hosted configuration and access on this domain still need verification. Follow the [hosting record](docs/implementation/MODULE_01_SANDBOX.md#16-assessment-domain) and [account access configuration](docs/implementation/MODULE_02_ACCOUNT_ACCESS.md#4-hosted-account-access-configuration) before submitting this URL.
+## Approach
 
-## Start PaySplit locally
+- **Web and API.** The browser talks to Next.js. A server-only data access layer forwards authenticated requests to Express, where role, ownership, and eligibility are enforced. Customer and administrator sessions are separate.
+- **Money.** PostgreSQL stores amounts as integer minor units. Confirmed events produce immutable ledger entries. Idempotency and atomic writes protect against duplicate callbacks and split claims. Payouts use holds until the provider confirms the outcome. Transaction history shows the provider payment time, while statements reconcile by ledger posting time.
+- **Integrations.** Supabase Auth handles email verification and recovery. Didit handles identity verification and liveness in a hosted flow. Paystack Test Mode handles simulated funds. Brevo delivers transactional email. The scheduled worker reconciles pending provider events and delivers queued notices.
 
-Once you've completed [first-time setup](#first-time-setup), use these steps each time you want to run PaySplit.
+## Local setup
 
-1. Make sure your local PostgreSQL server is running. On the existing PaySplit Mac setup, check it with `/Library/PostgreSQL/17/bin/pg_isready -h 127.0.0.1 -p 55432`. If it reports no response, see [Restart the local database](#restart-the-local-database).
-2. From the repository root in two terminals, use Node.js 24. With nvm, run `nvm use 24` if needed. If Node 24 fails to launch on your Mac, use the [local Node 22 fallback](#local-node-22-fallback) in each terminal.
-3. Start the API in the first terminal.
+Install Node.js 24, pnpm 10.34.5, and PostgreSQL 17. Start PostgreSQL before running migrations.
 
-   ```sh
-   node scripts/with-env.mjs .env.paysplit-dev pnpm api
+1. In a PostgreSQL administrator session, create the local login roles and databases. Set local passwords with the interactive prompts.
+
+   ```sql
+   CREATE ROLE paysplit_local_migrator LOGIN;
+   CREATE ROLE paysplit_sandbox_runtime LOGIN;
+   \password paysplit_local_migrator
+   \password paysplit_sandbox_runtime
+   CREATE DATABASE paysplit_dev OWNER paysplit_local_migrator;
+   GRANT CONNECT ON DATABASE paysplit_dev TO paysplit_sandbox_runtime;
    ```
 
-4. Start the web app in the second terminal.
+2. Copy the [environment template](.env.example) to `.env.paysplit-dev`. Fill in the local database connections using your port and URL-encoded passwords. Set `BFF_TOKEN` to a random value of at least 32 characters. The API and web app use the same env file for local development.
 
-   ```sh
-   node scripts/with-env.mjs .env.paysplit-dev pnpm web
+   ```dotenv
+   PAY_SPLIT_DATABASE_TARGET=development
+   MIGRATION_DATABASE_URL=postgresql://paysplit_local_migrator:<password>@127.0.0.1:5432/paysplit_dev
+   DATABASE_URL=postgresql://paysplit_sandbox_runtime:<password>@127.0.0.1:5432/paysplit_dev
+   PAY_SPLIT_API_URL=http://127.0.0.1:4000
+   PAY_SPLIT_WEB_ORIGIN=http://localhost:3000
    ```
 
-5. Open [PaySplit](http://localhost:3000). You can check the API at [its health endpoint](http://127.0.0.1:4000/healthz). Press Ctrl+C in each terminal when you're done.
-
-### First-time setup
-
-1. Install and activate Node.js 24 LTS. With nvm, run `nvm install 24` and `nvm use 24`. Run `corepack enable` so the workspace scripts can call the pnpm version pinned in [package.json](package.json). If Node 24 fails to launch, follow the [local Node 22 fallback](#local-node-22-fallback).
-2. Set up PostgreSQL 17 and the local development and shadow databases. Use [.env.example](.env.example) to create the ignored `.env.paysplit-dev` if it doesn't already exist. Follow the [local database setup](docs/implementation/MODULE_02_ACCOUNT_ACCESS.md#local-database-setup) for roles and connection settings.
-3. From the repository root, install dependencies, generate the Prisma client through the API build, and apply the local migrations.
+3. Install dependencies, generate the Prisma client, and apply the migrations.
 
    ```sh
    pnpm install --frozen-lockfile
    pnpm --filter @paysplit/api build
-   node scripts/with-env.mjs .env.paysplit-dev pnpm db:dev
+   node scripts/with-env.mjs .env.paysplit-dev pnpm --filter @paysplit/api db:deploy
    ```
 
-4. To try signup, sign-in, or password reset, add your sandbox Auth project's `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` to `.env.paysplit-dev`. Allow `http://localhost:3000/auth/callback` in Supabase and use the documented [email templates](docs/implementation/MODULE_02_ACCOUNT_ACCESS.md#hosted-account-access-configuration).
+4. For local signup and sign-in, add `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` from a sandbox Auth project. Allow `http://localhost:3000/auth/callback` in its redirect settings. Set the confirmation link to `{{ .RedirectTo }}?token_hash={{ .TokenHash }}&type=email` and the recovery link to `{{ .RedirectTo }}?token_hash={{ .TokenHash }}&type=recovery`. Use sandbox credentials from your own Didit, Paystack, and Brevo accounts for the corresponding integrations.
 
-Repeat the install when dependencies change. Rerun the migration and API build when new database migrations are pulled.
+## Run
 
-### Local Node 22 fallback
-
-If Node 24 aborts on this Mac with a `dyld` error, run `nvm use 22.23.2` in each PaySplit terminal. Run `corepack enable` once with that version active, then use the regular startup commands above. PaySplit's local build has passed on Node 22.23.2. The project targets Node 24, so pnpm may show an engine warning with the fallback. [Verification record](docs/implementation/MODULE_02_ACCOUNT_ACCESS.md#checkpoints)
-
-### Restart the local database
-
-For the existing PaySplit Mac cluster, run this only when PostgreSQL is stopped.
+Start each command from the repo root in a separate terminal. Open [the local web app](http://localhost:3000) or check [API health](http://127.0.0.1:4000/healthz).
 
 ```sh
-/Library/PostgreSQL/17/bin/pg_ctl \
-  -D ~/.local/state/paysplit-postgresql/data \
-  -l ~/.local/state/paysplit-postgresql/server.log \
-  -o "-h 127.0.0.1 -p 55432 -k $HOME/.local/state/paysplit-postgresql/socket" start
+node scripts/with-env.mjs .env.paysplit-dev pnpm api
+node scripts/with-env.mjs .env.paysplit-dev pnpm web
 ```
 
-## Run the sandbox checks locally
+## Tests
 
-Run `pnpm test` for the workspace tests. For database integration and browser tests, follow the [local test setup](docs/implementation/MODULE_02_ACCOUNT_ACCESS.md#local-database-setup).
+Run `pnpm lint`, `pnpm test`, and `pnpm contracts:check` from the repo root. For integration and browser tests, create a separate `paysplit_test` database owned by the local migrator. Set `PAY_SPLIT_DATABASE_TARGET=test` and both database URLs to that database in `.env.paysplit-test`, using the same separate migrator and runtime roles. Install Playwright Chromium before running the browser tests.
 
-See the [Module 1 implementation record](docs/implementation/MODULE_01_SANDBOX.md) for setup decisions, check commands, and real sandbox results. The [documentation index](docs/README.md) links the architecture and assessment plan. The assessment source documents and Silica reference are local materials.
+```sh
+node scripts/with-env.mjs .env.paysplit-test pnpm db:test
+pnpm --filter @paysplit/web build
+pnpm --filter @paysplit/web exec playwright install chromium
+node scripts/with-env.mjs .env.paysplit-test pnpm test:browser
+```
 
-See the [salary intake corrections](docs/delivery/MODULE_05_SALARY_ACCOUNT_AND_LEDGER.md#2-salary-identification-and-cycle-corrections) and the [execution plan](docs/delivery/FULL_STACK_EXECUTION_PLAN.md#module-6--automatic-splits-and-run-now) for the upcoming split and notification work.
+## Assessment scope
+
+The deployment uses simulated funds. Automatic salary splits, Wallet allocations, Beneficiary payouts, and the admin pay-in flow were exercised in the sandbox. General withdrawals and Wallet-to-salary-account returns remain outside the implemented sandbox flows.
