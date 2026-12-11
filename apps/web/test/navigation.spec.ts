@@ -16,6 +16,16 @@ async function holdNavigation(page: Page, matches: (url: URL) => boolean) {
 }
 
 test("shows pending navigation, ignores a second link to the same page, and locks filters while loading", async ({ page, request, baseURL }) => {
+  await page.addInitScript(() => {
+    document.addEventListener("transitionend", (event) => {
+      const layer = event.target;
+      if (event.propertyName !== "opacity" || !(layer instanceof HTMLElement)) return;
+      const label = layer.querySelector(':scope > [role="status"]')?.textContent;
+      if (label === "Loading next page…") document.documentElement.dataset.linkOpacity = getComputedStyle(layer).opacity;
+      if (label === "Loading Dashboard…") document.documentElement.dataset.dashboardOpacity = getComputedStyle(layer).opacity;
+    });
+  });
+  const documentState = page.locator("html");
   const email = `salary-${randomUUID()}@example.test`;
   const account = await request.post(`http://127.0.0.1:4911/fixture/verified-customer/${encodeURIComponent(email)}?session=yes`);
   expect(account.ok()).toBe(true);
@@ -31,6 +41,7 @@ test("shows pending navigation, ignores a second link to the same page, and lock
     await transactions.click();
     await initial.started;
     await expect(progress).toBeVisible();
+    await expect(documentState).toHaveAttribute("data-link-opacity", "1");
     await expect(transactions).toHaveCSS("cursor", "progress");
     await transactions.press("Enter");
     await ledger.click();
@@ -43,6 +54,7 @@ test("shows pending navigation, ignores a second link to the same page, and lock
   const table = page.getByRole("table", { name: "Transactions and splits history" });
   await expect(table).toBeVisible();
   await expect(progress).toBeHidden();
+  await expect(documentState).toHaveAttribute("data-link-opacity", "0");
 
   const filtering = await holdNavigation(page, (url) => url.pathname === "/transactions" && url.searchParams.get("search") === "Example");
   const search = page.getByRole("button", { name: "Search", exact: true });
@@ -67,8 +79,14 @@ test("shows pending navigation, ignores a second link to the same page, and lock
     await expect(page.getByRole("heading", { name: "Dashboard", exact: true })).toBeVisible();
     await expect(page.getByRole("status").filter({ hasText: "Loading Dashboard" })).toBeVisible();
     await expect(table).toBeHidden();
+    await expect(documentState).toHaveAttribute("data-dashboard-opacity", "1");
   } finally {
     dashboard.release();
   }
   await expect(page.getByRole("heading", { name: /Good (Morning|Afternoon|Evening)/ })).toBeVisible();
+  await expect(documentState).toHaveAttribute("data-dashboard-opacity", "0");
+
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(page.getByText("Loading next page…", { exact: true }).locator("../..")).toHaveCSS("transition-duration", "0s");
+  await expect(page.getByText("Loading Dashboard…", { exact: true }).locator("../..")).toHaveCSS("transition-duration", "0s");
 });

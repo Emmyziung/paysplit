@@ -26,6 +26,8 @@ Authenticated customer and admin links use a shared navigation indicator and ign
 
 Dashboard shows a loading preview when opened through an in-app link. A direct Dashboard request renders the chart in the initial HTML for touch interaction with JavaScript disabled. Transaction search and filter submissions disable the controls while the new results load. Both still work as GET submissions with JavaScript disabled. [Transaction filters](../../apps/web/features/transactions/transaction-filters.tsx)
 
+The navigation badge, Dashboard preview, and full-page spinner fade in and out over 150 milliseconds. The full-page spinner stays in the root layout so it can finish fading when a streamed route fallback disappears. The fallback still carries the route-specific status announcement. Reduced-motion preferences skip the fades. [Transition styles](../../apps/web/components/ui/navigation-progress.module.css)
+
 ## 3. Local verification
 
 - The production web build, lint, and OpenAPI contract checks passed.
@@ -39,6 +41,7 @@ Dashboard shows a loading preview when opened through an in-app link. A direct D
 - The navigation regression test holds the destination request open and verifies immediate feedback, ignored repeat activation by keyboard and through a second link to the same destination, and disabled transaction search while loading. It also verifies that the Dashboard preview replaces the previous main content during navigation. [Navigation browser test](../../apps/web/test/navigation.spec.ts)
 - The first Dashboard route fallback made the chart depend on JavaScript to reveal streamed HTML. The Dashboard preview keeps client navigation responsive, and the funded-customer test passed with the chart visible and usable in a JavaScript-disabled mobile browser.
 - The navigation follow-up passed the production build, lint, and OpenAPI contract checks. The full Chromium run passed 13 of 14 tests. The sign-in test exceeded its five-second Welcome redirect assertion and passed on an isolated rerun. Local verification used Node 22.23.2.
+- The fade follow-up passed lint, the production build, and the focused Chromium navigation test. With destination responses held open, the test observed both opacity transitions on the navigation badge and Dashboard preview. It also verified that reduced-motion preferences disable both transitions.
 
 Run the web build and browser checks from the repository root with the dedicated test database configured.
 

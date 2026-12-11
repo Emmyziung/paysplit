@@ -1,36 +1,58 @@
 .link:has(> [data-navigation-pending]) { cursor: progress; }
 
-.progress {
-  display: none;
+.progress, .route, .dashboard {
+  display: grid;
   position: fixed;
+  z-index: 60;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 150ms ease-out, visibility 0s linear 150ms;
+}
+
+.progress {
   inset-block-start: max(8px, env(safe-area-inset-top));
   inset-inline-start: 50%;
-  z-index: 60;
   translate: -50%;
   padding: 4px;
   border: 1px solid #c3dcee;
   border-radius: 50%;
   background: white;
   box-shadow: 0 2px 12px #075e9733;
-  pointer-events: none;
 }
 
-body:has([data-navigation-pending]) .progress { display: grid; }
+.route {
+  inset-block-start: 32.5dvh;
+  inset-inline-start: 50%;
+  translate: -50% -50%;
+}
 
 .dashboard {
-  display: none;
-  position: fixed;
   inset: 0;
   z-index: 40;
   place-content: center;
   text-align: center;
-  pointer-events: none;
 }
 
 .dashboard h1 { font-size: 1.5rem; font-weight: 600; }
 
-body:has([data-navigation-pending="dashboard"]) {
-  main:not(.dashboard) { visibility: hidden; }
-  .progress { display: none; }
-  .dashboard { display: grid; }
+.navigation:has([data-navigation-pending]):not(:has([data-route-loading], [data-navigation-pending="dashboard"])) .progress,
+.navigation:has([data-route-loading]) .route,
+.navigation:has([data-navigation-pending="dashboard"]) .dashboard {
+  opacity: 1;
+  visibility: visible;
+  transition-delay: 0s;
+}
+
+.navigation main:not(.dashboard) { transition: opacity 150ms ease-out, visibility 0s; }
+
+.navigation:has([data-navigation-pending="dashboard"]) main:not(.dashboard) {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition-delay: 0s, 150ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .progress, .route, .dashboard, .navigation main:not(.dashboard) { transition: none; }
 }

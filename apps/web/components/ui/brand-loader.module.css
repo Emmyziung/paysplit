@@ -18,9 +18,7 @@
 }
 
 .page {
-  display: grid;
   min-height: 65dvh;
-  place-items: center;
 }
 
 @keyframes logo-cycle {
