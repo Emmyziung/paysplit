@@ -1,4 +1,4 @@
-.progress, .route, .dashboard {
+.progress, .route {
   display: grid;
   position: fixed;
   z-index: 60;
@@ -25,32 +25,13 @@
   translate: -50% -50%;
 }
 
-.dashboard {
-  inset: 0;
-  z-index: 40;
-  place-content: center;
-  text-align: center;
-}
-
-.dashboard h1 { font-size: 1.5rem; font-weight: 600; }
-
 .navigation:has([data-navigation-pending]):not(:has([data-route-loading], [data-navigation-pending="dashboard"])) .progress,
-.navigation:has([data-route-loading]) .route,
-.navigation:has([data-navigation-pending="dashboard"]) .dashboard {
+.navigation:has([data-route-loading]) .route {
   opacity: 1;
   visibility: visible;
   transition-delay: 0s;
 }
 
-.navigation main:not(.dashboard) { transition: opacity 150ms ease-out, visibility 0s; }
-
-.navigation:has([data-navigation-pending="dashboard"]) main:not(.dashboard) {
-  opacity: 0;
-  visibility: hidden;
-  pointer-events: none;
-  transition-delay: 0s, 150ms;
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .progress, .route, .dashboard, .navigation main:not(.dashboard) { transition: none; }
+  .progress, .route { transition: none; }
 }

@@ -22,7 +22,7 @@ The same inbox data drives the header bell and the latest three notices on the d
 
 ## Interface follow-up
 
-See the implementation records for [transaction history controls and primary buttons](TRANSACTION_HISTORY_UI.md) and [loading, error states, and detail dialogs](UI_LOADING_ERRORS_AND_DETAILS.md).
+See the implementation records for [dashboard loading](DASHBOARD_LOADING.md), [transaction history controls and primary buttons](TRANSACTION_HISTORY_UI.md), and [loading, error states, and detail dialogs](UI_LOADING_ERRORS_AND_DETAILS.md).
 
 ## Sandbox evidence and scope
 

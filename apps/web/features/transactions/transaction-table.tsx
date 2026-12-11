@@ -1,4 +1,5 @@
 import { transactionLabels, type Transaction } from "@paysplit/contracts/transactions";
+import type { ReactNode } from "react";
 import { NavigationLink as Link } from "../../components/ui/navigation-link";
 import { RetryButton } from "../../components/ui/retry-button";
 import { ScreenState } from "../../components/ui/screen-state";
@@ -30,17 +31,18 @@ export function TransactionStatus({ status }: { status: Transaction["status"] })
   return <span className={styles.status} data-status={status}>{statusLabels[status]}</span>;
 }
 
-export function TransactionTable({ items, detailHref, full = false, unavailable = false, filtered = false }: {
-  items: readonly Transaction[]; detailHref: (id: string) => string; full?: boolean; unavailable?: boolean; filtered?: boolean;
+export function TransactionTable({ items, detailHref, full = false, unavailable = false, filtered = false, pendingRows }: {
+  items: readonly Transaction[]; detailHref: (id: string) => string; full?: boolean; unavailable?: boolean;
+  filtered?: boolean; pendingRows?: ReactNode;
 }) {
   if (unavailable) return <ScreenState description="We couldn’t load these transactions."><RetryButton /></ScreenState>;
   return <div className={`${styles.tableCard} ${full ? styles.full : ""}`}>
-    <table className={styles.table} aria-label={full ? "Transactions and splits history" : "Recent activity"}>
+    <table className={styles.table} aria-label={full ? "Transactions and splits history" : "Recent activity"} aria-busy={pendingRows ? true : undefined}>
       <thead><tr>
         <th scope="col">{full ? "Destination" : "Destination / Rule"}</th><th scope="col">Category</th>
         {full && <th scope="col">Reference</th>}<th scope="col">Date</th><th scope="col">Status</th><th scope="col">Amount</th>
       </tr></thead>
-      <tbody>{items.map((item) => {
+      <tbody>{pendingRows ?? items.map((item) => {
         const title = item.direction === "incoming" ? transactionLabels[item.type] : item.destination;
         return <tr key={item.id}>
           <th scope="row">
@@ -57,7 +59,7 @@ export function TransactionTable({ items, detailHref, full = false, unavailable 
         </tr>;
       })}</tbody>
     </table>
-    {items.length === 0 && <p className={styles.empty}>
+    {!pendingRows && items.length === 0 && <p className={styles.empty}>
       {filtered ? "No transactions match these filters." : "No transactions yet"}
     </p>}
   </div>;

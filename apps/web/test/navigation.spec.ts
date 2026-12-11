@@ -22,7 +22,6 @@ test("shows pending navigation, ignores a second link to the same page, and lock
       if (event.propertyName !== "opacity" || !(layer instanceof HTMLElement)) return;
       const label = layer.querySelector(':scope > [role="status"]')?.textContent;
       if (label === "Loading next page…") document.documentElement.dataset.linkOpacity = getComputedStyle(layer).opacity;
-      if (label === "Loading Dashboard…") document.documentElement.dataset.dashboardOpacity = getComputedStyle(layer).opacity;
     });
   });
   const documentState = page.locator("html");
@@ -76,17 +75,14 @@ test("shows pending navigation, ignores a second link to the same page, and lock
   try {
     await page.getByRole("navigation", { name: "Account navigation" }).getByRole("link", { name: "Dashboard", exact: true }).click();
     await dashboard.started;
-    await expect(page.getByRole("heading", { name: "Dashboard", exact: true })).toBeVisible();
-    await expect(page.getByRole("status").filter({ hasText: "Loading Dashboard" })).toBeVisible();
-    await expect(table).toBeHidden();
-    await expect(documentState).toHaveAttribute("data-dashboard-opacity", "1");
+    await expect(progress).toBeHidden();
+    await expect(page.getByRole("status").filter({ hasText: "Loading Dashboard" })).toHaveCount(0);
   } finally {
     dashboard.release();
   }
   await expect(page.getByRole("heading", { name: /Good (Morning|Afternoon|Evening)/ })).toBeVisible();
-  await expect(documentState).toHaveAttribute("data-dashboard-opacity", "0");
+  await expect(page.getByRole("heading", { name: "Salary Account Balance" })).toBeVisible();
 
   await page.emulateMedia({ reducedMotion: "reduce" });
   await expect(page.getByText("Loading next page…", { exact: true }).locator("../..")).toHaveCSS("transition-duration", "0s");
-  await expect(page.getByText("Loading Dashboard…", { exact: true }).locator("../..")).toHaveCSS("transition-duration", "0s");
 });

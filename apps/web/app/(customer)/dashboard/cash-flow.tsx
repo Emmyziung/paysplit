@@ -4,6 +4,7 @@ import type { CSSProperties } from "react";
 import type { z } from "zod";
 import { formatNaira } from "../../../features/destinations/money";
 import styles from "./dashboard.module.css";
+import { SkeletonText } from "./skeleton-text";
 
 type Month = z.infer<typeof executionDashboard>["months"][number];
 const tickCount = 4;
@@ -28,8 +29,8 @@ function tickMoney(minor: bigint) {
   return formatNaira(String(minor));
 }
 
-export function CashFlow({ months, previousHref, nextHref }: {
-  months?: readonly Month[]; previousHref?: string; nextHref?: string;
+export function CashFlow({ months, previousHref, nextHref, loading = false }: {
+  months?: readonly Month[]; previousHref?: string; nextHref?: string; loading?: boolean;
 }) {
   const rows = months ?? [];
   const totalAndMaximum = rows.reduce(({ total, maximum }, row) => {
@@ -47,27 +48,31 @@ export function CashFlow({ months, previousHref, nextHref }: {
   const last = rows.at(-1);
   const period = first && last ? `${monthShort.format(monthDate(first.month))}${first.month === last.month ? "" : ` – ${monthShort.format(monthDate(last.month))}`}` : null;
 
-  return <section className={styles.flow} aria-labelledby="cash-flow-heading" id="cash-flow">
+  return <section className={styles.flow} aria-labelledby="cash-flow-heading" id="cash-flow" aria-busy={loading || undefined}>
     <h2 id="cash-flow-heading">Salary Allocation &amp; Split Cash Flow</h2>
     <div className={styles.flowHeading}>
-      <div><p>{months ? formatNaira(String(totalAndMaximum.total)) : "—"}</p><span className="text-xs text-muted-foreground">Allocated this period</span></div>
+      <div><p>{loading ? <SkeletonText width={8} /> : months ? formatNaira(String(totalAndMaximum.total)) : "—"}</p>
+        <span className="text-xs text-muted-foreground">Allocated this period</span></div>
       <div className={styles.chartControls}>
         <div className={styles.legend}><span>Wallets</span><span>Beneficiaries</span></div>
-        {period && <nav className={styles.period} aria-label="Cash flow periods">
+        {loading ? <div className={styles.period}><SkeletonText width={13} /></div> : period && <nav className={styles.period} aria-label="Cash flow periods">
           {previousHref && <Link href={previousHref} aria-label="Previous allocation period">‹</Link>}
           <span>{period}</span>
           {nextHref && <Link href={nextHref} aria-label="Next allocation period">›</Link>}
         </nav>}
       </div>
     </div>
-    {rows.length === 0 ? <p className={styles.chartEmpty}>{months ? "No allocations yet" : "Cash flow is temporarily unavailable"}</p> :
+    {!loading && rows.length === 0 ? <p className={styles.chartEmpty}>{months ? "No allocations yet" : "Cash flow is temporarily unavailable"}</p> :
       <div className={styles.graph}>
         <ul className={styles.axis} aria-label="Allocation scale in naira">
-          {ticks.map((tick) => <li key={String(tick)}>{tickMoney(tick)}</li>)}
+          {ticks.map((tick) => <li key={String(tick)}>{loading ? <SkeletonText width={5} /> : tickMoney(tick)}</li>)}
         </ul>
         <div className={styles.chartScroll} data-cash-flow-plot>
-          <div className={styles.chartGrid} style={{ "--month-count": rows.length, "--mobile-columns": Math.max(4, rows.length) } as CSSProperties}>
+          <div className={styles.chartGrid} style={{ "--month-count": loading ? 9 : rows.length, "--mobile-columns": Math.max(4, rows.length) } as CSSProperties}>
             <div className={styles.gridLines} data-cash-flow-grid aria-hidden="true">{ticks.map((tick) => <span key={String(tick)} />)}</div>
+            {loading && <div className={styles.chartLoadingMonths} aria-hidden="true">
+              {[0, 1, 2, 3].map((slot) => <SkeletonText key={slot} width={5} />)}
+            </div>}
             {rows.map((row) => {
               const label = monthLong.format(monthDate(row.month));
               const tipId = `cash-flow-${row.month}`;
