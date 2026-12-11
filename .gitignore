@@ -9,7 +9,11 @@ node_modules/
 /silica/
 /Copy of PaySplit*.docx
 /apps/api/src/generated/
-/docs/implementation/
-/docs/design/.references/
+/AGENTS.md
+/apps/web/AGENTS.md
+/docs/*
+!/docs/implementation/
+/docs/implementation/*
+!/docs/implementation/README.md
 /apps/web/playwright-report/
 /apps/web/test-results/

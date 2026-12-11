@@ -4,7 +4,7 @@ PaySplit is a salary-splitting sandbox. A verified customer can receive a simula
 
 **Live assessment** · [Customer app](https://www.splitpay.cv) · [Admin sign-in](https://www.splitpay.cv/admin/sign-in)
 
-The web app runs on Vercel and the API runs on Render. Both use free hosting for the assessment. [Tool choices](TOOL_CHOICES.md) · [OpenAPI contract](packages/contracts/openapi.json)
+The web app runs on Vercel and the API runs on Render. Both use free hosting for the assessment. [Tool choices](TOOL_CHOICES.md) · [Codebase guide](docs/implementation/README.md) · [OpenAPI contract](packages/contracts/openapi.json)
 
 ## Approach
 
@@ -69,4 +69,4 @@ node scripts/with-env.mjs .env.paysplit-test pnpm test:browser
 
 ## Assessment scope
 
-The deployment uses simulated funds. Automatic salary splits, Wallet allocations, Beneficiary payouts, and the admin pay-in flow were exercised in the sandbox. General withdrawals and Wallet-to-salary-account returns remain outside the implemented sandbox flows.
+The deployment uses simulated funds. Automatic salary splits, Wallet allocations, Beneficiary payouts, and the admin pay-in flow were exercised in the sandbox.

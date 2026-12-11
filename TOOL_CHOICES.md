@@ -34,4 +34,4 @@
 | GitHub Actions | CI runs the build and checks with a fresh PostgreSQL service, so reviewers can reproduce the verification against a known revision. |
 | Pino and Sentry | Structured logs and redacted error reporting help trace sandbox failures while limiting the data sent to monitoring. |
 
-The assessment deploys the customer web app, restricted admin flows, and standalone API. General withdrawals and Wallet returns remain scope gaps in the sandbox build. [Setup and run instructions](README.md)
+See the README for setup and run instructions. [PaySplit README](README.md)
