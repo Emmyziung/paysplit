@@ -51,7 +51,10 @@
   background: linear-gradient(#e8f6ff, #fff);
 }
 
-.walletCollection { min-block-size: calc(14rem + 54px); }
+.walletCollection {
+  min-inline-size: 0;
+  min-block-size: calc(14rem + 54px);
+}
 .beneficiaryPanel { display: flex; flex: 1; flex-direction: column; }
 .beneficiaryCollection { --list-minimum: 10rem; }
 .beneficiaryCollection .walletCard { min-block-size: 10rem; }

@@ -31,6 +31,48 @@ async function registerCustomer(page: Page) {
   await expect(page).toHaveURL(/\/(dashboard|welcome)$/);
 }
 
+test("keeps a multi-Wallet carousel inside the page on desktop and mobile", async ({ page, request, baseURL }) => {
+  const email = `salary-${randomUUID()}@example.test`;
+  const account = await request.post(`http://127.0.0.1:4911/fixture/verified-customer/${encodeURIComponent(email)}?session=yes`);
+  expect(account.ok()).toBe(true);
+  const { credential } = await account.json() as { credential: string };
+  await page.context().addCookies([{ name: "paysplit-session", value: credential, url: baseURL, httpOnly: true, sameSite: "Lax" }]);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+
+  const names = ["Emergency fund", "Holiday", "Rent", "School fees", "Bills", "Car fund"];
+  for (const name of names) {
+    await page.goto("/wallets/new");
+    const form = page.getByRole("dialog", { name: "Create Wallet" });
+    await form.getByLabel("Wallet name").fill(name);
+    await form.getByLabel("Category").selectOption("Savings");
+    await form.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(page.getByRole("dialog", { name, exact: true })).toBeVisible();
+  }
+
+  await page.goto("/wallets");
+  const carousel = page.getByRole("list", { name: "Wallets" });
+  await expect(carousel.getByRole("listitem")).toHaveCount(names.length);
+  await page.getByRole("button", { name: "Next Wallets" }).click();
+  await expect.poll(() => carousel.evaluate((list) => list.scrollLeft)).toBeGreaterThan(0);
+  await page.getByRole("button", { name: "Previous Wallets" }).click();
+  await expect.poll(() => carousel.evaluate((list) => list.scrollLeft)).toBe(0);
+
+  for (const width of [1440, 390, 320]) {
+    await page.setViewportSize({ width, height: 900 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    await expect(carousel).toHaveCSS("overflow-x", "auto");
+    expect(await carousel.evaluate((list) => list.scrollWidth > list.clientWidth)).toBe(true);
+    if (width < 640) {
+      await carousel.evaluate((list) => {
+        list.scrollTo({ left: 0, behavior: "instant" });
+        list.scrollBy({ left: list.clientWidth, behavior: "instant" });
+      });
+      await expect.poll(() => carousel.evaluate((list) => list.scrollLeft)).toBeGreaterThan(0);
+    }
+  }
+});
+
 test("an email-verified customer can save, edit and remove a Wallet at mobile width", async ({ page }) => {
   test.setTimeout(150_000);
   await page.setViewportSize({ width: 320, height: 800 });
