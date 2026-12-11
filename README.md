@@ -2,7 +2,7 @@
 
 PaySplit is a salary-splitting sandbox. A verified customer can receive a simulated salary, allocate it to internal Wallets and external Beneficiaries, and review the resulting transactions, receipts, statements, and notifications. Authorized administrators can initiate and trace sandbox pay-ins.
 
-**Live assessment** · [Customer app](https://www.splitpay.cv) · [Admin sign-in](https://www.splitpay.cv/admin/sign-in)
+**Live assessment** · [Customer app](https://www.splitpay.cv) · [Admin sign-in](https://www.splitpay.cv/admin/sign-in) · [Demo video folder](https://drive.google.com/drive/folders/1Bxm6hiqda0cMfGieBj8zhlAhmli2DUDM?usp=sharing)
 
 The web app runs on Vercel and the API runs on Render. Both use free hosting for the assessment. [Tool choices](TOOL_CHOICES.md) · [Codebase guide](docs/implementation/README.md) · [OpenAPI contract](packages/contracts/openapi.json)
 

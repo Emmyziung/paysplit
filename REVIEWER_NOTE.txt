@@ -1,0 +1,28 @@
+PaySplit submission note
+
+Live app https://www.splitpay.cv
+Demo video folder https://drive.google.com/drive/folders/1Bxm6hiqda0cMfGieBj8zhlAhmli2DUDM?usp=sharing
+Repository and setup guide https://github.com/Emmyziung/paysplit#readme
+Tool choices https://github.com/Emmyziung/paysplit/blob/main/TOOL_CHOICES.md
+
+PaySplit is a responsive web app that splits simulated salary deposits between savings wallets and external beneficiaries. The hosted walkthrough covers email verification, identity and liveness checks, a sandbox pay-in, an automatic wallet allocation, and a beneficiary payout.
+
+Architecture
+
+I chose Next.js for the customer and admin interfaces and a dedicated Express API for authorization, eligibility checks, webhook verification, and split execution. Centralizing those checks means customer requests, admin actions, and provider callbacks follow the same financial rules. Admins use a separate session protected by MFA.
+
+PostgreSQL stores amounts in integer minor units and derives balances from an immutable ledger. Database transactions and idempotency protect against duplicate postings and repeated pay-cycle execution. If a payout's outcome is uncertain, PaySplit checks with the provider before retrying.
+
+Supabase Auth handles sign-in and account recovery, Didit handles hosted KYC and liveness, Paystack Test Mode handles simulated payments, and Brevo delivers transactional email. The web app runs on Vercel and the API runs on Render.
+
+Local setup
+
+Use Node.js 24, pnpm 10.34.5, and PostgreSQL 17. After creating the local database roles and configuring .env.paysplit-dev as described in the README, run these commands from the repo root. Start the last two commands in separate terminals.
+
+pnpm install --frozen-lockfile
+pnpm --filter @paysplit/api build
+node scripts/with-env.mjs .env.paysplit-dev pnpm --filter @paysplit/api db:deploy
+node scripts/with-env.mjs .env.paysplit-dev pnpm api
+node scripts/with-env.mjs .env.paysplit-dev pnpm web
+
+The local web app opens at http://localhost:3000.
