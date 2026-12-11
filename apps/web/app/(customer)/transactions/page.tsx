@@ -6,6 +6,7 @@ import { Suspense, type ReactNode } from "react";
 import { RetryButton } from "../../../components/ui/retry-button";
 import { ScreenState } from "../../../components/ui/screen-state";
 import { SkeletonText } from "../../../components/ui/skeleton-text";
+import listStyles from "../../../components/ui/list-viewport.module.css";
 import { CustomerDialog } from "../../../features/customer/customer-dialog";
 import { AccountUnavailable } from "../../../features/customer/customer-shell";
 import { formatNaira } from "../../../features/destinations/money";
@@ -67,7 +68,7 @@ async function TransactionsContent({ requested }: { requested: Record<string, st
   const transaction = detail?.status === "ok" ? detail.value : null;
   const hasFilters = Object.values(filters).some(Boolean);
 
-  return <WalletScreen area="transactions" title="Transactions"
+  return <WalletScreen area="transactions" title="Transactions" fill
     action={<StatementLink current={current} />}>
     <TransactionHistory filters={filters} error={parsed.error?.issues[0]?.message} footer={feed.status === "ok" && <>
       <p>Showing {feed.value.items.length} of {feed.value.total} activity entries</p>
@@ -135,7 +136,7 @@ function TransactionHistory({ filters, children, footer, error, loading = false 
         </div>
       </header>
       {error && <p className={styles.filterError} role="alert">{error}</p>}
-      <div className={styles.historyRows}>{children}</div>
+      <div className={listStyles.viewport}>{children}</div>
       <footer className={styles.footer}>{footer}</footer>
     </div>
   </section>;
@@ -143,10 +144,10 @@ function TransactionHistory({ filters, children, footer, error, loading = false 
 
 function TransactionsSkeleton({ current }: { current?: TransactionQuery }) {
   const { limit, ...filters } = current ?? { limit: pageSize };
-  return <WalletScreen area="transactions" title="Transactions" loading action={<StatementLink current={filters} />}>
+  return <WalletScreen area="transactions" title="Transactions" fill loading action={<StatementLink current={filters} />}>
     <TransactionHistory filters={filters} loading footer={<SkeletonText width={25} />}>
       <p className="sr-only" role="status">Loading transactions…</p>
-      <TransactionTableSkeleton full count={limit} />
+      <div className={listStyles.placeholder}><TransactionTableSkeleton full count={limit} /></div>
     </TransactionHistory>
   </WalletScreen>;
 }

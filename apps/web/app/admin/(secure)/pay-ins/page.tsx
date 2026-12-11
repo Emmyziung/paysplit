@@ -16,8 +16,8 @@ export default async function AdminRuns({ searchParams }: { searchParams: Promis
       <h1 className="text-2xl font-semibold sm:text-3xl">Pay-in runs</h1>
       <Link className={textLink} href="/admin/users">Find a user</Link>
     </div>
-    <section className={`${panel} grid gap-4`}>
-      <Suspense fallback={<AdminTable title="Pay-in runs" columns={columns} rows={[]} reserve={pageSize} loading />}>
+    <section className={`${panel} flex flex-1 flex-col gap-4`}>
+      <Suspense fallback={<AdminTable title="Pay-in runs" columns={columns} rows={[]} reserve={pageSize} fill loading />}>
         <PayInResults after={after} />
       </Suspense>
     </section>
@@ -27,7 +27,7 @@ export default async function AdminRuns({ searchParams }: { searchParams: Promis
 async function PayInResults({ after }: { after?: string }) {
   const page = await adminData(adminQuery(adminPaths.runs, { after }), adminPayInRuns);
   return <>
-    <AdminTable title="Pay-in runs" columns={columns} reserve={pageSize}
+    <AdminTable title="Pay-in runs" columns={columns} fill
       rows={page.items.map(run => ({ key: run.id, cells: [
         <Link className={textLink} key={run.id} href={`/admin/pay-ins/${run.id}`}>{adminDate(run.initiatedAt)}</Link>,
         run.customerEmail, run.operatorEmail, formatNaira(run.amountMinor), runLabel[run.status],

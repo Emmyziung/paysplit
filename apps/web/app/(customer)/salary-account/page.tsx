@@ -4,6 +4,7 @@ import { NavigationLink as Link } from "../../../components/ui/navigation-link";
 import { redirect } from "next/navigation";
 import { Input } from "../../../components/ui/input";
 import { Label } from "../../../components/ui/label";
+import listStyles from "../../../components/ui/list-viewport.module.css";
 import { ChangePasswordForm } from "../../../features/auth/change-password-form";
 import { ClosureForm } from "../../../features/customer/closure-form";
 import { CustomerDialog } from "../../../features/customer/customer-dialog";
@@ -119,7 +120,7 @@ export default async function SalaryAccountPage({ searchParams }: {
             </section>
             <section id="confirmed-deposits" aria-labelledby="confirmed-deposits-heading">
               <h2 id="confirmed-deposits-heading">Confirmed deposits</h2>
-              <div className={styles.depositCollection}><DepositActivity deposits={view.deposits} /></div>
+              <div className={`${styles.depositCollection} ${listStyles.viewport}`}><DepositActivity deposits={view.deposits} /></div>
               {view.nextCursor && <Link className={styles.more} href={`/salary-account?after=${view.nextCursor}#confirmed-deposits`}>More deposits <span aria-hidden="true">→</span></Link>}
               {cursor && <Link className={styles.more} href="/salary-account#confirmed-deposits">Latest deposits</Link>}
             </section>

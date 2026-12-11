@@ -1,5 +1,6 @@
 import { notificationFilter, type NotificationFilter } from "@paysplit/contracts/notifications";
-import type { CSSProperties, ReactNode } from "react";
+import type { ReactNode } from "react";
+import listStyles from "../../components/ui/list-viewport.module.css";
 import { NavigationLink as Link } from "../../components/ui/navigation-link";
 import { SkeletonText } from "../../components/ui/skeleton-text";
 import { PendingNotices } from "./notice-list";
@@ -29,16 +30,15 @@ export function NotificationsView({ filter, children }: { filter: NotificationFi
 export function Inbox({ children, footer, loading = false }: {
   children: ReactNode; footer?: ReactNode; loading?: boolean;
 }) {
-  return <section className={styles.inbox} style={{ "--inbox-page-size": inboxPageSize } as CSSProperties}
-    aria-label="Notification inbox" aria-busy={loading || undefined}>
-    {children}
-    <div className={styles.inboxFooter}>{footer}</div>
+  return <section className={styles.inbox} aria-label="Notification inbox" aria-busy={loading || undefined}>
+    <div className={listStyles.viewport}>{children}</div>
+    {footer && <footer>{footer}</footer>}
   </section>;
 }
 
 export function InboxSkeleton() {
   return <Inbox loading>
-    <div className={styles.noticeGroups}>
+    <div className={`${styles.noticeGroups} ${listStyles.placeholder}`}>
       <p className="sr-only" role="status">Loading notifications…</p>
       <div className={styles.day}>
         <div className={styles.pendingDate}><SkeletonText width={9} /></div>

@@ -20,7 +20,7 @@ export default async function AdminTransactions({ searchParams }: { searchParams
   const filters = { customerId: selected?.customerId, from: selected?.from, to: selected?.to, classification: selected?.classification };
   return <>
     <h1 className="text-2xl font-semibold sm:text-3xl">Salary transactions</h1>
-    <section className={`${panel} grid gap-4`}>
+    <section className={`${panel} flex flex-1 flex-col gap-4`}>
       <form className="flex flex-wrap items-end gap-3 text-sm" action="/admin/salary-transactions">
         {filters.customerId && <input type="hidden" name="customerId" value={filters.customerId} />}
         <label className="grid gap-1" htmlFor="salary-date-from">From<Input id="salary-date-from" type="date" name="from" defaultValue={filters.from} /></label>
@@ -32,7 +32,7 @@ export default async function AdminTransactions({ searchParams }: { searchParams
         {filters.customerId && <Link className={textLink} href="/admin/salary-transactions">Show all users</Link>}
       </form>
       {!checked.success && <p role="alert" className="text-sm text-destructive">Check the selected filters.</p>}
-      <Suspense fallback={<AdminTable title="Salary transactions" columns={columns} rows={[]} reserve={pageSize} loading />}>
+      <Suspense fallback={<AdminTable title="Salary transactions" columns={columns} rows={[]} reserve={pageSize} fill loading />}>
         <SalaryTransactionResults filters={filters} after={selected?.after} />
       </Suspense>
     </section>
@@ -42,7 +42,7 @@ export default async function AdminTransactions({ searchParams }: { searchParams
 async function SalaryTransactionResults({ filters, after }: { filters: Omit<Search, "after">; after?: string }) {
   const page = await adminData(adminQuery(adminPaths.transactions, { ...filters, after }), adminSalaryTransactions);
   return <>
-    <AdminTable title="Salary transactions" columns={columns} reserve={pageSize}
+    <AdminTable title="Salary transactions" columns={columns} fill
       rows={page.items.map(item => ({ key: item.id, cells: [item.customerEmail, formatNaira(item.amountMinor),
         statusLabel(item.classification), adminDate(item.paidAt), <Link key={item.id} className={textLink} href={`/admin/salary-transactions/${item.id}`}>{item.providerReference}</Link>,
       ] }))} />

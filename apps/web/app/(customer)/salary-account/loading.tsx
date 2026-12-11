@@ -1,4 +1,5 @@
 import { FieldSkeleton } from "../../../components/ui/field-skeleton";
+import listStyles from "../../../components/ui/list-viewport.module.css";
 import { NavigationLink as Link } from "../../../components/ui/navigation-link";
 import { SkeletonText } from "../../../components/ui/skeleton-text";
 import { CustomerShellSkeleton } from "../../../features/customer/customer-shell";
@@ -39,7 +40,9 @@ export default function LoadingSalaryAccount() {
           </section>
           <section>
             <h2>Confirmed deposits</h2>
-            <div className={styles.depositCollection}><DepositActivity deposits={[]} pendingCount={20} /></div>
+            <div className={`${styles.depositCollection} ${listStyles.viewport}`}>
+              <div className={listStyles.placeholder}><DepositActivity deposits={[]} pendingCount={4} /></div>
+            </div>
           </section>
         </div>
       </aside>

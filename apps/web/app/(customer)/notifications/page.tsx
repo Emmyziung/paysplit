@@ -23,10 +23,10 @@ export default async function NotificationsPage({ searchParams }: {
   const filter = notificationFilter.safeParse(input.filter).data ?? "all";
   const after = resourceId.safeParse(input.after).data;
   const inbox = <InboxContent filter={filter} after={after} />;
-  return <CustomerShell page="notifications" streamNotifications>
+  return <CustomerShell page="notifications" fill streamNotifications>
     <NotificationsView filter={filter}>
       {input.result === "unavailable" && <p role="alert" className={styles.message}>Could not open that notification.</p>}
-      {after ? inbox : <Suspense fallback={<InboxSkeleton />}>{inbox}</Suspense>}
+      {after ? inbox : <Suspense key={filter} fallback={<InboxSkeleton />}>{inbox}</Suspense>}
     </NotificationsView>
   </CustomerShell>;
 }

@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { RetryButton } from "../../components/ui/retry-button";
 import { ScreenState } from "../../components/ui/screen-state";
 import { SkeletonText, skeletonSlots } from "../../components/ui/skeleton-text";
+import listStyles from "../../components/ui/list-viewport.module.css";
 import type { ReactNode } from "react";
 import { splitRulesApi } from "../../lib/server/split-rules-api";
 import { AllocationForecast } from "./allocation-forecast";
@@ -69,7 +70,7 @@ function RulesPanel({ status, allocation, children, footer }: { status?: Status;
             href={filter.status ? `/split-rules?status=${filter.status}` : "/split-rules"}>{filter.label}</Link>)}
         </nav>
       </div>
-      <div className={styles.ruleCollection}>{children}</div>
+      <div className={listStyles.viewport}>{children}</div>
       <div className={styles.rulesFooter}>{footer}</div>
     </section>
   </div>;
@@ -78,7 +79,7 @@ function RulesPanel({ status, allocation, children, footer }: { status?: Status;
 export function SplitRulesSkeleton({ status }: { status?: Status }) {
   return <RulesPanel status={status} allocation={<AllocationForecast forecast={null} loading />}>
     <p role="status" className="sr-only">Loading split rules…</p>
-    <RulesTable rules={[]} loading />
+    <div className={listStyles.placeholder}><RulesTable rules={[]} loading /></div>
   </RulesPanel>;
 }
 

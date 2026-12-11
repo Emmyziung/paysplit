@@ -1,0 +1,12 @@
+.viewport {
+  position: relative;
+  flex: 1;
+  min-inline-size: 0;
+  min-block-size: var(--list-minimum, 4rem);
+}
+
+.placeholder {
+  position: absolute;
+  inset: 0;
+  overflow: clip;
+}

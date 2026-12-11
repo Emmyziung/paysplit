@@ -1,5 +1,7 @@
 .summaryPanel {
-  display: grid;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
   gap: 16px;
   padding: 15px;
   border: 1px solid #e0e3e5;
@@ -42,14 +44,13 @@
 .actions :where(li) > span { color: #505b63; }
 .actions small { display: block; white-space: nowrap; font-size: 11px; }
 
-.savedRules { display: grid; gap: 10px; min-width: 0; padding: 8px; border-radius: 22px; background: #f6f6f6; }
+.savedRules { display: flex; flex: 1; flex-direction: column; gap: 10px; min-width: 0; padding: 8px; border-radius: 22px; background: #f6f6f6; }
 .tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 0 8px; }
 .tools h2 { margin-right: auto; font-weight: 500; }
 .filters { display: flex; gap: 2px; padding: 3px; border: 1px solid #e0e3e5; border-radius: 12px; background: #eef0f2; }
 .filters a { display: inline-flex; align-items: center; min-height: 34px; padding-inline: 9px; border-radius: 9px; font-size: 13px; }
 .filters a[aria-current="page"] { background: #fff; font-weight: 500; }
 .tableCard { min-width: 0; overflow-x: auto; border: 1px solid #e0e3e5; border-radius: 19px; background: #fff; }
-.ruleCollection { min-block-size: calc(20 * 60px + 43px); }
 .rulesFooter { min-block-size: 1.5rem; }
 .table { width: 100%; min-width: 710px; text-align: left; font-size: 14px; }
 .table :is(th, td) { padding: 12px; border-bottom: 1px solid #e0e3e5; }
@@ -73,7 +74,6 @@
   .summaryPanel, .savedRules { padding: 0; border: 0; background: transparent; }
   .summaryPanel { gap: 24px; }
   .allocation { min-block-size: 17rem; padding: 14px 12px; }
-  .ruleCollection { min-block-size: calc(20 * 128px); }
   .allocationHeading { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 8px; }
   .allocationHeading > :first-child { grid-column: 1 / -1; }
   .allocationHeading dd { font-size: 17px; }

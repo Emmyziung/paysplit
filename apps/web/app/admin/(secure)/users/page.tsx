@@ -19,12 +19,12 @@ export default async function AdminUsers({ searchParams }: { searchParams: Promi
   return <>
     <h1 className="text-2xl font-semibold sm:text-3xl">Users</h1>
     <Suspense fallback={<UserCounts />}><LoadedUserCounts source={overview} /></Suspense>
-    <section className={`${panel} grid gap-4`}>
+    <section className={`${panel} flex flex-1 flex-col gap-4`}>
       <form className="flex flex-wrap items-center gap-2" action="/admin/users">
         <Input type="search" name="search" aria-label="Search users by name or email" placeholder="Search by name or email" defaultValue={search} maxLength={80} className="w-full sm:w-72" />
         <Button type="submit" variant="outline">Search</Button>
       </form>
-      <Suspense fallback={<AdminTable title="Users" columns={columns} rows={[]} reserve={pageSize} rowHeight={64} loading />}>
+      <Suspense fallback={<AdminTable title="Users" columns={columns} rows={[]} reserve={pageSize} fill loading />}>
         <UserResults source={users} search={search} />
       </Suspense>
     </section>
@@ -46,7 +46,7 @@ function UserCounts({ overview }: { overview?: z.infer<typeof adminOverview> }) 
 async function UserResults({ source, search }: { source: Promise<z.infer<typeof adminCustomers>>; search?: string }) {
   const users = await source;
   return <>
-    <AdminTable title="Users" columns={columns} reserve={pageSize} rowHeight={64}
+    <AdminTable title="Users" columns={columns} fill
       rows={users.items.map(user => ({ key: user.id, cells: [
         <div key={user.id} className="grid"><Link className={textLink} href={`/admin/users/${user.id}`}>{[user.firstName, user.lastName].filter(Boolean).join(" ") || user.email}</Link>
           <span className="break-all text-xs text-muted-foreground">{user.email}</span></div>,

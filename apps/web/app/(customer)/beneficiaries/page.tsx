@@ -12,7 +12,7 @@ export default async function BeneficiariesPage({ searchParams }: { searchParams
   if (!await requireCustomer()) return <AccountUnavailable />;
   const after = resourceId.safeParse((await searchParams).after).data;
   return (
-    <WalletScreen title="Destinations">
+    <WalletScreen title="Destinations" fill>
       <Suspense key={after} fallback={<BeneficiariesSkeleton />}><BeneficiariesContent after={after} /></Suspense>
     </WalletScreen>
   );

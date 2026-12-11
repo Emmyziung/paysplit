@@ -4,6 +4,8 @@
   padding: 22px 20px 36px;
 }
 
+.page.fill { display: flex; flex: 1; flex-direction: column; width: 100%; }
+
 .heading {
   margin: 0 16px 22px;
 }
@@ -50,7 +52,8 @@
 }
 
 .walletCollection { min-block-size: calc(14rem + 54px); }
-.beneficiaryCollection { min-block-size: calc(20 * 10rem + 19 * 12px); }
+.beneficiaryPanel { display: flex; flex: 1; flex-direction: column; }
+.beneficiaryCollection { --list-minimum: 10rem; }
 .beneficiaryCollection .walletCard { min-block-size: 10rem; }
 .collectionFooter { min-block-size: 1.5rem; }
 
@@ -68,14 +71,12 @@
 }
 
 @media (min-width: 640px) {
-  .beneficiaryCollection { min-block-size: calc(10 * 10rem + 9 * 20px); }
   .cards {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
 @media (min-width: 1024px) {
-  .beneficiaryCollection { min-block-size: calc(7 * 10rem + 6 * 20px); }
   .cards {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }

@@ -1,6 +1,7 @@
 import Image from "next/image";
 import { NavigationLink as Link } from "../../components/ui/navigation-link";
 import { SkeletonText, skeletonSlots } from "../../components/ui/skeleton-text";
+import listStyles from "../../components/ui/list-viewport.module.css";
 import type { ReactNode } from "react";
 import type { ExecutionResult } from "@paysplit/contracts/split-execution";
 import { redirectAuthenticatedAdmin } from "../../lib/server/guest-auth";
@@ -43,26 +44,27 @@ export async function AdminAuthCard({ title, children }: { title: string; childr
   </div>;
 }
 
-export function AdminTable({ title, columns, rows, reserve = 0, rowHeight = 45, loading = false }: {
-  title: string; columns: string[]; rows: { key: string; cells: ReactNode[] }[]; reserve?: number; rowHeight?: number; loading?: boolean;
+export function AdminTable({ title, columns, rows, reserve = 0, fill = false, loading = false }: {
+  title: string; columns: string[]; rows: { key: string; cells: ReactNode[] }[]; reserve?: number; fill?: boolean; loading?: boolean;
 }) {
   const empty = <p className="py-3 text-sm text-muted-foreground">No {title.toLowerCase()} to show.</p>;
   const renderedRows = loading ? skeletonSlots(reserve).map((key) => ({
     key,
     cells: columns.map((label, column) => <SkeletonText key={label} width={column === 0 ? 17 : 10} />),
   })) : rows;
-  if (!renderedRows.length && !reserve) return empty;
-  // biome-ignore lint/a11y/noNoninteractiveTabindex: Keyboard users need to scroll wide tables at narrow viewport widths.
-  return <section aria-label={`${title} table`} tabIndex={0} aria-busy={loading || undefined}
-    style={reserve ? { minBlockSize: 37 + reserve * rowHeight } : undefined}
-    className="max-w-full overflow-x-auto focus-visible:outline-2 focus-visible:outline-ring">
-    {renderedRows.length ? <table className="w-full border-collapse text-left text-sm">
+  if (!renderedRows.length && !reserve && !fill) return empty;
+  const table = renderedRows.length ? <table className="w-full border-collapse text-left text-sm">
       <caption className="sr-only">{title}</caption>
       <thead><tr className="bg-slate-50">{columns.map(column => <th className="px-3 py-2 font-medium text-slate-700" scope="col" key={column}>{column}</th>)}</tr></thead>
       <tbody>{renderedRows.map(row => <tr inert={loading || undefined} key={row.key} className="border-b border-slate-100 align-top">
         {row.cells.map((value, index) => <td className="min-w-20 break-words px-3 py-3" key={columns[index]}>{value}</td>)}
       </tr>)}</tbody>
-    </table> : empty}
+    </table> : empty;
+  // biome-ignore lint/a11y/noNoninteractiveTabindex: Keyboard users need to scroll wide tables at narrow viewport widths.
+  return <section aria-label={`${title} table`} tabIndex={0} aria-busy={loading || undefined}
+    style={reserve && !fill ? { minBlockSize: 37 + reserve * 45 } : undefined}
+    className={`max-w-full overflow-x-auto focus-visible:outline-2 focus-visible:outline-ring ${fill ? listStyles.viewport : ""}`}>
+    {loading && fill ? <div className={listStyles.placeholder}>{table}</div> : table}
   </section>;
 }
 

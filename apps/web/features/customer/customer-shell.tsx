@@ -5,6 +5,7 @@ import { Suspense, type ReactNode } from "react";
 import { RetryButton } from "../../components/ui/retry-button";
 import { ScreenState } from "../../components/ui/screen-state";
 import { SkeletonText } from "../../components/ui/skeleton-text";
+import { cn } from "../../lib/utils";
 import { accountApi } from "../../lib/server/auth-api";
 import { notificationsApi } from "../../lib/server/notifications-api";
 import styles from "./customer-shell.module.css";
@@ -32,11 +33,13 @@ async function HeaderNotifications({ notices, current }: { notices: ReturnType<t
 
 type CustomerPage = "dashboard" | "onboarding" | "wallets" | "split-rules" | "transactions" | "notifications";
 
-function CustomerFrame({ page, children, actions }: { page: CustomerPage; children: ReactNode; actions: ReactNode }) {
+type ShellProps = { page: CustomerPage; children: ReactNode; fill?: boolean };
+
+function CustomerFrame({ page, children, actions, fill }: ShellProps & { actions: ReactNode }) {
   const financial = page === "wallets" || page === "split-rules" || page === "transactions";
   const bottomNavigation = financial || page === "dashboard" || page === "notifications";
   return (
-    <div className={`${styles.shell} ${financial ? styles.financial : ""} ${bottomNavigation ? styles.withBottomNavigation : ""}`}>
+    <div className={cn(styles.shell, financial && styles.financial, bottomNavigation && styles.withBottomNavigation, fill && styles.fill)}>
       <header className={styles.header}>
         <nav aria-label="Account navigation" className={styles.navigation}>
           <Link href="/dashboard" className={styles.brand} aria-label="PaySplit dashboard">
@@ -72,9 +75,7 @@ function CustomerFrame({ page, children, actions }: { page: CustomerPage; childr
   );
 }
 
-export async function CustomerShell({ page, children, streamNotifications = false }: {
-  page: CustomerPage; children: ReactNode; streamNotifications?: boolean;
-}) {
+export async function CustomerShell({ page, children, fill, streamNotifications = false }: ShellProps & { streamNotifications?: boolean }) {
   const notices = notificationsApi.summary();
   const session = await accountApi.readSession();
   const customer = session.status === "signed-in" ? session.session.customer : undefined;
@@ -82,14 +83,14 @@ export async function CustomerShell({ page, children, streamNotifications = fals
   const initials = [customer?.firstName, customer?.lastName].map(value => value?.trim().slice(0, 1)).join("").toUpperCase();
   const current = page === "notifications";
   const headerNotifications = <HeaderNotifications notices={notices} current={current} />;
-  return <CustomerFrame page={page} actions={<>
+  return <CustomerFrame page={page} fill={fill} actions={<>
     {streamNotifications ? <Suspense fallback={<NotificationsLink current={current} />}>{headerNotifications}</Suspense> : headerNotifications}
     <ProfileMenu name={name || "Your profile"} shortName={customer?.firstName || "Profile"} initials={initials || "P"} />
   </>}>{children}</CustomerFrame>;
 }
 
-export function CustomerShellSkeleton({ page, children }: { page: CustomerPage; children: ReactNode }) {
-  return <CustomerFrame page={page} actions={<>
+export function CustomerShellSkeleton({ page, children, fill }: ShellProps) {
+  return <CustomerFrame page={page} fill={fill} actions={<>
     <NotificationsLink current={page === "notifications"} />
     <span className={styles.profileTrigger} aria-hidden="true">
       <span className={styles.avatar}><SkeletonText width={2} /></span>

@@ -8,15 +8,15 @@ import styles from "./wallet-view.module.css";
 
 export type Wallet = Extract<DestinationView, { kind: "wallet" }>;
 
-export function WalletScreen({ title, action, children, area = "wallets", back, loading = false }: {
+export function WalletScreen({ title, action, children, area = "wallets", back, loading = false, fill = false }: {
   title: string; action?: ReactNode; children: ReactNode; area?: "wallets" | "split-rules" | "transactions";
   back?: { href: string; label: string; breadcrumb: string };
-  loading?: boolean;
+  loading?: boolean; fill?: boolean;
 }) {
   const Shell = loading ? CustomerShellSkeleton : CustomerShell;
   return (
-    <Shell page={area}>
-      <div className={styles.page}>
+    <Shell page={area} fill={fill}>
+      <div className={fill ? `${styles.page} ${styles.fill}` : styles.page}>
         <header className={styles.heading}>
           <div className={`${styles.titleRow} ${!action ? styles.centeredTitle : ""}`}>
             {back && <Link className={styles.mobileBack} href={back.href}><span aria-hidden="true">←</span> {back.label}</Link>}

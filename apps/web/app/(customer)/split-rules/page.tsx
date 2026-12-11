@@ -21,7 +21,7 @@ export default async function SplitRulesPage({ searchParams }: { searchParams: P
   const status = splitRuleQuery.shape.status.safeParse(requested.status).data;
   const after = resourceId.safeParse(requested.after).data;
   return (
-    <WalletScreen area="split-rules" title="Split Rules" action={
+    <WalletScreen area="split-rules" title="Split Rules" fill action={
       <RuleActionsMenu canRun={eligible.status === "ok" && eligible.value.items.length > 0} unavailable={eligible.status !== "ok"} />
     }>
       {salary.status === "ok" && <SalaryForecast view={salary.value} split />}

@@ -4,6 +4,7 @@ import { RetryButton } from "../../components/ui/retry-button";
 import { ScreenState } from "../../components/ui/screen-state";
 import { buttonVariants } from "../../components/ui/button";
 import { SkeletonText, skeletonSlots } from "../../components/ui/skeleton-text";
+import listStyles from "../../components/ui/list-viewport.module.css";
 import type { ReactNode } from "react";
 import { DestinationTabs } from "./destination-tabs";
 import styles from "./wallet-view.module.css";
@@ -12,12 +13,12 @@ import { destinationsApi } from "../../lib/server/destinations-api";
 const beneficiaryPageSize = 20;
 
 function BeneficiariesPanel({ children, footer, loading = false }: { children: ReactNode; footer?: ReactNode; loading?: boolean }) {
-  return <section className={styles.panel} aria-label="Beneficiaries" aria-busy={loading || undefined}>
+  return <section className={`${styles.panel} ${styles.beneficiaryPanel}`} aria-label="Beneficiaries" aria-busy={loading || undefined}>
     <div className="flex flex-wrap items-center justify-between gap-3">
       <DestinationTabs current="beneficiary" />
       <Link href="/beneficiaries/new" className={buttonVariants()}>Add Beneficiary</Link>
     </div>
-    <div className={styles.beneficiaryCollection}>{children}</div>
+    <div className={`${styles.beneficiaryCollection} ${listStyles.viewport}`}>{children}</div>
     <div className={styles.collectionFooter}>{footer}</div>
   </section>;
 }
@@ -25,7 +26,7 @@ function BeneficiariesPanel({ children, footer, loading = false }: { children: R
 export function BeneficiariesSkeleton() {
   return <BeneficiariesPanel loading>
     <p role="status" className="sr-only">Loading beneficiaries…</p>
-    <ul className={styles.cards} inert>
+    <ul className={`${styles.cards} ${listStyles.placeholder}`} inert>
       {skeletonSlots(beneficiaryPageSize).map((key) => <li className={styles.walletCard} key={key}>
         <p className="font-semibold"><SkeletonText width={16} /></p>
         <p className="text-sm"><SkeletonText width={28} /></p>
