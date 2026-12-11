@@ -1,5 +1,5 @@
 import { adminIdParams, adminPaths, adminSalaryReceipt } from "@paysplit/contracts/admin";
-import Link from "next/link";
+import { NavigationLink as Link } from "../../../../../components/ui/navigation-link";
 import { notFound } from "next/navigation";
 import { adminDate, panel, statusLabel, textLink } from "../../../../../features/admin/admin-views";
 import { formatNaira } from "../../../../../features/destinations/money";

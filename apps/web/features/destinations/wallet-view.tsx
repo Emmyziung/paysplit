@@ -1,7 +1,6 @@
 import type { DestinationView } from "@paysplit/contracts/destinations";
-import Link from "next/link";
+import { NavigationLink as Link } from "../../components/ui/navigation-link";
 import type { ReactNode } from "react";
-import { LinkLoader } from "../../components/ui/link-loader";
 import { CustomerShell } from "../customer/customer-shell";
 import { formatNaira } from "./money";
 import styles from "./wallet-view.module.css";
@@ -67,7 +66,7 @@ export function WalletCard({ wallet }: { wallet: Wallet }) {
           Created {new Intl.DateTimeFormat("en-NG", { dateStyle: "medium", timeZone: "Africa/Lagos" }).format(new Date(wallet.createdAt))}
         </time>
         <Link className="inline-flex min-h-11 items-center text-sm text-black" href={`/wallets/${wallet.id}`}
-          aria-label={`View Wallet ${wallet.name}`}>View Wallet <span aria-hidden="true" className="mx-2">→</span><LinkLoader label="Opening Wallet…" /></Link>
+          aria-label={`View Wallet ${wallet.name}`}>View Wallet <span aria-hidden="true" className="mx-2">→</span></Link>
       </div>
     </li>
   );

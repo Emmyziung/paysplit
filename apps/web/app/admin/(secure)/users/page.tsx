@@ -1,5 +1,5 @@
 import { adminCustomers, adminOverview, adminPaths } from "@paysplit/contracts/admin";
-import Link from "next/link";
+import { NavigationLink as Link } from "../../../../components/ui/navigation-link";
 import { Button } from "../../../../components/ui/button";
 import { Input } from "../../../../components/ui/input";
 import { AdminTable, NextPage, eligibilityLabel, panel, statPanel, statusLabel, textLink } from "../../../../features/admin/admin-views";

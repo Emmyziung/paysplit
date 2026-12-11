@@ -1,7 +1,9 @@
 import { transactionParams, transactionQuery, transactionStatus, transactionType, type TransactionQuery } from "@paysplit/contracts/transactions";
 import type { Metadata } from "next";
-import Link from "next/link";
+import { NavigationLink as Link } from "../../../components/ui/navigation-link";
 import { notFound, redirect } from "next/navigation";
+import { Suspense } from "react";
+import { PageLoader } from "../../../components/ui/brand-loader";
 import { RetryButton } from "../../../components/ui/retry-button";
 import { ScreenState } from "../../../components/ui/screen-state";
 import { CustomerDialog } from "../../../features/customer/customer-dialog";
@@ -9,6 +11,7 @@ import { AccountUnavailable } from "../../../features/customer/customer-shell";
 import { formatNaira } from "../../../features/destinations/money";
 import { WalletScreen } from "../../../features/destinations/wallet-view";
 import { ReceiptActions, StatementForm } from "../../../features/transactions/report-downloads";
+import { TransactionFilters } from "../../../features/transactions/transaction-filters";
 import { TransactionStatus, TransactionTable, TransactionTabs, transactionLabels } from "../../../features/transactions/transaction-table";
 import styles from "../../../features/transactions/transactions.module.css";
 import { outcomeReasons } from "../../../features/split-execution/outcome-breakdown";
@@ -32,6 +35,13 @@ function pageHref(values: PageOptions = {}) {
 export default async function TransactionsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   if (!await requireCustomer()) return <AccountUnavailable />;
   const requested = await searchParams;
+  const content = <TransactionsContent requested={requested} />;
+  // Let detail lookups and cursor redirects resolve before sending a response status.
+  if (requested.transaction || requested.before || requested.after) return content;
+  return <Suspense fallback={<PageLoader label="Loading transactions…" />}>{content}</Suspense>;
+}
+
+async function TransactionsContent({ requested }: { requested: Record<string, string | string[] | undefined> }) {
   const fromDashboard = requested.source === "dashboard" || requested.from === "dashboard";
   const query = Object.fromEntries(filterKeys.map((key) => {
     const value = requested[key];
@@ -64,7 +74,7 @@ export default async function TransactionsPage({ searchParams }: { searchParams:
         <h2 id="transaction-history">Transaction &amp; Splits History</h2>
         <TransactionTabs category={category} href={(filter) => pageHref({ ...filters, category: filter, destinationId: undefined })} />
       </header>
-      <form action="/transactions" className={styles.filters} key={pageHref(filters)}>
+      <TransactionFilters key={pageHref(filters)}>
         {category && <input type="hidden" name="category" value={category} />}
         <div className={styles.searchBar}>
           <label><span>Search transactions</span>
@@ -96,7 +106,7 @@ export default async function TransactionsPage({ searchParams }: { searchParams:
           <button type="submit" className={styles.exportSecondary}>Apply filters</button>
         </details>
         {!parsed.success && <p role="alert">{parsed.error.issues[0]?.message ?? "Check your transaction filters."}</p>}
-      </form>
+      </TransactionFilters>
       <TransactionTable full filtered={hasFilters} items={feed.status === "ok" ? feed.value.items : []} unavailable={feed.status !== "ok"}
         detailHref={(transaction) => pageHref({ ...current, transaction })} />
       {feed.status === "ok" && <footer className={styles.footer}>

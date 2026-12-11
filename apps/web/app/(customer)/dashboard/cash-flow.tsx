@@ -1,5 +1,5 @@
 import type { executionDashboard } from "@paysplit/contracts/split-execution";
-import Link from "next/link";
+import { NavigationLink as Link } from "../../../components/ui/navigation-link";
 import type { CSSProperties } from "react";
 import type { z } from "zod";
 import { formatNaira } from "../../../features/destinations/money";

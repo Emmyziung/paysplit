@@ -1,5 +1,5 @@
 import { adminCustomers, adminOverview, adminPaths, adminSalaryTransactions } from "@paysplit/contracts/admin";
-import Link from "next/link";
+import { NavigationLink as Link } from "../../../components/ui/navigation-link";
 import { AdminTable, adminDate, panel, statPanel, statusLabel, textLink } from "../../../features/admin/admin-views";
 import { formatNaira } from "../../../features/destinations/money";
 import { adminData, adminQuery, requireAdmin } from "../../../lib/server/admin-api";

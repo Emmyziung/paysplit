@@ -1,5 +1,5 @@
 import type { SalaryDeposit } from "@paysplit/contracts/salary-account";
-import Link from "next/link";
+import { NavigationLink as Link } from "../../components/ui/navigation-link";
 import { formatNaira } from "../destinations/money";
 import { formatSalaryDate } from "./salary-summary";
 import styles from "./deposit-activity.module.css";

@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import Link from "next/link";
+import { NavigationLink as Link } from "../../components/ui/navigation-link";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, type ReactNode } from "react";
 import styles from "./customer-dialog.module.css";

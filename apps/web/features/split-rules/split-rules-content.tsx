@@ -1,7 +1,6 @@
 import type { SplitRuleView } from "@paysplit/contracts/split-rules";
-import Link from "next/link";
+import { NavigationLink as Link } from "../../components/ui/navigation-link";
 import { redirect } from "next/navigation";
-import { LinkLoader } from "../../components/ui/link-loader";
 import { RetryButton } from "../../components/ui/retry-button";
 import { ScreenState } from "../../components/ui/screen-state";
 import { splitRulesApi } from "../../lib/server/split-rules-api";
@@ -30,7 +29,7 @@ function RulesTable({ rules }: { rules: SplitRuleView[] }) {
         <tbody>
           {rules.map((rule) => (
             <tr key={rule.id}>
-              <th scope="row"><Link href={`/split-rules/${rule.id}`} className={styles.ruleLink} aria-label={rule.name}>{rule.name}<LinkLoader label="Opening split rule…" /></Link></th>
+              <th scope="row"><Link href={`/split-rules/${rule.id}`} className={styles.ruleLink} aria-label={rule.name}>{rule.name}</Link></th>
               <td className={styles.destination}>{rule.destination.name} · {rule.destination.kind === "wallet" ? "Wallet" : "Beneficiary"}</td>
               <td className={styles.method}>{formatAllocation(rule.allocation)}</td>
               <td className={styles.priority}><span className={styles.mobileOnly}>Priority </span>{rule.priority}</td>

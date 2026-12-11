@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { NavigationLink as Link } from "../../../components/ui/navigation-link";
 import type { ReactNode } from "react";
 import { Button } from "../../../components/ui/button";
 import { exitAdmin } from "../../../features/admin/actions";

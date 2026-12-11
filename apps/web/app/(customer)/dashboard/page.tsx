@@ -3,7 +3,7 @@ import type { SplitRuleForecast } from "@paysplit/contracts/split-rules";
 import { transactionCategory } from "@paysplit/contracts/transactions";
 import type { Metadata } from "next";
 import Image from "next/image";
-import Link from "next/link";
+import { NavigationLink as Link } from "../../../components/ui/navigation-link";
 import type { CSSProperties, ReactNode } from "react";
 import { buttonVariants } from "../../../components/ui/button";
 import { AccountUnavailable, CustomerShell } from "../../../features/customer/customer-shell";

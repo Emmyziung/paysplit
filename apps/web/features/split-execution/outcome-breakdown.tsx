@@ -1,5 +1,5 @@
 import type { SplitOutcome } from "@paysplit/contracts/split-execution";
-import Link from "next/link";
+import { NavigationLink as Link } from "../../components/ui/navigation-link";
 import { formatNaira } from "../destinations/money";
 
 export const outcomeReasons = {

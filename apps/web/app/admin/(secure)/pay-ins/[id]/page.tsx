@@ -1,5 +1,5 @@
 import { adminIdParams, adminPaths, adminPayInDetail } from "@paysplit/contracts/admin";
-import Link from "next/link";
+import { NavigationLink as Link } from "../../../../../components/ui/navigation-link";
 import { notFound } from "next/navigation";
 import { RefreshRun } from "../../../../../features/admin/admin-forms";
 import { ExecutionInfo, adminDate, panel, runLabel, splitLabel, textLink } from "../../../../../features/admin/admin-views";

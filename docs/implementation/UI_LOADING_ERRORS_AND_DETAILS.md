@@ -20,6 +20,12 @@ The root missing-page handler displays the branded 404. Wallet, Beneficiary, and
 
 Wallet, Beneficiary, and split-rule details open in a borderless dialog over their parent list. The native dialog traps focus, focuses the title on opening, and closes to the parent list with Escape or its close control. Rule activation, changes, and resumption reuse the same dialog and existing server-side review checks. Cancelling resumption returns to the rule details. [Customer dialog](../../apps/web/features/customer/customer-dialog.tsx) · [Rule controls](../../apps/web/features/split-rules/split-rule-controls.tsx) · [Rule confirmation](../../apps/web/features/split-rules/split-rule-confirmation.tsx)
 
+### 2.4 Navigation feedback
+
+Authenticated customer and admin links use a shared navigation indicator and ignore another activation of the same destination while its transition is pending. Other links remain available. The indicator uses Next.js link status and appears without moving page controls. Salary Account has a route fallback. The Transactions list streams under a loading boundary once the customer session is checked. Transaction detail and cursor requests resolve before that boundary so they can return the appropriate not-found response or redirect. [Navigation links](../../apps/web/components/ui/navigation-link.tsx) · [Navigation indicator](../../apps/web/components/ui/navigation-progress.tsx) · [Transactions](../../apps/web/app/\(customer\)/transactions/page.tsx)
+
+Dashboard shows a loading preview when opened through an in-app link. A direct Dashboard request renders the chart in the initial HTML for touch interaction with JavaScript disabled. Transaction search and filter submissions disable the controls while the new results load. Both still work as GET submissions with JavaScript disabled. [Transaction filters](../../apps/web/features/transactions/transaction-filters.tsx)
+
 ## 3. Local verification
 
 - The production web build, lint, and OpenAPI contract checks passed.
@@ -30,6 +36,9 @@ Wallet, Beneficiary, and split-rule details open in a borderless dialog over the
 - A page-level fallback for the dashboard delayed the chart HTML in the JavaScript-disabled touch test. The dashboard now sends the chart with the initial page response. [Touch coverage](../../apps/web/test/salary-account.spec.ts)
 - All 13 browser scenarios passed across the full and focused runs. The final funded-customer journey verified inbox accessibility, notification read status, and the dashboard touch chart with JavaScript disabled.
 - The installed Node 24 executable did not start against this machine’s macOS runtime. Local verification used Node 22.23.2.
+- The navigation regression test holds the destination request open and verifies immediate feedback, ignored repeat activation by keyboard and through a second link to the same destination, and disabled transaction search while loading. It also verifies that the Dashboard preview replaces the previous main content during navigation. [Navigation browser test](../../apps/web/test/navigation.spec.ts)
+- The first Dashboard route fallback made the chart depend on JavaScript to reveal streamed HTML. The Dashboard preview keeps client navigation responsive, and the funded-customer test passed with the chart visible and usable in a JavaScript-disabled mobile browser.
+- The navigation follow-up passed the production build, lint, and OpenAPI contract checks. The full Chromium run passed 13 of 14 tests. The sign-in test exceeded its five-second Welcome redirect assertion and passed on an isolated rerun. Local verification used Node 22.23.2.
 
 Run the web build and browser checks from the repository root with the dedicated test database configured.
 

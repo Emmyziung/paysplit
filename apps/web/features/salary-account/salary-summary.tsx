@@ -1,5 +1,5 @@
 import type { SalaryAccountView } from "@paysplit/contracts/salary-account";
-import Link from "next/link";
+import { NavigationLink as Link } from "../../components/ui/navigation-link";
 
 const dateLabel = new Intl.DateTimeFormat("en-NG", { timeZone: "Africa/Lagos", dateStyle: "medium" });
 

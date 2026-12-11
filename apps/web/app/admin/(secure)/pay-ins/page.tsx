@@ -1,5 +1,5 @@
 import { adminPaths, adminPayInRuns } from "@paysplit/contracts/admin";
-import Link from "next/link";
+import { NavigationLink as Link } from "../../../../components/ui/navigation-link";
 import { AdminTable, NextPage, adminDate, panel, runLabel, textLink } from "../../../../features/admin/admin-views";
 import { formatNaira } from "../../../../features/destinations/money";
 import { adminData, adminQuery } from "../../../../lib/server/admin-api";

@@ -1,6 +1,5 @@
-import Link from "next/link";
+import { NavigationLink as Link } from "../../components/ui/navigation-link";
 import { redirect } from "next/navigation";
-import { LinkLoader } from "../../components/ui/link-loader";
 import { RetryButton } from "../../components/ui/retry-button";
 import { ScreenState } from "../../components/ui/screen-state";
 import { buttonVariants } from "../../components/ui/button";
@@ -24,7 +23,7 @@ export async function BeneficiariesContent({ after }: { after?: string }) {
               <li className={styles.walletCard} key={item.id}>
                 <h2 className="break-words font-semibold">{item.name}</h2>
                 <p className="text-sm text-muted-foreground">{item.category} · {item.bank.name} · {item.maskedAccountNumber}</p>
-                <Link className="inline-flex items-center gap-2 text-link" href={`/beneficiaries/${item.id}`} aria-label={`View Beneficiary ${item.name}`}>View Beneficiary <span aria-hidden="true">→</span><LinkLoader label="Opening Beneficiary…" /></Link>
+                <Link className="inline-flex items-center gap-2 text-link" href={`/beneficiaries/${item.id}`} aria-label={`View Beneficiary ${item.name}`}>View Beneficiary <span aria-hidden="true">→</span></Link>
               </li>
             ))}
           </ul> : <p className="rounded-2xl border border-border bg-card p-5 text-muted-foreground">No Beneficiaries yet.</p>}

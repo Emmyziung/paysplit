@@ -1,5 +1,5 @@
 import { transactionLabels, type Transaction } from "@paysplit/contracts/transactions";
-import Link from "next/link";
+import { NavigationLink as Link } from "../../components/ui/navigation-link";
 import { RetryButton } from "../../components/ui/retry-button";
 import { ScreenState } from "../../components/ui/screen-state";
 import { formatNaira } from "../destinations/money";

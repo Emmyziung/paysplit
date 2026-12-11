@@ -1,7 +1,7 @@
 "use client";
 
 import type { SalaryPreferences } from "@paysplit/contracts/salary-account";
-import Link from "next/link";
+import { NavigationLink as Link } from "../../components/ui/navigation-link";
 import { useActionState, useState } from "react";
 import { BrandLoader } from "../../components/ui/brand-loader";
 import { Button } from "../../components/ui/button";

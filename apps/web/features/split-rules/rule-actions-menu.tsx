@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { NavigationLink as Link } from "../../components/ui/navigation-link";
 import { buttonVariants } from "../../components/ui/button";
 import styles from "./split-rules-content.module.css";
 

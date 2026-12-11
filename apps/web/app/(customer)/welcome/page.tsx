@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Image from "next/image";
-import Link from "next/link";
+import { NavigationLink as Link } from "../../../components/ui/navigation-link";
 import { buttonVariants } from "../../../components/ui/button";
 import { AccountModal } from "../../../features/auth/account-modal";
 import { AccountUnavailable } from "../../../features/customer/customer-shell";

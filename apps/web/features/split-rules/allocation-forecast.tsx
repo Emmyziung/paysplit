@@ -1,5 +1,5 @@
 import type { SplitRuleForecast } from "@paysplit/contracts/split-rules";
-import Link from "next/link";
+import { NavigationLink as Link } from "../../components/ui/navigation-link";
 import type { CSSProperties } from "react";
 import { formatNaira } from "../destinations/money";
 import styles from "./split-rules-content.module.css";

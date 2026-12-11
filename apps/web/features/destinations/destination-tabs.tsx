@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { NavigationLink as Link } from "../../components/ui/navigation-link";
 
 export function DestinationTabs({ current }: { current: "wallet" | "beneficiary" }) {
   return (

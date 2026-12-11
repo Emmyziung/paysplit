@@ -2,7 +2,7 @@
 
 import { salaryAccountDetails } from "@paysplit/contracts/salary-account";
 import Image from "next/image";
-import Link from "next/link";
+import { NavigationLink as Link } from "../../components/ui/navigation-link";
 import { useEffect, useId, useRef, useState } from "react";
 import type { z } from "zod";
 import { BrandLoader } from "../../components/ui/brand-loader";

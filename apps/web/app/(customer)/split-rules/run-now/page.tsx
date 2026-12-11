@@ -1,6 +1,6 @@
 import { resourceId } from "@paysplit/contracts/destinations";
 import type { Metadata } from "next";
-import Link from "next/link";
+import { NavigationLink as Link } from "../../../../components/ui/navigation-link";
 import { redirect } from "next/navigation";
 import { CustomerDialog } from "../../../../features/customer/customer-dialog";
 import { AccountUnavailable, CustomerShell } from "../../../../features/customer/customer-shell";

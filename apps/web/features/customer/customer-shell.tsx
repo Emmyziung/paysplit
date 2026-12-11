@@ -1,6 +1,6 @@
 import "@fontsource-variable/arimo";
 import Image from "next/image";
-import Link from "next/link";
+import { NavigationLink as Link } from "../../components/ui/navigation-link";
 import type { ReactNode } from "react";
 import { RetryButton } from "../../components/ui/retry-button";
 import { ScreenState } from "../../components/ui/screen-state";

@@ -49,6 +49,7 @@
 .exportButton { color: white; background: #075e97; }
 .exportButton:hover { background: #064c79; }
 .exportSecondary:hover { background: #edf6fc; }
+.filters button:disabled { opacity: .6; cursor: progress; }
 .exportActions { margin-top: 16px; }
 .exportActions p { flex: 1 0 100%; font-size: 14px; }
 .reportForm { display: grid; gap: 16px; font-size: 14px; }

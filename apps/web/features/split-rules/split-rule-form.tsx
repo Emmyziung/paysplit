@@ -2,7 +2,7 @@
 
 import type { SplitRuleView } from "@paysplit/contracts/split-rules";
 import Image from "next/image";
-import Link from "next/link";
+import { NavigationLink as Link } from "../../components/ui/navigation-link";
 import { useActionState, useState } from "react";
 import { BrandLoader } from "../../components/ui/brand-loader";
 import { Button, buttonVariants } from "../../components/ui/button";
