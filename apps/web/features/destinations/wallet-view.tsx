@@ -1,7 +1,7 @@
 import type { DestinationView } from "@paysplit/contracts/destinations";
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { buttonVariants } from "../../components/ui/button";
+import { LinkLoader } from "../../components/ui/link-loader";
 import { CustomerShell } from "../customer/customer-shell";
 import { formatNaira } from "./money";
 import styles from "./wallet-view.module.css";
@@ -67,7 +67,7 @@ export function WalletCard({ wallet }: { wallet: Wallet }) {
           Created {new Intl.DateTimeFormat("en-NG", { dateStyle: "medium", timeZone: "Africa/Lagos" }).format(new Date(wallet.createdAt))}
         </time>
         <Link className="inline-flex min-h-11 items-center text-sm text-black" href={`/wallets/${wallet.id}`}
-          aria-label={`View Wallet ${wallet.name}`}>View Wallet <span aria-hidden="true" className="ml-2">→</span></Link>
+          aria-label={`View Wallet ${wallet.name}`}>View Wallet <span aria-hidden="true" className="mx-2">→</span><LinkLoader label="Opening Wallet…" /></Link>
       </div>
     </li>
   );
@@ -76,15 +76,11 @@ export function WalletCard({ wallet }: { wallet: Wallet }) {
 export function WalletActivity({ wallet }: { wallet?: Wallet }) {
   return (
     <section className="rounded-2xl bg-white p-5" aria-label="Wallet activity">
-      <h2 className="mb-2 font-medium">Wallet activity</h2>
+      {wallet ? <h3 className="mb-2 font-medium">Wallet activity</h3> : <h2 className="mb-2 font-medium">Wallet activity</h2>}
       {wallet?.balanceMinor === "0" && <p className="mb-2 text-sm text-muted-foreground">No Wallet activity yet.</p>}
       <Link href={wallet ? `/split-rules/history?walletId=${wallet.id}` : "/split-rules/history"} className="text-link">
         {wallet ? "View Wallet split history" : "View split history"}
       </Link>
     </section>
   );
-}
-
-export function WalletEditLink({ wallet }: { wallet: Wallet }) {
-  return <Link className={buttonVariants({ variant: "outline" })} href={`/wallets/${wallet.id}/edit`}>Edit Wallet</Link>;
 }

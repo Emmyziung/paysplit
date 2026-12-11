@@ -3,6 +3,7 @@
 import type { SalaryPreferences } from "@paysplit/contracts/salary-account";
 import Link from "next/link";
 import { useActionState, useState } from "react";
+import { BrandLoader } from "../../components/ui/brand-loader";
 import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
 import { Label } from "../../components/ui/label";
@@ -67,7 +68,7 @@ export function SalaryIncomeForm({ preferences, hasEmployer }: { preferences: Sa
         {(hasEmployer || saved.employerName) && <Link href="/salary-account?action=employer"
           className="inline-flex min-h-11 items-center rounded-lg px-2 text-sm text-destructive hover:underline">Delete employer</Link>}
         <Button disabled={!dirty || pending} className="ml-auto min-w-27">
-          {pending ? "Saving…" : result.saved && savedCurrentValues && !dirty ? "✓ Saved" : "Save"}
+          {pending && <BrandLoader label="Saving…" inline />}{result.saved && savedCurrentValues && !dirty && !pending ? "✓ Saved" : "Save"}
         </Button>
       </div>
     </form>

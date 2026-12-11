@@ -5,8 +5,8 @@
 .tabs { display: flex; gap: 2px; width: fit-content; padding: 4px; border: 1px solid #e1e6ea; border-radius: 12px; background: #f3f5f6; }
 .tabs a { display: inline-flex; align-items: center; min-height: 40px; padding: 0 12px; border-radius: 8px; font-size: 14px; }
 .tabs a[aria-current="page"] { background: white; font-weight: 600; }
-.list { display: grid; gap: 8px; padding: 16px; margin-top: 14px; border-radius: 18px; background: #f3f5f6; }
-.day:not(:first-child) { margin-top: 10px; }
+.inbox { display: grid; gap: 18px; padding: 16px; margin-top: 14px; border-radius: 18px; background: #f3f5f6; }
+.list, .day { display: grid; gap: 8px; }
 .day h2 { font-size: 14px; font-weight: 500; }
 .notice button {
   display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: start; gap: 9px;

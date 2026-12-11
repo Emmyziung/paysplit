@@ -196,3 +196,13 @@ test("rejects an account command from a foreign browser origin", async ({ page }
   expect((await rejected).status()).toBeGreaterThanOrEqual(400);
   await expect(page.getByText("a reset link is on its way", { exact: false })).toHaveCount(0);
 });
+
+test("unknown URLs return the PaySplit 404 page", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 800 });
+  const response = await page.goto("/missing-page");
+  expect(response?.status()).toBe(404);
+  await expect(page.getByRole("heading", { name: "404 — Page not found" })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+  await page.getByRole("link", { name: "Back to home" }).click();
+  await expect(page).toHaveURL(/\/$/);
+});

@@ -137,6 +137,7 @@ test("a funded customer uses profile settings and resolves mandatory salary revi
   expect(unread).toBeGreaterThan(1);
   await expect(dashboardNotices.getByRole("button", { name: /Unread PaySplit password changed/ })).toBeVisible();
   await dashboardNotices.getByRole("link", { name: "View all notifications" }).click();
+  await expect(page.getByRole("heading", { name: "Notifications", exact: true, level: 1 })).toBeVisible();
   await expect(bell).toHaveAccessibleName(`Notifications, ${unread} unread`);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
   expect(await accessibilityViolations(page)).toEqual([]);

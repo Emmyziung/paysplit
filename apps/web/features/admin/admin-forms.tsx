@@ -4,6 +4,7 @@ import { demoBankUrl, type adminProfile, type adminPayInReview } from "@paysplit
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type ComponentProps, type ReactNode, useActionState, useEffect, useState } from "react";
+import { BrandLoader } from "../../components/ui/brand-loader";
 import type { z } from "zod";
 import { Button, buttonVariants } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
@@ -36,7 +37,7 @@ function MfaField({ state }: { state: AdminFormState }) {
 }
 
 function Submit({ pending, children }: { pending: boolean; children: ReactNode }) {
-  return <Button disabled={pending} type="submit" className={primary}>{pending ? "Please wait…" : children}</Button>;
+  return <Button disabled={pending} type="submit" className={primary}>{pending && <BrandLoader label="Please wait…" inline />}{children}</Button>;
 }
 
 export function AdminSignInForm() {

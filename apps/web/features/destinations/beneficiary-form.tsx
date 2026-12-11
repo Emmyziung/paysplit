@@ -118,7 +118,7 @@ export function BankChangeForm({ banks, beneficiary }: { banks: Bank[]; benefici
 export function RemoveBeneficiaryForm({ beneficiary }: { beneficiary: Beneficiary }) {
   const [state, action, pending] = useActionState(removeBeneficiary.bind(null, beneficiary.id), {});
   return (
-    <details className="rounded-xl border border-border bg-card p-5">
+    <details className="rounded-xl bg-field px-4 py-3">
       <summary className="cursor-pointer font-medium text-destructive">Remove Beneficiary</summary>
       <form action={action} className="mt-4 grid justify-items-start gap-3" aria-busy={pending}>
         <p className="text-sm text-muted-foreground">
@@ -129,7 +129,9 @@ export function RemoveBeneficiaryForm({ beneficiary }: { beneficiary: Beneficiar
           <input type="hidden" name="ruleId" value={beneficiary.linkedRule.id} />
           <input type="hidden" name="ruleRevision" value={beneficiary.linkedRule.revision} />
         </>}
-        <Button type="submit" variant="outline" className="border-destructive text-destructive" disabled={pending}>Confirm removal</Button>
+        <Button type="submit" variant="outline" className="border-destructive text-destructive" disabled={pending}>
+          {pending && <BrandLoader label="Removing Beneficiary…" inline />}Confirm removal
+        </Button>
         {state.error && <p role="alert" className="text-sm text-destructive">{state.error}</p>}
       </form>
     </details>

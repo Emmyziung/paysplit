@@ -57,10 +57,12 @@ test("an email-verified customer can save, edit and remove a Wallet at mobile wi
   await page.getByLabel("Target amount").fill("10000.50");
   await page.getByRole("button", { name: "Save", exact: true }).click();
 
-  await expect(page.getByRole("heading", { name: "Rainy day" })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Back to Wallets" })).toBeVisible();
-  await expect(page.getByText("₦0", { exact: true })).toBeVisible();
-  await expect(page.getByText("No Wallet activity yet.")).toBeVisible();
+  const wallet = page.getByRole("dialog", { name: "Rainy day" });
+  await expect(wallet).toBeVisible();
+  await expect(wallet.getByRole("heading", { name: "Rainy day" })).toBeFocused();
+  await expect(wallet.getByRole("link", { name: "Back to Wallets" })).toBeVisible();
+  await expect(wallet.getByText("₦0", { exact: true })).toBeVisible();
+  await expect(wallet.getByText("No Wallet activity yet.")).toBeVisible();
   await expect(page.getByRole("progressbar", { name: "Wallet target progress" })).toBeVisible();
   await page.setViewportSize({ width: 390, height: 844 });
   await capture(page, "wallet-detail-mobile");
@@ -70,7 +72,9 @@ test("an email-verified customer can save, edit and remove a Wallet at mobile wi
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
   expect(await accessibilityViolations(page)).toEqual([]);
 
-  await page.getByRole("link", { name: "Back to Wallets" }).click();
+  await page.keyboard.press("Escape");
+  await expect(page).toHaveURL(/\/wallets$/);
+  await expect(wallet).toHaveCount(0);
   const carousel = page.getByRole("list", { name: "Wallets" });
   const create = page.getByRole("link", { name: "Create Wallet", exact: true });
   await expect(carousel).toBeVisible();
@@ -87,8 +91,8 @@ test("an email-verified customer can save, edit and remove a Wallet at mobile wi
   await page.getByRole("link", { name: "Edit Wallet", exact: true }).click();
   await page.getByLabel("Target amount").clear();
   await page.getByRole("button", { name: "Save Wallet", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Rainy day" })).toBeVisible();
-  await expect(page.getByRole("progressbar", { name: "Wallet target progress" })).toHaveCount(0);
+  await expect(wallet).toBeVisible();
+  await expect(wallet.getByRole("progressbar", { name: "Wallet target progress" })).toHaveCount(0);
   await page.getByText("Remove Wallet", { exact: true }).focus();
   await page.keyboard.press("Enter");
   const remove = page.getByRole("button", { name: "Confirm removal" });
@@ -105,8 +109,12 @@ test("an email-verified customer can save, edit and remove a Wallet at mobile wi
   await page.getByLabel("Rule name").fill("Travel allocation");
   await page.getByLabel("Amount (₦)").fill("0.01");
   await page.getByRole("button", { name: "Save draft", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Travel allocation" })).toBeVisible();
-  await expect(page.getByText("Draft", { exact: true })).toBeVisible();
+  const draft = page.getByRole("dialog", { name: "Travel allocation" });
+  await expect(draft.getByText("Draft", { exact: true })).toBeVisible();
+
+  const missing = await page.goto(`/wallets/${randomUUID()}`);
+  expect(missing?.status()).toBe(404);
+  await expect(page.getByRole("heading", { name: "404 — Page not found" })).toBeVisible();
 });
 
 test("reviews and confirms an external rule and pauses it when the Beneficiary bank changes", async ({ page }) => {
@@ -140,7 +148,8 @@ test("reviews and confirms an external rule and pauses it when the Beneficiary b
   await expect(page.getByRole("button", { name: "Review & activate" })).toHaveCount(0);
   await capture(page, "split-rule-create-mobile-review");
   await page.getByRole("button", { name: "Save draft", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Rent allocation" })).toBeVisible();
+  const rule = page.getByRole("dialog", { name: "Rent allocation" });
+  await expect(rule).toBeVisible();
   await expect(page.getByRole("button", { name: "Review activation" })).toHaveCount(0);
   const ruleUrl = page.url();
 
@@ -178,25 +187,32 @@ test("reviews and confirms an external rule and pauses it when the Beneficiary b
   await page.getByRole("link", { name: "Edit rule" }).click();
   await page.getByLabel("Amount (₦)").fill("50000");
   await page.getByRole("button", { name: "Save changes" }).click();
-  await expect(page.getByRole("button", { name: "Confirm change" })).toBeVisible();
+  await expect(review.getByRole("button", { name: "Confirm change" })).toBeVisible();
   await page.getByRole("link", { name: "Cancel", exact: true }).click();
-  await expect(page.getByText("₦20,000", { exact: true })).toBeVisible();
+  await expect(rule.getByText("₦20,000", { exact: true })).toBeVisible();
 
   await page.getByRole("link", { name: "Edit rule" }).click();
   await page.getByLabel("Amount (₦)").fill("50000");
   await page.getByRole("button", { name: "Save changes" }).click();
   await page.getByLabel("Current password").fill(password);
   await page.getByRole("button", { name: "Confirm change" }).click();
-  await expect(page.getByText("₦50,000", { exact: true })).toBeVisible();
+  await expect(rule.getByText("₦50,000", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Pause rule" }).click();
   await page.getByRole("button", { name: "Review resumption" }).click();
+  await expect(review).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(rule).toBeVisible();
+  await rule.getByRole("button", { name: "Review resumption" }).click();
+  await expect(review).toBeVisible();
   await page.getByLabel("Current password").fill(password);
   await page.getByRole("button", { name: "Confirm resumption" }).click();
   await expect(page.getByRole("button", { name: "Pause rule" })).toBeVisible();
 
   await page.goto("/beneficiaries");
   await page.getByRole("link", { name: "View Beneficiary Family rent" }).click();
-  await expect(page.getByText("******0042", { exact: true })).toBeVisible();
+  const beneficiary = page.getByRole("dialog", { name: "Family rent" });
+  await expect(beneficiary.getByText("******0042", { exact: true })).toBeVisible();
+  await expect(page.getByText("0001000042", { exact: true })).toHaveCount(0);
   await capture(page, "beneficiary-detail-mobile-review");
   await page.getByRole("link", { name: "Change bank account" }).click();
   await page.getByLabel("Bank", { exact: true }).selectOption("001");
@@ -205,9 +221,9 @@ test("reviews and confirms an external rule and pauses it when the Beneficiary b
   await page.getByRole("button", { name: "Review bank change" }).click();
   await page.getByLabel("Current password").fill(password);
   await page.getByRole("button", { name: "Confirm bank change" }).click();
-  await expect(page.getByText("******0043", { exact: true })).toBeVisible();
+  await expect(beneficiary.getByText("******0043", { exact: true })).toBeVisible();
   await page.getByRole("link", { name: "Rent allocation" }).click();
-  await expect(page.getByText("Paused", { exact: true })).toBeVisible();
+  await expect(rule.getByText("Paused", { exact: true })).toBeVisible();
   await page.goto("/split-rules");
   await expect(page.getByText("Rent allocation")).toBeVisible();
   await capture(page, "split-rules-mobile");

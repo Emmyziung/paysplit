@@ -5,6 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
 import type { z } from "zod";
+import { BrandLoader } from "../../components/ui/brand-loader";
 import { AccountCopyControls } from "../salary-account/account-details-controls";
 import { CustomerDialog } from "./customer-dialog";
 import styles from "./customer-shell.module.css";
@@ -72,7 +73,7 @@ export function ProfileMenu({ name, shortName, initials }: { name: string; short
           </div>
           <div><dt>Account name</dt><dd>{details.value.accountName}</dd></div>
           <div><dt>Bank name</dt><dd>{details.value.bankName}</dd></div>
-        </dl> : details.status === "loading" ? <p role="status">Loading account details…</p>
+        </dl> : details.status === "loading" ? <BrandLoader label="Loading account details…" />
           : details.status === "restricted" ? <p>View Profile &amp; Settings for your salary account status.</p>
             : <p role="status">Account details are temporarily unavailable.</p>}
       </div>

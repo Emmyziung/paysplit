@@ -2,6 +2,8 @@ import "@fontsource-variable/arimo";
 import Image from "next/image";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { RetryButton } from "../../components/ui/retry-button";
+import { ScreenState } from "../../components/ui/screen-state";
 import { accountApi } from "../../lib/server/auth-api";
 import { notificationsApi } from "../../lib/server/notifications-api";
 import styles from "./customer-shell.module.css";
@@ -69,11 +71,7 @@ export async function CustomerShell({ page, children }: {
   );
 }
 
-export function AccountUnavailable({ path }: { path: "/dashboard" | "/onboarding" | "/welcome" | "/wallets" | "/beneficiaries" | "/split-rules" | "/salary-account" | "/salary-account/review" | "/transactions" | "/notifications" }) {
-  return (
-    <main className="mx-auto max-w-lg px-5 py-12">
-      <h1 className="text-2xl font-semibold">Account access is temporarily unavailable</h1>
-      <Link href={path} className="mt-3 inline-block text-link underline">Try again</Link>
-    </main>
-  );
+export function AccountUnavailable() {
+  return <ScreenState page description="Account access is temporarily unavailable. Please try again."
+    back={{ href: "/", label: "Back to home" }}><RetryButton /></ScreenState>;
 }

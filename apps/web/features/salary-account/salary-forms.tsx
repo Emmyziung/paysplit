@@ -2,6 +2,7 @@
 
 import type { SalaryDeposit } from "@paysplit/contracts/salary-account";
 import { useActionState, useState } from "react";
+import { BrandLoader } from "../../components/ui/brand-loader";
 import { Button } from "../../components/ui/button";
 import { clearSalaryPayer, resolveSalaryDeposit, retrySalaryAccount } from "./actions";
 
@@ -9,7 +10,7 @@ export function RetrySalaryAccount() {
   const [result, action, pending] = useActionState(retrySalaryAccount, {});
   return (
     <form action={action} className="grid gap-2">
-      <Button className="w-fit" disabled={pending}>{pending ? "Retrying…" : "Retry setup"}</Button>
+      <Button className="w-fit" disabled={pending}>{pending && <BrandLoader label="Retrying setup…" inline />}Retry setup</Button>
       {result.error && <p role="alert" className="text-sm text-destructive">{result.error}</p>}
       {result.saved && <p role="status" className="text-sm">Setup is queued. Check again shortly.</p>}
     </form>
@@ -21,7 +22,7 @@ export function DeleteEmployerForm() {
   return (
     <form action={action} className="grid gap-4" aria-busy={pending}>
       <p className="text-sm text-muted-foreground">PaySplit will ask you to confirm your next matching salary deposit to set up your employer again.</p>
-      <Button type="submit" className="min-h-12 bg-destructive text-white" disabled={pending}>{pending ? "Deleting…" : "Delete employer"}</Button>
+      <Button type="submit" className="min-h-12 bg-destructive text-white" disabled={pending}>{pending && <BrandLoader label="Deleting employer…" inline />}Delete employer</Button>
       {result.error && <p role="alert" className="text-sm text-destructive">{result.error}</p>}
     </form>
   );
@@ -63,7 +64,7 @@ export function ReviewSalaryForm({ deposit, missingAmount }: { deposit: SalaryDe
           <Button name="choice" value="no" variant="outline" disabled={pending}>No, this is another transfer</Button>
         </div>
       )}
-      {pending && <p role="status" className="text-sm">Saving your choice…</p>}
+      {pending && <BrandLoader label="Saving your choice…" />}
       {result.error && <p role="alert" className="text-sm text-destructive">{result.error}</p>}
     </form>
   );

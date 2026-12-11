@@ -11,7 +11,7 @@ import { splitExecutionApi } from "../../../../lib/server/split-execution-api";
 export const metadata: Metadata = { title: "Run Now" };
 
 export default async function RunNowPage({ searchParams }: { searchParams: Promise<{ after?: string; from?: string }> }) {
-  if (!await requireCustomer()) return <AccountUnavailable path="/split-rules" />;
+  if (!await requireCustomer()) return <AccountUnavailable />;
   const { after, from } = await searchParams;
   const cursor = resourceId.safeParse(after).data;
   const result = await splitExecutionApi.receipts(cursor);

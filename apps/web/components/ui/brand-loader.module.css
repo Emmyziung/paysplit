@@ -1,7 +1,6 @@
 .panel {
   display: grid;
   justify-items: center;
-  gap: 12px;
   padding: 24px;
 }
 
@@ -18,9 +17,10 @@
   animation: logo-cycle 1.8s ease-in-out infinite;
 }
 
-.label {
-  color: var(--color-muted-foreground);
-  font-size: 14px;
+.page {
+  display: grid;
+  min-height: 65dvh;
+  place-items: center;
 }
 
 @keyframes logo-cycle {

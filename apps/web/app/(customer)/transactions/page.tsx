@@ -2,6 +2,8 @@ import { transactionParams, transactionQuery, transactionStatus, transactionType
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
+import { RetryButton } from "../../../components/ui/retry-button";
+import { ScreenState } from "../../../components/ui/screen-state";
 import { CustomerDialog } from "../../../features/customer/customer-dialog";
 import { AccountUnavailable } from "../../../features/customer/customer-shell";
 import { formatNaira } from "../../../features/destinations/money";
@@ -28,7 +30,7 @@ function pageHref(values: PageOptions = {}) {
 }
 
 export default async function TransactionsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
-  if (!await requireCustomer()) return <AccountUnavailable path="/transactions" />;
+  if (!await requireCustomer()) return <AccountUnavailable />;
   const requested = await searchParams;
   const fromDashboard = requested.source === "dashboard" || requested.from === "dashboard";
   const query = Object.fromEntries(filterKeys.map((key) => {
@@ -133,7 +135,7 @@ export default async function TransactionsPage({ searchParams }: { searchParams:
           {transaction.executionId && <div><dt>Split</dt><dd><Link className="text-link" href={`/split-rules/history/${transaction.executionId}`}>View split details</Link></dd></div>}
         </dl>
         {transaction.receiptAvailable && <ReceiptActions transactionId={transaction.id} />}
-      </> : <p role="alert">Could not load transaction details. Try again shortly.</p>}
+      </> : <ScreenState description="We couldn’t load this transaction."><RetryButton /></ScreenState>}
     </CustomerDialog>}
   </WalletScreen>;
 }

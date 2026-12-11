@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type FormEvent, type MouseEvent } from "react";
+import { BrandLoader } from "../../components/ui/brand-loader";
 import styles from "./transactions.module.css";
 
 async function saveReport(url: string, options?: { share?: boolean; input?: { currentPassword: string } }) {
@@ -70,7 +71,7 @@ export function ReceiptActions({ transactionId }: { transactionId: string }) {
   return <div className={styles.exportActions} aria-busy={pending}>
     <a className={styles.exportButton} href={href} onClick={onDownload} download>Download receipt PDF</a>
     <button type="button" className={styles.exportSecondary} onClick={() => void download(href, { share: true })} disabled={pending}>Share receipt</button>
-    {(message || pending) && <p role={failed ? "alert" : "status"}>{pending ? "Preparing receipt…" : message}</p>}
+    {pending ? <BrandLoader label="Preparing receipt…" /> : message && <p role={failed ? "alert" : "status"}>{message}</p>}
   </div>;
 }
 
@@ -92,7 +93,7 @@ export function StatementForm({ today }: { today: string }) {
     </div>
     <div className={styles.exportActions}>
       <button type="submit" className={styles.exportButton} disabled={pending}>Download statement</button>
-      {(message || pending) && <p role={failed ? "alert" : "status"}>{pending ? "Preparing statement…" : message}</p>}
+      {pending ? <BrandLoader label="Preparing statement…" /> : message && <p role={failed ? "alert" : "status"}>{message}</p>}
     </div>
   </form>;
 }
@@ -114,7 +115,7 @@ export function PersonalDataForm() {
     </div>
     <div className={styles.exportActions}>
       <button type="submit" className={styles.exportButton} disabled={pending}>Download my data</button>
-      {(message || pending) && <p role={failed ? "alert" : "status"}>{pending ? "Preparing your data…" : message}</p>}
+      {pending ? <BrandLoader label="Preparing your data…" /> : message && <p role={failed ? "alert" : "status"}>{message}</p>}
     </div>
   </form>;
 }

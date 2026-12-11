@@ -11,7 +11,7 @@ import { requireCustomer } from "../../../../lib/server/require-customer";
 export const metadata: Metadata = { title: "Create Wallet" };
 
 export default async function NewWalletPage() {
-  if (!await requireCustomer()) return <AccountUnavailable path="/wallets" />;
+  if (!await requireCustomer()) return <AccountUnavailable />;
   return (
     <WalletScreen title="Destinations">
       <Suspense fallback={<BrandLoader label="Loading Wallets…" />}><WalletsContent /></Suspense>

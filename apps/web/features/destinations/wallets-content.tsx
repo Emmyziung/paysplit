@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { RetryButton } from "../../components/ui/retry-button";
+import { ScreenState } from "../../components/ui/screen-state";
 import { buttonVariants } from "../../components/ui/button";
 import { destinationsApi } from "../../lib/server/destinations-api";
 import { cn } from "../../lib/utils";
@@ -31,5 +33,5 @@ export async function WalletsContent({ after }: { after?: string }) {
       {result.value.nextCursor && <Link className="text-link" href={`/wallets?after=${result.value.nextCursor}`}>More Wallets</Link>}
       <WalletActivity />
     </div>
-  ) : <p role="alert">Could not load Wallets. <Link className="text-link underline" href="/wallets">Try again</Link></p>;
+  ) : <ScreenState description="We couldn’t load your wallets."><RetryButton /></ScreenState>;
 }

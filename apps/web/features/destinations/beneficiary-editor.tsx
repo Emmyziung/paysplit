@@ -19,7 +19,7 @@ async function NewRecipientFields() {
 }
 
 export async function NewBeneficiary() {
-  if (!await requireCustomer()) return <AccountUnavailable path="/beneficiaries" />;
+  if (!await requireCustomer()) return <AccountUnavailable />;
   return (
     <WalletScreen title="Destinations">
       <Suspense fallback={<BrandLoader label="Loading Beneficiaries…" />}><BeneficiariesContent /></Suspense>
@@ -31,7 +31,7 @@ export async function NewBeneficiary() {
 }
 
 export async function BeneficiaryEditor({ mode, id }: { mode: "edit" | "bank"; id: string }) {
-  if (!await requireCustomer()) return <AccountUnavailable path="/beneficiaries" />;
+  if (!await requireCustomer()) return <AccountUnavailable />;
   const parsed = resourceId.safeParse(id);
   if (!parsed.success) notFound();
   const [details, banks] = await Promise.all([

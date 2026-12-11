@@ -18,8 +18,6 @@
   background: #fff;
 }
 
-.detailPanel { border: 0; background: transparent; }
-
 .cards {
   display: grid;
   gap: 20px;
@@ -35,7 +33,7 @@
   scroll-snap-type: x proximity;
 }
 
-.walletCarousel > li, .stats > * { scroll-snap-align: start; }
+.walletCarousel > li { scroll-snap-align: start; }
 .carouselControls { display: flex; justify-content: flex-end; gap: 6px; margin-bottom: 4px; }
 .carouselControls > button { width: 38px; height: 38px; border-radius: 10px; background: #eef2f5; }
 .carouselControls > button:disabled { opacity: 0.45; }
@@ -63,23 +61,8 @@
   background: linear-gradient(#efe6fc, #fff);
 }
 
-.stats {
-  display: grid;
-  min-width: 0;
-  gap: 16px;
-}
-
-.stats:focus-visible { outline: 2px solid var(--color-ring); outline-offset: 3px; border-radius: 12px; }
-
-.stat {
-  min-width: 0;
-  border-radius: 20px;
-  padding: 20px;
-  background: #fff;
-}
-
 @media (min-width: 640px) {
-  .cards, .stats {
+  .cards {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
@@ -89,9 +72,6 @@
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
-  .stats {
-    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
-  }
 }
 
 @media (max-width: 639px) {
@@ -119,13 +99,6 @@
 
   .walletCarousel { gap: 12px; grid-auto-columns: minmax(245px, 88%); }
   .carouselControls { display: none; }
-  .stats {
-    grid-auto-flow: column;
-    grid-auto-columns: minmax(225px, 85%);
-    overflow-x: auto;
-    padding: 4px 4px 8px;
-    scroll-snap-type: x proximity;
-  }
 }
 
 .titleRow {
@@ -191,9 +164,5 @@
     min-height: 40px;
     color: var(--color-link);
     font-size: 13px;
-  }
-
-  .stat {
-    padding: 18px;
   }
 }

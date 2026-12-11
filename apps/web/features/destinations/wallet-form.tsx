@@ -75,7 +75,7 @@ export function WalletForm({ wallet }: { wallet?: Wallet }) {
 export function RemoveWalletForm({ wallet }: { wallet: Wallet }) {
   const [state, action, pending] = useActionState(removeWallet.bind(null, wallet.id), {});
   return (
-    <details className="rounded-xl bg-white p-5">
+    <details className="rounded-xl bg-field px-4 py-3">
       <summary className="cursor-pointer font-medium text-destructive">Remove Wallet</summary>
       <form action={action} className="mt-4 flex flex-col items-start gap-3" aria-busy={pending}>
         <p className="text-sm text-muted-foreground">

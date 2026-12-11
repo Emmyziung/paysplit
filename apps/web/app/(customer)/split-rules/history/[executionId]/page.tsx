@@ -13,7 +13,7 @@ import { splitExecutionApi } from "../../../../../lib/server/split-execution-api
 export const metadata: Metadata = { title: "Split details" };
 
 export default async function SplitDetailPage({ params }: { params: Promise<{ executionId: string }> }) {
-  if (!await requireCustomer()) return <AccountUnavailable path="/split-rules" />;
+  if (!await requireCustomer()) return <AccountUnavailable />;
   const id = resourceId.safeParse((await params).executionId).data;
   if (!id) notFound();
   const result = await splitExecutionApi.read(id);

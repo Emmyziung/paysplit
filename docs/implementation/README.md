@@ -1,6 +1,6 @@
 # PaySplit codebase guide
 
-This guide describes how the deployed application is organized. Use the [README](../../README.md) for setup and the [tool-choice writeup](../../TOOL_CHOICES.md) for the technology rationale.
+This guide describes how the deployed application is organized. Use the [README](../../README.md) for setup and the [tool-choice writeup](../../TOOL_CHOICES.md) for the technology rationale. [Demo video folder](https://drive.google.com/drive/folders/1Bxm6hiqda0cMfGieBj8zhlAhmli2DUDM?usp=sharing)
 
 ## Web and API
 
@@ -15,6 +15,10 @@ Paystack Test Mode receives simulated funds. Signed callbacks queue a provider r
 The transaction feed uses the provider payment time for salary history. Statements use ledger posting time and reconcile opening and closing balances. Receipts and statements are available through private download routes. The personal-data export requires password confirmation. [Transaction service](../../apps/api/src/modules/transactions/transactions.service.ts) · [Download routes](../../apps/api/src/modules/transactions/transactions.routes.ts)
 
 The same inbox data drives the header bell and the latest three notices on the dashboard. The scheduled worker sends Brevo email with a stable delivery key. Account closure checks balances and unresolved activity before revoking access while retaining financial records. [Notification service](../../apps/api/src/modules/notifications/notifications.service.ts) · [Email delivery](../../apps/api/src/modules/notifications/email-worker.ts) · [Account closure](../../apps/api/src/modules/customer-settings/closure-worker.ts)
+
+## Interface follow-up
+
+See the [implementation record for loading, error states, and detail dialogs](UI_LOADING_ERRORS_AND_DETAILS.md).
 
 ## Sandbox evidence and scope
 

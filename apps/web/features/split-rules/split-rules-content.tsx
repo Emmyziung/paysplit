@@ -1,6 +1,9 @@
 import type { SplitRuleView } from "@paysplit/contracts/split-rules";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { LinkLoader } from "../../components/ui/link-loader";
+import { RetryButton } from "../../components/ui/retry-button";
+import { ScreenState } from "../../components/ui/screen-state";
 import { splitRulesApi } from "../../lib/server/split-rules-api";
 import { AllocationForecast } from "./allocation-forecast";
 import { formatAllocation } from "./split-rule-summary";
@@ -27,7 +30,7 @@ function RulesTable({ rules }: { rules: SplitRuleView[] }) {
         <tbody>
           {rules.map((rule) => (
             <tr key={rule.id}>
-              <th scope="row"><Link href={`/split-rules/${rule.id}`} className={styles.ruleLink}>{rule.name}</Link></th>
+              <th scope="row"><Link href={`/split-rules/${rule.id}`} className={styles.ruleLink} aria-label={rule.name}>{rule.name}<LinkLoader label="Opening split rule…" /></Link></th>
               <td className={styles.destination}>{rule.destination.name} · {rule.destination.kind === "wallet" ? "Wallet" : "Beneficiary"}</td>
               <td className={styles.method}>{formatAllocation(rule.allocation)}</td>
               <td className={styles.priority}><span className={styles.mobileOnly}>Priority </span>{rule.priority}</td>
@@ -69,7 +72,7 @@ export async function SplitRulesContent({ status, after }: { status?: Status; af
           {result.value.items.length ? <RulesTable rules={result.value.items} /> : <p className={styles.empty}>No {status ? `${status} ` : ""}split rules yet.</p>}
           {result.value.nextCursor && <Link className="text-link"
             href={`/split-rules?${new URLSearchParams({ ...(status ? { status } : {}), after: result.value.nextCursor })}`}>More rules</Link>}
-        </> : <p role="alert" className={styles.empty}>Could not load split rules. Refresh to try again.</p>}
+        </> : <ScreenState description="We couldn’t load your split rules."><RetryButton /></ScreenState>}
       </section>
     </div>
   );

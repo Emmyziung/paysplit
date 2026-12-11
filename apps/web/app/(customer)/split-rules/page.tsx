@@ -15,7 +15,7 @@ import { requireCustomer } from "../../../lib/server/require-customer";
 export const metadata: Metadata = { title: "Split Rules" };
 
 export default async function SplitRulesPage({ searchParams }: { searchParams: Promise<{ status?: string; after?: string }> }) {
-  if (!await requireCustomer()) return <AccountUnavailable path="/split-rules" />;
+  if (!await requireCustomer()) return <AccountUnavailable />;
   const [requested, salary, eligible] = await Promise.all([
     searchParams, salaryAccountApi.overview(), splitExecutionApi.receipts(undefined, "1"),
   ]);

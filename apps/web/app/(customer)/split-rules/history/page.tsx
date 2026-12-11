@@ -11,7 +11,7 @@ import { splitExecutionApi } from "../../../../lib/server/split-execution-api";
 export const metadata: Metadata = { title: "Split History" };
 
 export default async function SplitHistoryPage({ searchParams }: { searchParams: Promise<{ after?: string; ruleId?: string; walletId?: string }> }) {
-  if (!await requireCustomer()) return <AccountUnavailable path="/split-rules" />;
+  if (!await requireCustomer()) return <AccountUnavailable />;
   const requested = await searchParams;
   const query = new URLSearchParams();
   for (const key of ["after", "ruleId", "walletId"] as const) {

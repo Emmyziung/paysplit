@@ -51,12 +51,12 @@ export default async function SalaryAccountPage({ searchParams }: {
 }) {
   const query = await searchParams;
   const customer = await requireCustomer({ allowSalaryReview: query.action === "close-account" });
-  if (!customer) return <AccountUnavailable path="/salary-account" />;
+  if (!customer) return <AccountUnavailable />;
   const cursor = resourceId.safeParse(query.after).data;
   const [result, profile, preferences] = await Promise.all([salaryAccountApi.overview(cursor), onboardingApi.overview(), notificationsApi.preferences()]);
   if (result.status === "signed-out" || profile.status === "signed-out") redirect("/sign-in");
   if (result.status === "not-found" && cursor) redirect("/salary-account#confirmed-deposits");
-  if (result.status !== "ok" || profile.status !== "ok") return <AccountUnavailable path="/salary-account" />;
+  if (result.status !== "ok" || profile.status !== "ok") return <AccountUnavailable />;
   const view = result.value;
   const { country, phone } = profile.value.profile;
   const verification = verificationCopy(profile.value);

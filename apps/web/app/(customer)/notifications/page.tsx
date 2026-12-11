@@ -3,6 +3,8 @@ import { notificationFilter } from "@paysplit/contracts/notifications";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { RetryButton } from "../../../components/ui/retry-button";
+import { ScreenState } from "../../../components/ui/screen-state";
 import { AccountUnavailable, CustomerShell } from "../../../features/customer/customer-shell";
 import { NoticeList } from "../../../features/notifications/notice-list";
 import styles from "../../../features/notifications/notifications.module.css";
@@ -16,7 +18,7 @@ const labels = { all: "All", unread: "Unread", read: "Read" };
 export default async function NotificationsPage({ searchParams }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  if (!await requireCustomer({ allowSalaryReview: true })) return <AccountUnavailable path="/notifications" />;
+  if (!await requireCustomer({ allowSalaryReview: true })) return <AccountUnavailable />;
   const input = await searchParams;
   const filter = notificationFilter.safeParse(input.filter).data ?? "all";
   const after = resourceId.safeParse(input.after).data;
@@ -38,7 +40,7 @@ export default async function NotificationsPage({ searchParams }: {
           aria-current={value === filter ? "page" : undefined}>{labels[value]}</Link>)}
       </nav>
       {input.result === "unavailable" && <p role="alert" className={styles.message}>Could not open that notification.</p>}
-      {result.status !== "ok" ? <p role="alert" className={styles.message}>Could not load notifications. <Link href={filterHref(filter)}>Try again</Link></p>
+      {result.status !== "ok" ? <ScreenState description="We couldn’t load your notifications."><RetryButton /></ScreenState>
         : result.value.items.length ? <NoticeList items={result.value.items} filter={filter} after={after} />
           : <p className={styles.message}>{filter === "all" ? "No notifications yet." : `No ${filter} notifications.`}</p>}
       {result.status === "ok" && result.value.nextCursor && <Link className={styles.next}

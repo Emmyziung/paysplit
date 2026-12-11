@@ -10,7 +10,7 @@ import { requireCustomer } from "../../../lib/server/require-customer";
 export const metadata: Metadata = { title: "Beneficiaries" };
 
 export default async function BeneficiariesPage({ searchParams }: { searchParams: Promise<{ after?: string }> }) {
-  if (!await requireCustomer()) return <AccountUnavailable path="/beneficiaries" />;
+  if (!await requireCustomer()) return <AccountUnavailable />;
   const after = resourceId.safeParse((await searchParams).after).data;
   return (
     <WalletScreen title="Destinations">

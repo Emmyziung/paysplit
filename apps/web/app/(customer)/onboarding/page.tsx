@@ -17,10 +17,10 @@ export const maxDuration = 90;
 const profileSteps = ["Profile Basics", "Identity Verification", "Biometrics Liveness"];
 
 export default async function OnboardingPage({ searchParams }: { searchParams: Promise<{ edit?: string; returned?: string }> }) {
-  if (!await requireCustomer()) return <AccountUnavailable path="/onboarding" />;
+  if (!await requireCustomer()) return <AccountUnavailable />;
   const result = await onboardingApi.overview();
   if (result.status === "signed-out") redirect("/sign-in");
-  if (result.status !== "ok") return <AccountUnavailable path="/onboarding" />;
+  if (result.status !== "ok") return <AccountUnavailable />;
   const view = result.value;
   if (view.verification.completed) redirect("/dashboard");
   const query = await searchParams;

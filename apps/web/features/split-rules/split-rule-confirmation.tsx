@@ -11,17 +11,16 @@ import { Label } from "../../components/ui/label";
 import { confirmSplitRule } from "./split-rule-actions";
 import { ActiveBudget, formatAllocation } from "./split-rule-summary";
 
-export function SplitRuleConfirmation({ review, cancelHref, inDialog = false }: {
-  review: z.infer<typeof splitRuleReview>; cancelHref?: string; inDialog?: boolean;
+export function SplitRuleConfirmation({ review, cancelHref, onCancel }: {
+  review: z.infer<typeof splitRuleReview>; cancelHref?: string; onCancel?: () => void;
 }) {
   const id = review.current.id;
   const [state, action, pending] = useActionState(confirmSplitRule.bind(null, id), {});
   const button = review.operation === "amend" ? "Confirm change" : review.operation === "resume" ? "Confirm resumption" : "Confirm activation";
   return (
-    <form action={action} className={inDialog ? "grid gap-4" : "grid gap-4 rounded-2xl bg-card p-5 sm:p-8"} aria-busy={pending}>
-      {!inDialog && <h2 className="text-xl font-semibold">Review split rule</h2>}
+    <form action={action} className="grid gap-4" aria-busy={pending}>
       <input type="hidden" name="reviewId" value={review.reviewId} />
-      <dl className="grid gap-3 sm:grid-cols-2">
+      <dl className="grid gap-3 wrap-anywhere sm:grid-cols-2">
         <div><dt className="text-sm text-muted-foreground">Rule</dt><dd>{review.proposed.name}</dd></div>
         <div><dt className="text-sm text-muted-foreground">Destination</dt><dd>{review.proposed.destination.name} · {review.proposed.destination.category}</dd></div>
         <div><dt className="text-sm text-muted-foreground">Allocation</dt><dd>{formatAllocation(review.proposed.allocation)}</dd></div>
@@ -41,7 +40,8 @@ export function SplitRuleConfirmation({ review, cancelHref, inDialog = false }: 
       </div>}
       {state.error && <p role="alert" className="text-sm text-destructive">{state.error}</p>}
       <div className="flex flex-wrap items-center justify-end gap-4">
-        <Link href={cancelHref ?? `/split-rules/${id}`} className="inline-flex min-h-11 items-center px-2 text-link">Cancel</Link>
+        {onCancel ? <Button type="button" variant="link" className="min-h-11" onClick={onCancel}>Cancel</Button>
+          : <Link href={cancelHref ?? `/split-rules/${id}`} className="inline-flex min-h-11 items-center px-2 text-link">Cancel</Link>}
         <Button type="submit" disabled={pending}>
           {pending && <BrandLoader label="Confirming…" inline />}{button}
         </Button>

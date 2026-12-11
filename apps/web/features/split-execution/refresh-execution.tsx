@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useTransition } from "react";
+import { BrandLoader } from "../../components/ui/brand-loader";
 import { Button } from "../../components/ui/button";
 
 export function RefreshExecution() {
@@ -18,7 +19,7 @@ export function RefreshExecution() {
 
   return (
     <Button type="button" variant="outline" className="w-fit" disabled={pending} onClick={() => refresh(() => router.refresh())}>
-      {pending ? "Checking status…" : "Refresh status"}
+      {pending && <BrandLoader label="Checking status…" inline />}Refresh status
     </Button>
   );
 }

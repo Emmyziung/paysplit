@@ -36,7 +36,7 @@ async function NewRuleFields({ selectedId }: { selectedId?: string }) {
 }
 
 export default async function NewSplitRulePage({ searchParams }: { searchParams: Promise<{ destination?: string }> }) {
-  if (!await requireCustomer()) return <AccountUnavailable path="/split-rules" />;
+  if (!await requireCustomer()) return <AccountUnavailable />;
   const selectedId = resourceId.safeParse((await searchParams).destination).data;
   return (
     <WalletScreen area="split-rules" title="Split Rules">

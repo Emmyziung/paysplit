@@ -15,13 +15,13 @@ export const metadata: Metadata = { title: "Review salary deposit" };
 export default async function SalaryReviewPage({ searchParams }: {
   searchParams: Promise<{ deposit?: string; changed?: string; after?: string }>;
 }) {
-  if (!await requireCustomer({ allowSalaryReview: true })) return <AccountUnavailable path="/salary-account/review" />;
+  if (!await requireCustomer({ allowSalaryReview: true })) return <AccountUnavailable />;
   const query = await searchParams;
   const requested = resourceId.safeParse(query.deposit).data;
   const cursor = resourceId.safeParse(query.after).data;
   const result = await salaryAccountApi.overview(cursor);
   if (result.status === "signed-out") redirect("/sign-in");
-  if (result.status !== "ok") return <AccountUnavailable path="/salary-account/review" />;
+  if (result.status !== "ok") return <AccountUnavailable />;
   const view = result.value;
   const deposit = view.monthReview ?? view.depositReview ?? view.deposits.find((item) => item.id === requested && item.reviewReason);
   if (view.status !== "active" || !deposit) redirect("/salary-account");

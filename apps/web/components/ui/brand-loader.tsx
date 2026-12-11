@@ -6,7 +6,11 @@ export function BrandLoader({ label, inline = false }: { label: string; inline?:
   return (
     <span className={inline ? styles.inline : styles.panel} role="status">
       <Image className={styles.mark} src="/landing/brand-mark.svg" alt="" width={size} height={size} />
-      <span className={inline ? "sr-only" : styles.label}>{label}</span>
+      <span className="sr-only">{label}</span>
     </span>
   );
+}
+
+export function PageLoader({ label }: { label: string }) {
+  return <main className={styles.page}><BrandLoader label={label} /></main>;
 }

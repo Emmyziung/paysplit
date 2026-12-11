@@ -1,10 +1,9 @@
 "use client";
 
-import { Button } from "../../components/ui/button";
+import { RetryButton } from "../../components/ui/retry-button";
+import { ScreenState } from "../../components/ui/screen-state";
 
-export default function AdminError({ reset }: { reset: () => void }) {
-  return <main className="grid justify-items-start gap-4 p-6">
-    <h1 className="text-xl font-semibold">Admin data is temporarily unavailable</h1>
-    <Button type="button" variant="outline" onClick={reset}>Try again</Button>
-  </main>;
+export default function AdminError({ retry }: { retry: () => void }) {
+  return <ScreenState page description="We couldn’t load admin data. Please try again."
+    back={{ href: "/admin", label: "Back to admin" }}><RetryButton retry={retry} /></ScreenState>;
 }

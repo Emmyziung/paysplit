@@ -1,3 +1,5 @@
+import { BrandLoader } from "../../../components/ui/brand-loader";
+
 export default function LoadingAdmin() {
-  return <p role="status" className="text-sm text-muted-foreground">Loading admin data…</p>;
+  return <BrandLoader label="Loading admin data…" />;
 }

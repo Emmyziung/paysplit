@@ -13,7 +13,7 @@ export const maxDuration = 90;
 
 export default async function WelcomePage() {
   const customer = await requireCustomer();
-  if (!customer) return <AccountUnavailable path="/welcome" />;
+  if (!customer) return <AccountUnavailable />;
   return (
     <AccountModal layout="welcome" labelledBy="welcome-title">
       <WelcomeArt />

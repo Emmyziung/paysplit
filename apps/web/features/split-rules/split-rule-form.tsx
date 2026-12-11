@@ -37,9 +37,10 @@ export function SplitRuleForm({ destinations, selected, rule, canActivate = fals
   const [priority, setPriority] = useState(String(rule?.priority ?? 1));
 
   if (state.review) {
-    return rule ? <SplitRuleConfirmation review={state.review} /> : (
-      <CustomerDialog key="review" title="Review split rule" closeHref="/split-rules">
-        <SplitRuleConfirmation review={state.review} cancelHref="/split-rules" inDialog />
+    const detailHref = rule ? `/split-rules/${rule.id}` : "/split-rules";
+    return (
+      <CustomerDialog key="review" title="Review split rule" closeHref={detailHref}>
+        <SplitRuleConfirmation review={state.review} cancelHref={detailHref} />
       </CustomerDialog>
     );
   }
@@ -57,7 +58,7 @@ export function SplitRuleForm({ destinations, selected, rule, canActivate = fals
   }
 
   const form = (
-    <form action={action} onReset={(event) => event.preventDefault()} className={rule ? "grid gap-5 rounded-2xl bg-card p-5 sm:p-8" : "grid gap-5"} aria-busy={pending}>
+    <form action={action} onReset={(event) => event.preventDefault()} className="grid gap-5" aria-busy={pending}>
       {rule && <input type="hidden" name="revision" value={rule.revision} />}
       <div className="space-y-2">
         <Label htmlFor="rule-name">Rule name</Label>
@@ -106,5 +107,6 @@ export function SplitRuleForm({ destinations, selected, rule, canActivate = fals
       </div>
     </form>
   );
-  return rule ? form : <CustomerDialog title="Create split rule" closeHref="/split-rules">{form}</CustomerDialog>;
+  return <CustomerDialog title={rule ? "Edit split rule" : "Create split rule"}
+    closeHref={rule ? `/split-rules/${rule.id}` : "/split-rules"}>{form}</CustomerDialog>;
 }

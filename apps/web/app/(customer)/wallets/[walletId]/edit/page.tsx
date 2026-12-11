@@ -10,7 +10,7 @@ import { requireCustomer } from "../../../../../lib/server/require-customer";
 export const metadata: Metadata = { title: "Edit Wallet" };
 
 export default async function EditWalletPage({ params }: { params: Promise<{ walletId: string }> }) {
-  if (!await requireCustomer()) return <AccountUnavailable path="/wallets" />;
+  if (!await requireCustomer()) return <AccountUnavailable />;
   const parsedId = resourceId.safeParse((await params).walletId);
   if (!parsedId.success) notFound();
   const result = await destinationsApi.read(parsedId.data);

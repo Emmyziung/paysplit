@@ -122,7 +122,7 @@ function WalletPreview({ wallets }: { wallets: Wallet[] | undefined }) {
 
 export default async function DashboardPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const customer = await requireCustomer();
-  if (!customer) return <AccountUnavailable path="/dashboard" />;
+  if (!customer) return <AccountUnavailable />;
   const requested = await searchParams;
   const month = salaryMonth.safeParse(requested.month).data;
   const activity = transactionCategory.safeParse(requested.activity).data;

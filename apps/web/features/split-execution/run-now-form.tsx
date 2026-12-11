@@ -2,6 +2,7 @@
 
 import type { ExecutionReview } from "@paysplit/contracts/split-execution";
 import { useActionState, useState } from "react";
+import { BrandLoader } from "../../components/ui/brand-loader";
 import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
 import { Label } from "../../components/ui/label";
@@ -24,7 +25,7 @@ function Confirmation({ review }: { review: ExecutionReview }) {
         <Input id="run-now-password" name="password" type="password" autoComplete="current-password" maxLength={72} required />
       </div>
       {result.error && <p role="alert" className="text-sm text-destructive">{result.error}</p>}
-      <Button type="submit" disabled={pending} className="min-h-12">{pending ? "Confirming…" : "Confirm split"}</Button>
+      <Button type="submit" disabled={pending} className="min-h-12">{pending && <BrandLoader label="Confirming…" inline />}Confirm split</Button>
     </form>
   );
 }
@@ -45,7 +46,7 @@ export function RunNowForm({ deposits }: { deposits: readonly Deposit[] }) {
             {formatNaira(deposit.amountMinor)} received {formatSalaryDate(deposit.paidAt)} · {formatSalaryMonth(deposit.month)}
           </option>)}
         </select>
-        <Button type="submit" variant="outline" disabled={pending || !receiptId}>{pending ? "Reviewing…" : "Review split"}</Button>
+        <Button type="submit" variant="outline" disabled={pending || !receiptId}>{pending && <BrandLoader label="Preparing review…" inline />}Review split</Button>
         {result.error && !pending && <p role="alert" className="text-sm text-destructive">{result.error}</p>}
       </form>
       {review && <>

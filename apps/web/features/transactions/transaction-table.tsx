@@ -1,5 +1,7 @@
 import { transactionLabels, type Transaction } from "@paysplit/contracts/transactions";
 import Link from "next/link";
+import { RetryButton } from "../../components/ui/retry-button";
+import { ScreenState } from "../../components/ui/screen-state";
 import { formatNaira } from "../destinations/money";
 import styles from "./transactions.module.css";
 
@@ -29,6 +31,7 @@ export function TransactionStatus({ status }: { status: Transaction["status"] })
 export function TransactionTable({ items, detailHref, full = false, unavailable = false, filtered = false }: {
   items: readonly Transaction[]; detailHref: (id: string) => string; full?: boolean; unavailable?: boolean; filtered?: boolean;
 }) {
+  if (unavailable) return <ScreenState description="We couldn’t load these transactions."><RetryButton /></ScreenState>;
   return <div className={`${styles.tableCard} ${full ? styles.full : ""}`}>
     <table className={styles.table} aria-label={full ? "Transactions and splits history" : "Recent activity"}>
       <thead><tr>
@@ -52,8 +55,8 @@ export function TransactionTable({ items, detailHref, full = false, unavailable 
         </tr>;
       })}</tbody>
     </table>
-    {items.length === 0 && <p className={styles.empty} role={unavailable ? "alert" : undefined}>
-      {unavailable ? "Could not load transactions. Try again shortly." : filtered ? "No transactions match these filters." : "No transactions yet"}
+    {items.length === 0 && <p className={styles.empty}>
+      {filtered ? "No transactions match these filters." : "No transactions yet"}
     </p>}
   </div>;
 }

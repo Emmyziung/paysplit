@@ -1,0 +1,83 @@
+.page, .region {
+  display: grid;
+  min-width: 0;
+  place-items: center;
+  padding: clamp(16px, 4vw, 40px);
+}
+
+.page {
+  min-height: 100dvh;
+  background: #f5f9fc;
+}
+
+.region { min-height: 260px; }
+
+.card {
+  display: grid;
+  width: min(100%, 31rem);
+  justify-items: center;
+  gap: 12px;
+  padding: clamp(24px, 6vw, 48px);
+  border-radius: 28px;
+  background: linear-gradient(155deg, #fff 56%, #edf6fd);
+  box-shadow: 0 14px 44px rgb(16 24 40 / 8%);
+  text-align: center;
+}
+
+.illustration {
+  display: grid;
+  width: 120px;
+  height: 104px;
+  place-items: center;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at center, #deedff, transparent 72%);
+  filter: drop-shadow(0 10px 9px rgb(8 75 126 / 24%));
+}
+
+.triangle {
+  display: grid;
+  width: 84px;
+  height: 78px;
+  place-items: end center;
+  padding-bottom: 10px;
+  clip-path: polygon(45% 4%, 50% 1%, 55% 4%, 99% 85%, 99% 92%, 94% 97%, 6% 97%, 1% 92%, 1% 85%);
+  transform: rotate(-8deg);
+  background: linear-gradient(143deg, #dbf5ff 8%, #6ebdf2 37%, #0873bc 73%, #084573 98%);
+  color: white;
+  font-size: 33px;
+  font-weight: 750;
+  line-height: 1;
+  text-shadow: 0 2px 3px #07507d;
+}
+
+.card[data-kind="not-found"] .triangle { transform: rotate(8deg); }
+
+.card h1, .card h2 {
+  font-size: clamp(22px, 4vw, 31px);
+  font-weight: 650;
+  line-height: 1.2;
+}
+
+.card p {
+  max-width: 34ch;
+  color: var(--color-muted-foreground);
+  font-size: 15px;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px 16px;
+  margin-top: 6px;
+}
+
+.back {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-link);
+  font-size: 14px;
+  font-weight: 600;
+}

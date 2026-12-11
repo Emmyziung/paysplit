@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
+import { BrandLoader } from "../../components/ui/brand-loader";
 import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
 import { Label } from "../../components/ui/label";
@@ -14,7 +15,7 @@ export function ClosureForm() {
       <Input id="closure-password" name="currentPassword" type="password" maxLength={72} autoComplete="current-password" required />
     </div>
     <Button type="submit" variant="outline" className="border-destructive text-destructive" disabled={pending}>
-      {pending ? "Closing account…" : "Permanently close account"}
+      {pending && <BrandLoader label="Closing account…" inline />}Permanently close account
     </Button>
     {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
   </form>;
