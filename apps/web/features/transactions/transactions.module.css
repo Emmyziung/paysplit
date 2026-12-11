@@ -32,6 +32,28 @@
 .details { display: grid; gap: 10px; margin-top: 16px; }
 .details div { display: flex; justify-content: space-between; gap: 12px; font-size: 14px; color: #505b63; }
 .details dd { color: #171918; text-align: end; overflow-wrap: anywhere; min-width: 0; }
+.filters { display: grid; gap: 10px; margin: 0 6px 12px; }
+.searchBar, .exportActions { display: flex; align-items: end; flex-wrap: wrap; gap: 10px; }
+.searchBar label { flex: 1 1 15rem; max-width: 28rem; }
+.filters summary { width: fit-content; min-height: 36px; padding: 6px 0; cursor: pointer; color: #075e97; }
+.filters details > button { margin-top: 10px; }
+.filters label, .reportFields label { display: grid; min-width: 0; gap: 5px; font-size: 13px; }
+.filters :is(input, select), .reportFields :is(input, select) {
+  min-width: 0; width: 100%; min-height: 42px; padding: 7px 10px;
+  border: 1px solid #c3cdd5; border-radius: 8px; background: white; color: #171918; font: inherit;
+}
+.exportButton, .exportSecondary {
+  display: inline-flex; align-items: center; justify-content: center; min-height: 42px; border: 1px solid #075e97;
+  border-radius: 9px; padding: 7px 13px; font-size: 14px; font-weight: 500; color: #075e97; background: white;
+}
+.exportButton { color: white; background: #075e97; }
+.exportButton:hover { background: #064c79; }
+.exportSecondary:hover { background: #edf6fc; }
+.exportActions { margin-top: 16px; }
+.exportActions p { flex: 1 0 100%; font-size: 14px; }
+.reportForm { display: grid; gap: 16px; font-size: 14px; }
+.reportForm .exportActions { margin-top: 0; }
+.reportFields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 145px), 1fr)); gap: 10px; }
 
 @media (max-width: 700px) {
   .full .table { display: block; }

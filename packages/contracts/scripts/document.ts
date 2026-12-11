@@ -25,7 +25,7 @@ import {
   executionResult, executionReview, runNowConfirmation, runNowInput,
 } from "../src/split-execution.ts";
 
-import { transactionPage, transactionParams, transactionPaths, transactionQuery, transactionView } from "../src/transactions.ts";
+import { personalDataInput, statementQuery, transactionPage, transactionParams, transactionPaths, transactionQuery, transactionView } from "../src/transactions.ts";
 import { adminCustomerDetail, adminCustomerQuery, adminCustomers, adminIdParams, adminMfaChallenge, adminMfaInput, adminOverview,
   adminPageQuery, adminPasswordInput, adminPaths, adminPayInConfirmation, adminPayInDetail, adminPayInHandoff, adminPayInInput,
   adminPayInReview, adminPayInRuns, adminProfile, adminProfileInput, adminRecoveryInput, adminSalaryReceipt, adminSalaryTransactions,
@@ -88,7 +88,7 @@ function configurationOperation(
   operationId: string,
   { result, path, query, body, status = 200, throttled = false }: {
     result?: ZodType; path?: typeof destinationParams | typeof splitRuleParams | typeof salaryDepositParams | typeof executionParams | typeof transactionParams | typeof adminIdParams;
-    query?: typeof destinationQuery | typeof splitRuleQuery | typeof listPage | typeof executionQuery | typeof salaryOverviewQuery | typeof executionDashboardQuery | typeof transactionQuery | typeof adminCustomerQuery | typeof adminTransactionQuery;
+    query?: typeof destinationQuery | typeof splitRuleQuery | typeof listPage | typeof executionQuery | typeof salaryOverviewQuery | typeof executionDashboardQuery | typeof transactionQuery | typeof statementQuery | typeof adminCustomerQuery | typeof adminTransactionQuery;
     body?: ZodType; status?: number; throttled?: boolean;
   },
 ) {
@@ -113,6 +113,24 @@ function configurationOperation(
       422: problem("Invalid fields, recipient, or active budget"),
       429: onboardingResponses[429],
       503: problem("Destination or rule service temporarily unavailable"),
+    },
+  };
+}
+
+function downloadOperation(operationId: string, parameters: Parameters<typeof configurationOperation>[1], formats: string[]) {
+  const operation = configurationOperation(operationId, { ...parameters, throttled: true });
+  return {
+    ...operation,
+    responses: {
+      ...operation.responses,
+      200: {
+        description: "Authorized attachment",
+        headers: {
+          "Content-Disposition": { schema: { type: "string" as const } },
+          "Cache-Control": { schema: { type: "string" as const, example: "private, no-store" } },
+        },
+        content: Object.fromEntries(formats.map((type) => [type, { schema: { type: "string" as const, format: "binary" } }])),
+      },
     },
   };
 }
@@ -224,6 +242,9 @@ export const document = createDocument({
     [executionPaths.dashboard]: { get: configurationOperation("readSplitDashboard", { result: executionDashboard, query: executionDashboardQuery }) },
     [transactionPaths.collection]: { get: configurationOperation("listTransactions", { result: transactionPage, query: transactionQuery }) },
     [transactionPaths.detail]: { get: configurationOperation("readTransaction", { result: transactionView, path: transactionParams }) },
+    [transactionPaths.receipt]: { get: downloadOperation("downloadTransactionReceipt", { path: transactionParams }, ["application/pdf"]) },
+    [transactionPaths.statement]: { get: downloadOperation("downloadSalaryAccountStatement", { query: statementQuery }, ["text/csv", "application/pdf"]) },
+    [transactionPaths.personalData]: { post: downloadOperation("downloadCustomerData", { body: personalDataInput }, ["application/json"]) },
     [executionPaths.receipts]: { get: configurationOperation("listRunNowDeposits", { result: executionReceipts, query: listPage }) },
     [executionPaths.review]: { post: configurationOperation("reviewRunNow", { result: executionReview, body: runNowInput }) },
     [executionPaths.confirm]: { post: configurationOperation("confirmRunNow", { result: executionResult, body: runNowConfirmation, throttled: true }) },

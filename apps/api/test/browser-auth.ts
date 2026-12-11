@@ -161,7 +161,7 @@ const app = createApp(db, {
   bffToken: BFF_TOKEN, auth, onboarding,
   admin: createAdminRouter(db, adminAuth, BFF_TOKEN, createAdminService(db, adminAuth, eligibility, encryption, true)),
   splitExecution,
-  transactions: createTransactions(db),
+  transactions: createTransactions(db, limit),
   salary,
   salaryProvisioning: async () => ({ activated: 0, failed: 0 }),
   destinations: createDestinationsService(destinations, { encryption, limit, provider: fixtureRecipients }),

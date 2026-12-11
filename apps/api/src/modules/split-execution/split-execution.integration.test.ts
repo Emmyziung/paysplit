@@ -21,6 +21,7 @@ import { onboardingRepository } from "../onboarding/onboarding.repository.ts";
 import { createOnboardingService } from "../onboarding/onboarding.service.ts";
 import { createSplitRulesService } from "../split-rules/split-rules.service.ts";
 import { createTransactions } from "../transactions/transactions.service.ts";
+import { receiptPdf, statementCsv } from "../transactions/transaction-documents.ts";
 import { createSplitExecution } from "./split-execution.service.ts";
 
 const url = process.env.DATABASE_URL;
@@ -58,10 +59,9 @@ async function fixture() {
   } });
   const { credential } = await createSessionService(createSessionRepository(db)).issue(id, 0);
   const actor = { customerId: id, sessionDigest: sessionDigest(credential), requestId: randomUUID() };
-  const deposit = async () => {
+  const deposit = async (paidAt = new Date()) => {
     const reference = randomUUID();
-    const paidAt = new Date();
-    const input = { providerPaymentId: randomUUID(), reference, amountMinor: 100_000n, paidAt, verifiedAt: paidAt,
+    const input = { providerPaymentId: randomUUID(), reference, amountMinor: 100_000n, paidAt, verifiedAt: new Date(),
       providerCustomerCode: id, receiverAccountNumber: "1000000042", payer: demoBankPayer };
     expect(await salary.postDeposit(input, input.amountMinor)).toBe("posted");
     return { input, receipt: await db.salaryReceipt.findUniqueOrThrow({ where: { reference } }) };
@@ -232,6 +232,10 @@ it("reads each posted movement once and projects active rules from expected sala
   await expect(transactions.list(other.actor.customerId, { limit: 1, after: first.items[0].id })).rejects.toMatchObject({ code: "RESOURCE_NOT_FOUND" });
   expect(await transactions.list(customerId, { limit: 10, category: "wallet" })).toMatchObject({ total: 2 });
   expect(await transactions.list(customerId, { limit: 10, category: "beneficiary" })).toMatchObject({ total: 0, items: [] });
+  expect(await transactions.list(customerId, {
+    limit: 10, search: "eMeRgEnCy", type: "wallet_allocation", status: "confirmed", from: "2026-02-01", to: "2026-02-01",
+  })).toMatchObject({ total: 1, items: [{ destination: "Emergency" }] });
+  expect(await transactions.list(customerId, { limit: 10, search: "%" })).toMatchObject({ total: 0 });
   const [posting] = await db.$queryRaw<{ localMonth: string }[]>`SELECT
     to_char("postedAt" AT TIME ZONE 'Africa/Lagos', 'YYYY-MM') AS "localMonth"
     FROM "sandbox"."WalletAllocationEntry" WHERE "customerId" = ${customerId}::uuid LIMIT 1`;
@@ -249,6 +253,35 @@ it("reads each posted movement once and projects active rules from expected sala
     months: [{ month: "2026-11", walletAllocatedMinor: "0", beneficiaryTransferredMinor: "0" }],
     previousMonth: "2026-02", nextMonth: null,
   });
+});
+
+it("separates Paystack payment date from statement posting date and exports only permitted customer fields", async () => {
+  const paidAt = new Date("2026-01-31T22:58:00Z");
+  vi.setSystemTime(paidAt);
+  const { actor, deposit } = await fixture();
+  const other = await fixture();
+  const feed = createTransactions(db);
+  vi.setSystemTime(new Date("2026-01-31T23:03:00Z"));
+  const { receipt } = await deposit(paidAt);
+  const key = `deposit:${receipt.id}`;
+  const historical = await feed.list(actor.customerId, { limit: 10, search: receipt.reference, to: "2026-01-31" });
+  expect(historical.items).toMatchObject([{ id: key, occurredAt: paidAt.toISOString(), receiptAvailable: true }]);
+  expect(receipt.verifiedAt?.toISOString()).toBe("2026-01-31T23:03:00.000Z");
+  expect(receipt.creditedAt.toISOString()).toBe(receipt.verifiedAt?.toISOString());
+  expect(await feed.statement(actor.customerId, { format: "csv", from: "2026-01-01", to: "2026-01-31" }))
+    .toMatchObject({ opening: 0n, closing: 0n, entries: [] });
+  const statement = await feed.statement(actor.customerId, { format: "csv" });
+  expect(statement).toMatchObject({ from: "2026-02-01", to: "2026-02-01", opening: 0n, closing: 100_000n,
+    entries: [{ postedAt: receipt.creditedAt, balance: 100_000n }] });
+  expect(statementCsv(statement)).toContain("Closing balance (NGN),1000.00");
+  expect((await receiptPdf(await feed.receipt(actor.customerId, key))).toString("latin1")).toContain("/StructTreeRoot");
+  await expect(feed.receipt(other.actor.customerId, key)).rejects.toMatchObject({ code: "RESOURCE_NOT_FOUND" });
+  const sessions = createSessionService(createSessionRepository(db));
+  const { credential } = await sessions.issue(actor.customerId, 0);
+  const data = await feed.personalData({ ...actor, sessionDigest: sessionDigest(credential) }, 0);
+  expect(data).toMatchObject({ profile: { id: actor.customerId }, verification: { status: "approved" },
+    transactions: [{ reference: receipt.reference, amountMinor: "100000" }] });
+  expect(JSON.stringify(data)).not.toMatch(/supabaseUserId|providerReference|providerSessionId|1000000042/);
 });
 
 async function payoutFixture(walletAmount = 30_000n, walletFirst = false) {
@@ -310,7 +343,9 @@ it("holds a payout through an accepted timeout, deduplicates events, resumes the
   expect(run.outcomes.map(row => row.status)).toEqual(["pending", "queued"]);
   expect(await salaryBalance(db, owner)).toEqual({ balance: 100_000n, held: 10_000n, available: 90_000n });
   expect((await feed.list(owner, { category: "beneficiary", destinationId: beneficiaryId, limit: 10 })).items)
-    .toMatchObject([{ id: payoutId, status: "pending" }]);
+    .toMatchObject([{ id: payoutId, status: "pending", receiptAvailable: false }]);
+  await expect(feed.receipt(owner, payoutId)).rejects.toMatchObject({ code: "RESOURCE_NOT_FOUND" });
+  expect((await feed.statement(owner, { format: "csv" })).closing).toBe(100_000n);
 
   vi.mocked(provider.submit).mockRejectedValueOnce(Error("Accepted before the request timed out"));
   vi.mocked(provider.verify).mockRejectedValueOnce(Error("Provider unavailable"));
@@ -368,6 +403,11 @@ it("holds a payout through an accepted timeout, deduplicates events, resumes the
   expect(await feed.read(owner, payoutId)).toMatchObject({ status: "reversed", relatedTransactionId: `reversal:${intent.outcomeId}` });
   expect(await feed.read(owner, `reversal:${intent.outcomeId}`)).toMatchObject({ direction: "incoming", relatedTransactionId: payoutId });
   expect((await feed.monthlyAllocations(owner)).months.at(-1)).toMatchObject({ walletAllocatedMinor: "30000", beneficiaryTransferredMinor: "0" });
+  const statement = await feed.statement(owner, { format: "csv" });
+  expect(statement.closing).toBe(70_000n);
+  expect(statement.entries.map(({ transaction }) => transaction.type)).toEqual(expect.arrayContaining([
+    "salary_deposit", "wallet_allocation", "beneficiary_transfer", "beneficiary_reversal",
+  ]));
 });
 
 it("reclaims an expired lease and reuses the original reference only once after readback found nothing", async () => {

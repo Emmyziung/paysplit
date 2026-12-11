@@ -3,13 +3,13 @@ import type { PrismaClient } from "../../generated/prisma/client.ts";
 import { AuthError } from "./auth.errors.ts";
 
 export type RateAction = "register" | "resend" | "confirm" | "signIn" | "recoveryRequest" | "recoveryComplete" |
-  "verificationStart" | "verificationRefresh" | "recipientLookup" | "stepUp" |
+  "verificationStart" | "verificationRefresh" | "recipientLookup" | "stepUp" | "customerExport" |
   "adminSignIn" | "adminMfa" | "adminRecovery" | "adminRecoveryComplete";
 export type AuthRateLimit = (action: RateAction, ip: string, email?: string) => Promise<void>;
 const minute = 60_000;
 const ipCaps: Record<RateAction, number> = {
   register: 5, resend: 10, confirm: 10, signIn: 10, recoveryRequest: 10, recoveryComplete: 10,
-  verificationStart: 30, verificationRefresh: 120, recipientLookup: 30, stepUp: 15,
+  verificationStart: 30, verificationRefresh: 120, recipientLookup: 30, stepUp: 15, customerExport: 40,
   adminSignIn: 10, adminMfa: 15, adminRecovery: 10, adminRecoveryComplete: 10,
 };
 
@@ -39,6 +39,7 @@ export function createAuthRateLimit(db: PrismaClient, secret: string, clock = ()
     if (email && ["adminSignIn", "adminMfa"].includes(action)) await enforce([action, email], 5, 15 * minute, now);
     if (email && action === "adminRecovery") await enforce([action, email], 1, minute, now);
     if (email && action === "recipientLookup") await enforce([action, email], 15, 15 * minute, now);
+    if (email && action === "customerExport") await enforce([action, email], 20, 15 * minute, now);
     if (email && action === "verificationStart") await enforce([action, email], 10, 15 * minute, now);
     if (email && ["register", "resend", "recoveryRequest"].includes(action)) {
       const purpose = action === "recoveryRequest" ? "recovery-email" : "confirmation-email";

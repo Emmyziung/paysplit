@@ -126,9 +126,11 @@ The centralized transaction table and detail view moved into the [Module 6 follo
 
 - [ ] **Backend** — Extend the shared transaction feed with search and reporting. Complete receipts, CSV/PDF statements, and authorized user-data exports. Use Paystack payment time in transaction history and preserve verification and ledger credit times for audit.
 - [ ] **Backend** — Deliver the documented in-app and email notices. Include the reminder to set expected pay for automatic splitting and the notice for an additional salary receipt when its cycle already ran automatically. Apply preferences and avoid duplicate delivery. Complete profile, salary, and security settings.
-- [ ] **Frontend** — Connect transaction search, downloads, notifications, and settings. Finish loading, empty, and error states.
+- [ ] **Frontend** — Connect search, receipts, and statements. Add an unread bell that opens the customer inbox and keep the latest three notifications on the dashboard with a View all link. Move sign-out into the Figma profile popover with copyable salary account details and a Profile & Settings link. Finish settings, loading, empty, and error states.
 
 **Done when** — Dashboard, history, receipts, and statements reconcile to the ledger. Unauthorized downloads fail. A repeated event cannot send duplicate notices.
+
+[Module 9 detailed plan and Figma references](MODULE_09_REPORTING_NOTIFICATIONS_AND_SETTINGS.md)
 
 ## Module 10 — Deployed verification and submission
 
@@ -144,7 +146,7 @@ The centralized transaction table and detail view moved into the [Module 6 follo
 ## Decisions to resolve in the relevant module
 
 - **Before split and payout work** — Use the corrected Module 5 salary intake for execution. Review rounding, fees, and pending payouts against the allocation rules and provider evidence.
-- **Before reporting and settings work** — Confirm statement fields and periods, receipt sharing, data retention, and account closure.
+- **Before enabling closure for an assigned salary account** — Verify in Paystack Test Mode that the old account number stops accepting funds after unassignment. Follow the [Module 9 reporting and closure plan](MODULE_09_REPORTING_NOTIFICATIONS_AND_SETTINGS.md).
 - **When a sandbox check fails** — Bring the evidence and alternatives to the project owner. Continue independent modules while the dependent decision is open.
 
 Track open policies in the [decision register](../adr/README.md). Keep the first working sandbox journey early in the one-week assessment and review any change to required scope explicitly.

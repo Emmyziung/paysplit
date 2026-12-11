@@ -86,7 +86,7 @@ const app = createApp(db, {
   salaryDeposits: salaryProvider && encryption ? salaryDeposits(db, salary, salaryProvider) : undefined,
   auth,
   onboarding,
-  transactions: createTransactions(db),
+  transactions: createTransactions(db, limit),
   splitRules: createSplitRulesService(db, onboarding),
   splitExecution: auth ? createSplitExecution(db, eligibility, auth, payoutGate) : undefined,
   payouts: payoutProvider && encryption ? payoutWorker(db, eligibility, payoutProvider, encryption, {

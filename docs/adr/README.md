@@ -10,6 +10,7 @@ The Next.js BFF, real sandbox integrations, and accurate money processing are es
 | [ADR 004](004-customer-account-access.md) | Customer password policy, sessions, and sandbox MFA exception |
 | [ADR 005](005-destination-rules-and-confirmation.md) | Destination rules, budgets, and password confirmation |
 | [ADR 006](006-admin-access.md) | Assessment administrator identities, sessions, and MFA |
+| [ADR 007](007-customer-reporting-and-closure.md) | Customer reporting, private downloads, and account closure |
 
 ## PRD gaps and review decisions
 

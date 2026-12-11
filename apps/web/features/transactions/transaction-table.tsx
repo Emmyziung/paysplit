@@ -1,13 +1,10 @@
-import type { Transaction } from "@paysplit/contracts/transactions";
+import { transactionLabels, type Transaction } from "@paysplit/contracts/transactions";
 import Link from "next/link";
 import { formatNaira } from "../destinations/money";
 import styles from "./transactions.module.css";
 
 const date = new Intl.DateTimeFormat("en-NG", { dateStyle: "medium", timeZone: "Africa/Lagos" });
-export const transactionLabels: Record<Transaction["type"], string> = {
-  salary_deposit: "Salary received", other_deposit: "Transfer received",
-  wallet_allocation: "Wallet allocation", beneficiary_transfer: "Beneficiary transfer", beneficiary_reversal: "Beneficiary reversal",
-};
+export { transactionLabels };
 const statusLabels: Record<Transaction["status"], string> = {
   confirmed: "Confirmed", pending: "Pending", failed: "Failed", retrying: "Retrying", reversed: "Reversed",
 };
@@ -29,8 +26,8 @@ export function TransactionStatus({ status }: { status: Transaction["status"] })
   return <span className={styles.status} data-status={status}>{statusLabels[status]}</span>;
 }
 
-export function TransactionTable({ items, detailHref, full = false, unavailable = false }: {
-  items: readonly Transaction[]; detailHref: (id: string) => string; full?: boolean; unavailable?: boolean;
+export function TransactionTable({ items, detailHref, full = false, unavailable = false, filtered = false }: {
+  items: readonly Transaction[]; detailHref: (id: string) => string; full?: boolean; unavailable?: boolean; filtered?: boolean;
 }) {
   return <div className={`${styles.tableCard} ${full ? styles.full : ""}`}>
     <table className={styles.table} aria-label={full ? "Transactions and splits history" : "Recent activity"}>
@@ -56,7 +53,7 @@ export function TransactionTable({ items, detailHref, full = false, unavailable 
       })}</tbody>
     </table>
     {items.length === 0 && <p className={styles.empty} role={unavailable ? "alert" : undefined}>
-      {unavailable ? "Could not load transactions. Try again shortly." : "No transactions yet"}
+      {unavailable ? "Could not load transactions. Try again shortly." : filtered ? "No transactions match these filters." : "No transactions yet"}
     </p>}
   </div>;
 }

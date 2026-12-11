@@ -272,7 +272,7 @@
 }
 
 
-.splitActions { order: 2; display: flex; justify-content: flex-end; width: calc(100% - 40px); max-width: 1400px; margin: 0 auto 12px; }
+.splitActions { order: 2; display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; width: calc(100% - 40px); max-width: 1400px; margin: 0 auto 12px; }
 .forecastRing { border: 0; background: conic-gradient(#33a7f5 0 var(--wallet), #171918 var(--wallet) var(--allocated), #e5e7e9 var(--allocated) 100%); }
 .forecastRing div { background: #fff; }
 .forecastRing small { color: #17603d; font-size: 11px; }

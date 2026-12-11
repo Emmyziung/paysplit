@@ -208,11 +208,12 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
           </Metric>
         </SummaryCarousel>
 
-        {eligible.status === "ok" && eligible.value.items.length > 0 && (
-          <div className={styles.splitActions}>
+        <div className={styles.splitActions}>
+          <Link href="/transactions?statement=1&source=dashboard" className={ledgerStyles.exportSecondary}>Export statement</Link>
+          {eligible.status === "ok" && eligible.value.items.length > 0 &&
             <Link href="/split-rules/run-now?from=dashboard" className={buttonVariants()}>Run Now</Link>
-          </div>
-        )}
+          }
+        </div>
         <div className={styles.panels}>
           <div className={styles.charts}>
             <CashFlow key={execution?.months[0]?.month} months={execution?.months}
@@ -227,7 +228,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
                 <TransactionTabs category={activity} href={(filter) => dashboardHref({ month, activity: filter }, "recent-activity")} />
               </header>
               <TransactionTable items={feed.status === "ok" ? feed.value.items : []} unavailable={feed.status !== "ok"}
-                detailHref={(transaction) => `/transactions?${new URLSearchParams({ transaction, from: "dashboard", ...(activity ? { category: activity } : {}) })}`} />
+                detailHref={(transaction) => `/transactions?${new URLSearchParams({ transaction, source: "dashboard", ...(activity ? { category: activity } : {}) })}`} />
               <footer className={ledgerStyles.footer}>
                 {feed.status === "ok" && <span>Showing {feed.value.items.length} of {feed.value.total} activity entries</span>}
                 <Link href="/transactions" className={styles.activityLink}>View Full Ledger <span aria-hidden="true">→</span></Link>

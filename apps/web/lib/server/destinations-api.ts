@@ -11,10 +11,11 @@ import { configurationRequest } from "./configuration-api";
 const destinationPath = (path: string, id: string) => path.replace("{destinationId}", encodeURIComponent(id));
 
 export const destinationsApi = {
-  list(kind?: DestinationKind, after?: string) {
+  list(kind?: DestinationKind, after?: string, limit?: number) {
     const query = new URLSearchParams();
     if (kind) query.set("kind", kind);
     if (after) query.set("after", after);
+    if (limit !== undefined) query.set("limit", String(limit));
     return configurationRequest(`${destinationPaths.collection}?${query}`, destinationList, "GET");
   },
   banks: () => configurationRequest(destinationPaths.banks, bankList, "GET"),

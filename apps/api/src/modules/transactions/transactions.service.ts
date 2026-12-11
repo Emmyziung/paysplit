@@ -1,6 +1,8 @@
-import { transactionView, type Transaction, type TransactionQuery } from "@paysplit/contracts/transactions";
+import { transactionLabels, transactionView, type StatementQuery, type Transaction, type TransactionQuery } from "@paysplit/contracts/transactions";
 import { Prisma, type PrismaClient } from "../../generated/prisma/client.ts";
 import { AuthError } from "../auth/auth.errors.ts";
+import type { AuthRateLimit } from "../auth/rate-limit.ts";
+import { auditConfiguration, configurationWrite, type ConfigurationActor } from "../destinations/destinations.repository.ts";
 import { paydayStart, paymentMonth, shiftMonth } from "../salary/salary-calendar.ts";
 
 function movements(customerId: string) {
@@ -51,26 +53,63 @@ function movements(customerId: string) {
   `;
 }
 
-type Movement = Omit<Transaction, "occurredAt" | "amountMinor"> & { occurredAt: Date; amountMinor: bigint };
-const fields = Prisma.sql`id, reference, type, direction, status, "amountMinor", currency, "occurredAt",
+type Movement = Omit<Transaction, "occurredAt" | "amountMinor" | "receiptAvailable"> & {
+  occurredAt: Date; amountMinor: bigint; postedAt: Date | null;
+};
+const fields = Prisma.sql`id, reference, type, direction, status, "amountMinor", currency, "occurredAt", "postedAt",
   source, destination, category, "ruleName", "executionId", "relatedTransactionId", "providerReference", "customerFeeMinor", reason`;
 
-function view(row: Movement) {
+function view({ postedAt, ...row }: Movement) {
   return transactionView.parse({
     ...row, customerFeeMinor: row.customerFeeMinor ?? undefined,
-    amountMinor: String(row.amountMinor), occurredAt: row.occurredAt.toISOString(),
+    amountMinor: String(row.amountMinor), occurredAt: row.occurredAt.toISOString(), receiptAvailable: postedAt !== null,
   });
 }
 
 const windowSize = 9;
+const statementLimit = 1_000;
+const personalDataLimit = 10_000;
+const dayMs = 86_400_000;
+const lagosDate = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Lagos", dateStyle: "short" });
 
-export function createTransactions(db: PrismaClient) {
+const descriptions = Prisma.join(Object.entries(transactionLabels).map(([type, label]) => Prisma.sql`WHEN ${type} THEN ${label}`), " ");
+
+export function createTransactions(db: PrismaClient, limit?: AuthRateLimit) {
+  async function movement(customerId: string, id: string) {
+    const [row] = await db.$queryRaw<Movement[]>`WITH movements AS (${movements(customerId)})
+      SELECT ${fields} FROM movements WHERE id = ${id}`;
+    if (!row) throw new AuthError("RESOURCE_NOT_FOUND");
+    return row;
+  }
+
   return {
+    async exportFile<T>(actor: ConfigurationActor, ip: string, kind: "receipt" | "statement" | "personal_data", subjectId: string, render: () => Promise<T>) {
+      function audit(outcome: "downloaded" | "denied" | "failed") {
+        return auditConfiguration(db, actor, { id: subjectId, revision: 1 }, `${kind}_export_${outcome}`);
+      }
+      let file: T;
+      try {
+        if (!limit) throw new AuthError("CONFIGURATION_UNAVAILABLE");
+        await limit("customerExport", ip, actor.customerId);
+        file = await render();
+      } catch (error) {
+        await audit(error instanceof AuthError && error.status < 500 ? "denied" : "failed");
+        throw error;
+      }
+      await audit("downloaded");
+      return file;
+    },
     async list(customerId: string, query: TransactionQuery) {
       const category = query.category ? Prisma.sql`AND "categoryFilter" = ${query.category}` : Prisma.empty;
       const destination = query.destinationId ? Prisma.sql`AND "destinationId" = ${query.destinationId}::uuid` : Prisma.empty;
+      const type = query.type ? Prisma.sql`AND type = ${query.type}` : Prisma.empty;
+      const status = query.status ? Prisma.sql`AND status = ${query.status}` : Prisma.empty;
+      const from = query.from ? Prisma.sql`AND "occurredAt" >= (${query.from}::date::timestamp AT TIME ZONE 'Africa/Lagos')` : Prisma.empty;
+      const to = query.to ? Prisma.sql`AND "occurredAt" < ((${query.to}::date + 1)::timestamp AT TIME ZONE 'Africa/Lagos')` : Prisma.empty;
+      const search = query.search ? Prisma.sql`AND strpos(lower(concat_ws(' ', reference, source, destination, category,
+        "ruleName", CASE type ${descriptions} END)), lower(${query.search})) > 0` : Prisma.empty;
       const source = Prisma.sql`WITH movements AS (${movements(customerId)}),
-        filtered AS (SELECT * FROM movements WHERE true ${category} ${destination})`;
+        filtered AS (SELECT * FROM movements WHERE true ${category} ${destination} ${type} ${status} ${from} ${to} ${search})`;
       const cursor = query.before ?? query.after;
       const anchor = cursor ? Prisma.sql`AND id = ${cursor}` : Prisma.empty;
       const position = query.before ? Prisma.sql`>` : Prisma.sql`<`;
@@ -94,10 +133,82 @@ export function createTransactions(db: PrismaClient) {
       };
     },
     async read(customerId: string, id: string) {
-      const [row] = await db.$queryRaw<Movement[]>`WITH movements AS (${movements(customerId)})
-        SELECT ${fields} FROM movements WHERE id = ${id}`;
-      if (!row) throw new AuthError("RESOURCE_NOT_FOUND");
-      return view(row);
+      return view(await movement(customerId, id));
+    },
+    async receipt(customerId: string, id: string) {
+      const row = await movement(customerId, id);
+      if (!row.postedAt) throw new AuthError("RESOURCE_NOT_FOUND");
+      return { transaction: view(row), postedAt: row.postedAt };
+    },
+    personalData(actor: ConfigurationActor, credentialVersion: number) {
+      return configurationWrite(db, actor, async (tx, now) => {
+        const customerId = actor.customerId;
+        const [customer, verification, salary, destinations, rules, history] = await Promise.all([
+          tx.customer.findFirst({ where: { id: customerId, credentialVersion }, select: {
+            id: true, firstName: true, lastName: true, email: true, country: true, phone: true, createdAt: true,
+          } }),
+          tx.verificationAttempt.findFirst({ where: { customerId, supersededAt: null }, orderBy: { createdAt: "desc" },
+            select: { status: true, reviewedAt: true } }),
+          tx.salaryPreference.findUnique({ where: { customerId },
+            select: { expectedDay: true, expectedAmountMinor: true, employerName: true } }),
+          tx.destination.findMany({ where: { customerId }, orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+            take: personalDataLimit + 1, select: {
+              id: true, kind: true, name: true, category: true, targetMinor: true, createdAt: true, archivedAt: true,
+            } }),
+          tx.splitRule.findMany({ where: { customerId }, orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+            take: personalDataLimit + 1, select: {
+              id: true, destinationId: true, name: true, status: true, fixedMinor: true, basisPoints: true, priority: true, archivedAt: true,
+            } }),
+          tx.$queryRaw<Movement[]>`WITH movements AS (${movements(customerId)})
+            SELECT ${fields} FROM movements ORDER BY "occurredAt" ASC, id ASC LIMIT ${personalDataLimit + 1}`,
+        ]);
+        if (!customer) throw new AuthError("UNAUTHENTICATED");
+        if ([destinations.length, rules.length, history.length].some((size) => size > personalDataLimit)) {
+          throw new AuthError("VALIDATION_FAILED", { fields: { export: ["Your account data exceeds the self-service export limit."] } });
+        }
+        return {
+          generatedAt: now.toISOString(),
+          profile: customer,
+          verification: verification ?? { status: "not_started", reviewedAt: null },
+          salarySettings: salary && { ...salary, expectedAmountMinor: salary.expectedAmountMinor?.toString() ?? null },
+          destinations: destinations.map(({ targetMinor, ...destination }) => ({ ...destination, targetMinor: targetMinor?.toString() ?? null })),
+          splitRules: rules.map(({ fixedMinor, ...rule }) => ({ ...rule, fixedMinor: fixedMinor?.toString() ?? null })),
+          transactions: history.map((row) => {
+            const { providerReference: _providerReference, receiptAvailable: _receiptAvailable, ...activity } = view(row);
+            return activity;
+          }),
+        };
+      });
+    },
+    async statement(customerId: string, query: StatementQuery, now = new Date()) {
+      const today = lagosDate.format(now);
+      const from = query.from ?? `${today.slice(0, 7)}-01`;
+      const to = query.to ?? today;
+      if (to > today || Date.parse(to) - Date.parse(from) >= 366 * dayMs) {
+        throw new AuthError("VALIDATION_FAILED", { fields: { to: ["Choose a period of up to one year ending today or earlier."] } });
+      }
+      const start = Prisma.sql`(${from}::date::timestamp AT TIME ZONE 'Africa/Lagos')`;
+      const end = Prisma.sql`((${to}::date + 1)::timestamp AT TIME ZONE 'Africa/Lagos')`;
+      const source = Prisma.sql`WITH movements AS (${movements(customerId)})`;
+      const [[balance], rows] = await db.$transaction([
+        db.$queryRaw<{ opening: string }[]>`${source}
+          SELECT coalesce(sum(CASE WHEN direction = 'incoming' THEN "amountMinor" ELSE -"amountMinor" END), 0)::text AS opening
+          FROM movements WHERE "postedAt" < ${start}`,
+        db.$queryRaw<(Movement & { postedAt: Date })[]>`${source}
+          SELECT ${fields} FROM movements
+          WHERE "postedAt" >= ${start} AND "postedAt" < ${end}
+          ORDER BY "postedAt", CASE WHEN direction = 'incoming' THEN 0 ELSE 1 END, id LIMIT ${statementLimit + 1}`,
+      ], { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead });
+      if (rows.length > statementLimit) {
+        throw new AuthError("VALIDATION_FAILED", { fields: { from: ["Too many entries. Choose a shorter statement period."] } });
+      }
+      const opening = BigInt(balance.opening);
+      let closing = opening;
+      const entries = rows.map((row) => {
+        closing += row.direction === "incoming" ? row.amountMinor : -row.amountMinor;
+        return { transaction: view(row), postedAt: row.postedAt, balance: closing };
+      });
+      return { from, to, opening, closing, entries };
     },
     async monthlyAllocations(customerId: string, fromMonth?: string, now = new Date()) {
       const current = paymentMonth(now);

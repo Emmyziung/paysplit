@@ -14,6 +14,7 @@ import { DepositActivity } from "../../../features/salary-account/deposit-activi
 import { DeleteEmployerForm, RetrySalaryAccount } from "../../../features/salary-account/salary-forms";
 import { SalaryIncomeForm } from "../../../features/salary-account/salary-income-form";
 import { formatSalaryDate, formatSalaryMonth } from "../../../features/salary-account/salary-summary";
+import { PersonalDataForm } from "../../../features/transactions/report-downloads";
 import { onboardingApi } from "../../../lib/server/onboarding-api";
 import { requireCustomer } from "../../../lib/server/require-customer";
 import { salaryAccountApi } from "../../../lib/server/salary-account-api";
@@ -155,10 +156,17 @@ export default async function SalaryAccountPage({ searchParams }: {
               <Link className={styles.changePassword} href="/salary-account?action=password">Change password</Link>
             </div>
           </section>
+          <section aria-labelledby="account-data-heading">
+            <h2 id="account-data-heading">Your data</h2>
+            <div className={styles.card}><Link className="text-link" href="/salary-account?action=data-export">Download my data</Link></div>
+          </section>
         </div>
       </div>
       {query.action === "password" && (
         <CustomerDialog title="Change password" closeHref="/salary-account"><ChangePasswordForm /></CustomerDialog>
+      )}
+      {query.action === "data-export" && (
+        <CustomerDialog title="Download my data" closeHref="/salary-account"><PersonalDataForm /></CustomerDialog>
       )}
       {query.action === "phone" && country && (
         <CustomerDialog title="Edit phone number" closeHref="/salary-account"><PhoneForm phone={phone} /></CustomerDialog>
