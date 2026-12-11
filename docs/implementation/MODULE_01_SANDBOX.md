@@ -98,7 +98,11 @@ On December 11, 2026, the owner selected `splitpay.cv` as the assessment domain 
 
 ### Verification status
 
-The documentation now uses the owner-selected domain. DNS and TLS, Vercel domain assignment, hosted environment values, and provider callback configuration remain unverified for `splitpay.cv`.
+The Render Blueprint now sets `PAY_SPLIT_WEB_ORIGIN=https://splitpay.cv`. The ignored assessment `.env` uses the same origin, and the local hosted-QA helpers have been updated to request the new domain. The environment template documents the hosted value alongside the localhost development value. Repository checks confirmed these values and the absence of the old hostname in the updated configuration and helpers.
+
+The API derives customer and admin Auth callbacks, new Didit session returns, and Brevo notification links from `PAY_SPLIT_WEB_ORIGIN`. The web app uses it for its canonical origin and form-origin checks. [Notification mailer](../../apps/api/src/infrastructure/email/brevo.ts) · [Admin callback configuration](../../apps/api/src/server.ts)
+
+DNS and TLS, Vercel domain assignment, hosted environment values, and provider callback configuration remain unverified for `splitpay.cv`. The owner needs to attach the domain and its displayed DNS records in Vercel, set the production web and Render API origin environments to `https://splitpay.cv`, and configure the Supabase Site URL and both exact Auth callbacks using the [hosted setup](MODULE_02_ACCOUNT_ACCESS.md#4-hosted-account-access-configuration). Deploy the environment updates before exercising the flows below.
 
 - [ ] Open the landing page, customer sign-in, and admin sign-in without a VPN on the networks that previously timed out.
 - [ ] Verify customer signup, confirmation, sign-in, recovery, and sign-out on `splitpay.cv` using a controlled sandbox identity.
