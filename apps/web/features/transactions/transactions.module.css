@@ -47,7 +47,7 @@
 .searchField button:first-of-type { margin-inline-start: 4px; }
 .searchField button:last-child { margin-inline-end: 2px; }
 .searchField button:focus-visible { outline: 2px solid var(--color-ring); outline-offset: -2px; }
-.searchField button:disabled { opacity: .6; cursor: progress; }
+.searchField button:disabled { opacity: .6; }
 .searchField input[type="search"] {
   flex: 1; min-width: 0; width: 100%; min-height: 38px; padding-inline: 7px;
   border-radius: 10px; background: transparent; color: #171918; font-size: 14px;
@@ -66,7 +66,7 @@
   display: inline-flex; align-items: center; justify-content: center; min-height: 42px;
   border-radius: 9px; padding: 7px 13px; font-size: 14px;
 }
-.statementButton { gap: 8px; min-width: 205px; min-height: 60px; padding-inline: 16px; border-radius: 12px; font-weight: 400; }
+.statementButton { gap: 8px; min-width: 205px; padding-inline: 16px; border-radius: 12px; font-weight: 400; }
 .exportSecondary { border: 1px solid var(--color-primary); color: var(--color-link); background: white; font-weight: 500; }
 .exportSecondary:hover { background: #edf6fc; }
 .exportActions { margin-top: 16px; }
@@ -78,7 +78,7 @@
 @media (max-width: 700px) {
   .historyFrame { padding: 7px; border-radius: 26px; }
   .historyFrame .heading { padding-inline: 5px; }
-  .statementButton { min-width: 0; min-height: 44px; }
+  .statementButton { min-width: 0; }
   .full .table { display: block; }
   .full .table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .full .table tbody { display: block; }

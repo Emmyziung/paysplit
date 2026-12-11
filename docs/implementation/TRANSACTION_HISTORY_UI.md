@@ -14,6 +14,8 @@ The search field sits to the left of the category tabs. Enter and the embedded m
 
 The statement action uses regular-weight text, an export icon, and the shared light-blue fill. CSV is the default in the export dialog, which also supports PDF. Report downloads, View Profile, Retry, and admin actions use the same existing blue token. [Transaction styles](../../apps/web/features/transactions/transactions.module.css) · [Shared button](../../apps/web/components/ui/button.tsx)
 
+The follow-up reduced the statement button height to 42 CSS pixels and removed the spinning pointer from links and transaction search. Existing page and component loading indicators still signal pending work. [Transaction styles](../../apps/web/features/transactions/transactions.module.css) · [Navigation indicator](../../apps/web/components/ui/navigation-progress.module.css)
+
 ## 3. Verification
 
 The browser checks cover category filtering, keyboard and icon submission, search clearing and focus, statement downloads, and the export button styling. [Funded-customer journey](../../apps/web/test/salary-account.spec.ts) · [Navigation feedback](../../apps/web/test/navigation.spec.ts)

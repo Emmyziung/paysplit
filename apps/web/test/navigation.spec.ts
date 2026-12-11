@@ -42,11 +42,11 @@ test("shows pending navigation, ignores a second link to the same page, and lock
     await initial.started;
     await expect(progress).toBeVisible();
     await expect(documentState).toHaveAttribute("data-link-opacity", "1");
-    await expect(transactions).toHaveCSS("cursor", "progress");
+    await expect(transactions).not.toHaveCSS("cursor", "progress");
     await transactions.press("Enter");
     await ledger.click();
     await expect(ledger).not.toHaveCSS("cursor", "progress");
-    await expect(transactions).toHaveCSS("cursor", "progress");
+    await expect(progress).toBeVisible();
   } finally {
     initial.release();
   }

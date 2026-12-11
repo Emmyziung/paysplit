@@ -1,5 +1,3 @@
-.link:has(> [data-navigation-pending]) { cursor: progress; }
-
 .progress, .route, .dashboard {
   display: grid;
   position: fixed;
